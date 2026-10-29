@@ -50,15 +50,15 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment figures                 # ~2 min
 # added after the proposal's study
 .venv/bin/python src/run_experiments.py --experiment tune_exposure           # ~13 min, variant E grid
-.venv/bin/python src/run_experiments.py --experiment rtv_exposure            # ~6 min, RTV alone under gains
+.venv/bin/python src/run_experiments.py --experiment rtv_exposure            # ~6 min, RTV alone under gains (+ facts.txt)
 .venv/bin/python src/run_experiments.py --experiment evaluate_exposure       # ~48 min, E0/E/EC0 on the test sets
 .venv/bin/python src/run_experiments.py --experiment exposure_sweep          # ~38 min, inputs x 0.5 ... 2
 .venv/bin/python src/run_experiments.py --experiment cross_dataset           # ~96 min, LOL-v2
 .venv/bin/python src/run_experiments.py --experiment other_methods           # ~12 min with 2 workers; HE, MSRCR, LIME, Zero-DCE
 .venv/bin/python src/run_experiments.py --experiment stage_ablation          # ~40 min with 2 workers; metrics after each stage
 .venv/bin/python src/run_experiments.py --experiment stage_ablation_tune     # ~8 min with 2 workers; same on the tune set
-.venv/bin/python src/run_experiments.py --experiment fusion_analysis         # TIME_FUSION, fixed t against ABC
-.venv/bin/python src/run_experiments.py --experiment runtime                 # ~5 min, run on an idle machine
+.venv/bin/python src/run_experiments.py --experiment fusion_analysis         # ran as 51 min on 2 workers (LOL-v1) + 6 min (LOL-v2); fixed t vs ABC
+.venv/bin/python src/run_experiments.py --experiment runtime                 # ~3 min, run on an idle machine
 .venv/bin/python src/run_experiments.py --experiment stats_extension
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
