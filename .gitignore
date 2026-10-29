@@ -11,3 +11,8 @@ __pycache__/
 results/cache/
 results/*/images/
 results/*/images_frozen/
+
+# latex build logs
+report/*.log
+report/*.blg
+report/*.aux
