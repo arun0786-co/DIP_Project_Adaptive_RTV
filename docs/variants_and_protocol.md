@@ -86,3 +86,50 @@ The tuned fixed baseline now has 54 settings and each variant 6; reported as is.
 - where variants help: Spearman correlation of the per-image gain over the tuned baseline with
   input brightness, an input noise estimate (Immerkaer 1996) and the reference's texture ratio.
 - cost: single-process RTV time per method (`runtime` experiment).
+
+## added after the study (exposure normalisation, LOL-v2, reference methods)
+
+Planned after the results above. No setting below was chosen on a test image: E's parameters come
+from the tune set, and the reference methods have none.
+Code: `src/experiments/exposure.py`, `other_methods.py`, `fusion_analysis.py`, `ablation.py`,
+`stats_extension.py`.
+
+### variant E (exposure-normalised RTV)
+
+RTV's edge weights scale like 1 / |gradient|^2, so `rtv(c I, c^2 lam, c eps, c eps_s) = c rtv(I,
+lam, eps, eps_s)` (checked in `tests/test_rtv.py`). E divides the input by `c = mean(max(R, G, B))
+/ 0.5` (floor 1/255), runs RTV and multiplies back, so it smooths every input as if it were
+normally exposed and `E(k I) = k E(I)`.
+
+| method | setting | tuned |
+|---|---|---|
+| E0 | official RTV defaults (0.01, 3) on the normalised input | no |
+| E | lambda_0 x sigma_0 grid on the tune set, max mean SSIM | yes |
+| EC0 | E inside the equal-weight multi-scale fusion (C0), rho in {1.5, 2, 3} | rho only |
+
+E grid: lambda_0 in {0.003, 0.01, 0.03, 0.05, 0.1, 0.2} x sigma_0 in {0.5, 1, 3}.
+
+### amended after the first E sweep (tune set only; no E test results had been computed)
+
+The first sweep put E's SSIM optimum at its smallest lambda_0 (0.003, sigma_0 3; SSIM 0.4855).
+As with fixed RTV, the sweep was extended to lambda_0 0.0003 and 0.001 before going further. The
+optimum stayed at (0.003, 3) and is now inside the grid (0.001: 0.4839, 0.01: 0.4851). The log of
+the first sweep is kept in `results/tune_exposure/log_first_sweep.txt`.
+
+### further tests
+
+- LOL-v2 test sets (Yang et al. 2021), never tuned on. 91 of the 100 real test pairs show a LOL-v1
+  scene (40 are the same pair); the 9 that share a scene with the tune set are removed
+  (`lowlight.data.LOLV2_REAL_TUNE_SCENES`), leaving 91 real and 100 synthetic pairs. Methods:
+  default, tuned, no RTV, C0, E0, E, EC0, with ABC run per method (seed 0) and with the default's
+  weights frozen.
+- exposure sweep: the 115 LOL test inputs multiplied by 0.5, 0.71, 1.41 and 2 (rounded, clipped),
+  frozen weights; default, tuned, C0, E0, E, EC0.
+- reference methods with no tuning: HE, MSRCR of the input, LIME (no BM3D step), Zero-DCE (authors'
+  weights).
+- fusion: with the normalize correction the output is `t M + (1 - t) C` with `t = w1 / (w1 + w2)`;
+  one t per method is chosen on the tune set (max mean SSIM) and compared with ABC and with the
+  per-image best t (oracle).
+- stage ablation: metrics after every stage of the compensation layer and of the main layer.
+- statistics as before (paired Wilcoxon, Holm over the comparisons of one metric, setting and
+  split; bootstrap intervals; win/tie/loss).
