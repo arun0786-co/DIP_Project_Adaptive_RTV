@@ -1,0 +1,50 @@
+{
+  "default": {
+    "kind": "fixed",
+    "lam": 0.01,
+    "sigma": 3.0
+  },
+  "tuned": {
+    "kind": "fixed",
+    "lam": 0.001,
+    "sigma": 0.5
+  },
+  "none": {
+    "kind": "none",
+    "lam": 0.0,
+    "sigma": 0.0
+  },
+  "A": {
+    "kind": "A",
+    "kappa": 0.5,
+    "lam": 0.001,
+    "sigma": 0.5
+  },
+  "B": {
+    "kind": "B",
+    "kappa": 0.5,
+    "lam": 0.001,
+    "sigma": 0.5
+  },
+  "C": {
+    "kind": "C",
+    "spread": 3.0,
+    "lam": 0.001,
+    "sigma": 0.5
+  },
+  "D": {
+    "kind": "D",
+    "base": "B",
+    "kappa": 0.5,
+    "spread": 3.0,
+    "lam": 0.001,
+    "sigma": 0.5
+  },
+  "C0": {
+    "kind": "C",
+    "weights": "equal",
+    "spread": 3.0,
+    "lam": 0.001,
+    "sigma": 0.5
+  }
+}
