@@ -488,5 +488,8 @@ table `report/tables/ablation.tex`. Means over the 115 LOL test images:
 - LOL-v2 synthetic (brighter, cleaner inputs): RTV smoothing hurts; MSRCR of the input 0.799 beats
   MSRCR of either RTV output (0.684 tuned, 0.648 E), and the main layer (0.757) is the pipeline's
   best image.
-- Weakness: MSRCR-based outputs have LOE 500 to 650 on the real sets, against about 150 to 180 for
-  Zero-DCE.
+- Weaknesses: MSRCR-based outputs have LOE 500 to 650 on the real sets, against about 150 to 180 for
+  Zero-DCE; and the first-stage image looks washed out (pale colours, flat contrast;
+  `report/figures/photos/first_eval15_669_*.jpg`). It is closest to the reference by SSIM and
+  LPIPS, not necessarily the better-looking image; the later stages restore contrast and colour
+  and overshoot.

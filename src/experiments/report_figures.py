@@ -563,6 +563,16 @@ def qualitative_tex(picks):
         print(f"  wrote report/tables/qual_{set_name}.tex ({image_id}, {why})")
 
 
+def photos_first_stage(image_id="eval15/669"):
+    """the pipeline's first stage (MSRCR of E's RTV output) next to its final output (E, ABC re-run)."""
+    chosen = json.loads((RESULTS / "tune_exposure" / "selected.json").read_text())
+    low, high = load_pair(image_id)
+    tag = image_id.replace("/", "_")
+    _photo(msrcr(to_uint8(255.0 * structure(low, chosen["E"]))), f"first_{tag}_msrcr_E.jpg")
+    _photo(_output("E", image_id), f"first_{tag}_final_E.jpg")
+    print(f"  wrote report/figures/photos/first_{tag}_*.jpg")
+
+
 # ---------------------------------------------------------------- console output
 
 def console_image(text, name, width_chars=100):
@@ -608,5 +618,6 @@ def run(workers):
         picks = qualitative_picks()
         photos_qualitative(picks)
         qualitative_tex(picks)
+        photos_first_stage(next(i for name, i, _ in picks if name == "eval15"))
     if (RESULTS / "fusion_analysis" / "per_image.csv").exists():
         fig_fusion()
