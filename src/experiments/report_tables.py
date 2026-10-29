@@ -233,14 +233,14 @@ def ablation_table():
              "& " + " & ".join(f"\\multicolumn{{{width}}}{{c}}{{{g}}}" for g, _ in groups) + " \\\\",
              " ".join(f"\\cmidrule(lr){{{2 + width * k}-{1 + width * (k + 1)}}}" for k in range(len(groups))),
              "image & " + " & ".join(f"{m} {arrows[m]}" for _ in groups for m in metrics) + " \\\\", "\\midrule"]
-    entries = [e for _, block in sections for e in block]
-    values = {name: [mean(fn(s), k) for _, s in groups for k in metrics] for name, fn in entries}
-    cols = list(zip(*[values[n] for n, _ in entries]))
-    for title, block in sections:
+    # rows are keyed by position: the two pipeline sections reuse the same row names
+    values = [[[mean(fn(s), k) for _, s in groups for k in metrics] for _, fn in block] for _, block in sections]
+    cols = list(zip(*[row for block in values for row in block]))
+    for (title, block), block_values in zip(sections, values):
         lines.append(f"\\multicolumn{{{1 + width * len(groups)}}}{{@{{}}l}}{{\\textit{{{title}}}}} \\\\")
-        for name, _ in block:
+        for (name, _), row in zip(block, block_values):
             cells = []
-            for j, v in enumerate(values[name]):
+            for j, v in enumerate(row):
                 metric = metrics[j % width]
                 s = FMT[metric].format(v)
                 cells.append(f"\\textbf{{{s}}}" if v == _best(cols[j], metric) else s)
