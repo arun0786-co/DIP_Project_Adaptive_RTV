@@ -1,0 +1,33 @@
+\begin{table}[tbp]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Quality after each stage of the pipeline. Indented rows apply the named step to the row above; the main layer does not depend on RTV. Fused outputs: ABC re-run (seed 0) or the fixed ratio $t$ chosen on the tune set (Section~\ref{sec:fusion}). Bold: best in the column.}
+\label{tab:ablation}
+\begin{tabular}{@{}lrrrrrrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{LOL-v1 test} & \multicolumn{4}{c}{LOL-v2 real} & \multicolumn{4}{c}{LOL-v2 synthetic} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9} \cmidrule(lr){10-13}
+image & PSNR $\uparrow$ & SSIM $\uparrow$ & LPIPS $\downarrow$ & LOE $\downarrow$ & PSNR $\uparrow$ & SSIM $\uparrow$ & LPIPS $\downarrow$ & LOE $\downarrow$ & PSNR $\uparrow$ & SSIM $\uparrow$ & LPIPS $\downarrow$ & LOE $\downarrow$ \\
+\midrule
+\multicolumn{13}{@{}l}{\textit{reference methods}} \\
+HE of the input & 15.12 & 0.3832 & 0.5550 & 165 & 13.08 & 0.3670 & 0.5233 & 208 & 15.51 & 0.7479 & 0.2842 & \textbf{74} \\
+MSRCR of the input & 15.42 & 0.5691 & 0.4612 & 509 & 15.05 & 0.5771 & 0.3799 & 496 & 14.64 & 0.7992 & 0.2426 & 312 \\
+LIME & 15.86 & 0.4015 & 0.4898 & 287 & 15.25 & 0.4125 & 0.4130 & 301 & 16.68 & 0.7596 & 0.1967 & 265 \\
+Zero-DCE & 13.61 & 0.5084 & 0.4176 & \textbf{151} & \textbf{18.24} & 0.5770 & 0.3091 & \textbf{179} & \textbf{17.76} & \textbf{0.8163} & \textbf{0.1681} & 150 \\
+\multicolumn{13}{@{}l}{\textit{pipeline, tuned fixed RTV}} \\
+MSRCR of the RTV output & 16.04 & 0.7111 & 0.3957 & 555 & 17.70 & 0.6905 & 0.3899 & 596 & 15.46 & 0.6835 & 0.3772 & 350 \\
+\quad + HE & 14.59 & 0.6101 & 0.4332 & 568 & 12.42 & 0.5512 & 0.4788 & 633 & 14.06 & 0.6258 & 0.4227 & 369 \\
+\quad + bilateral gamma & 14.65 & 0.5685 & 0.4332 & 568 & 14.26 & 0.5234 & 0.4764 & 633 & 13.63 & 0.5879 & 0.4333 & 369 \\
+\quad + bilateral filter $= C$ & 14.71 & 0.6049 & 0.4689 & 574 & 14.35 & 0.5497 & 0.5280 & 644 & 13.61 & 0.5752 & 0.4842 & 378 \\
+main layer $M$ (HE, WGIF) & 15.22 & 0.4119 & 0.5463 & 185 & 13.13 & 0.3843 & 0.5223 & 226 & 15.55 & 0.7566 & 0.2799 & 92 \\
+fused output, ABC & 15.75 & 0.5115 & 0.4568 & 302 & 14.29 & 0.4792 & 0.4433 & 318 & 14.90 & 0.7220 & 0.3515 & 242 \\
+fused output, fixed $t$ & 15.10 & 0.6269 & 0.4252 & 513 & 14.58 & 0.5933 & 0.4701 & 576 & 13.98 & 0.6258 & 0.4479 & 336 \\
+\multicolumn{13}{@{}l}{\textit{pipeline, variant E}} \\
+MSRCR of the RTV output & \textbf{16.25} & \textbf{0.7639} & \textbf{0.3197} & 551 & 17.35 & \textbf{0.7486} & \textbf{0.3032} & 573 & 15.00 & 0.6477 & 0.4239 & 363 \\
+\quad + HE & 14.52 & 0.6301 & 0.3922 & 567 & 12.43 & 0.5688 & 0.4283 & 609 & 13.96 & 0.5993 & 0.4613 & 381 \\
+\quad + bilateral gamma & 14.62 & 0.5923 & 0.3925 & 567 & 14.28 & 0.5516 & 0.4221 & 609 & 13.56 & 0.5660 & 0.4691 & 381 \\
+\quad + bilateral filter $= C$ & 14.70 & 0.6264 & 0.4159 & 573 & 14.40 & 0.5779 & 0.4550 & 619 & 13.54 & 0.5572 & 0.5113 & 388 \\
+fused output, ABC & 15.74 & 0.5166 & 0.4332 & 315 & 14.39 & 0.4849 & 0.4235 & 333 & 14.86 & 0.7178 & 0.3619 & 248 \\
+fused output, fixed $t$ & 14.89 & 0.6378 & 0.3990 & 542 & 14.51 & 0.5958 & 0.4354 & 585 & 13.73 & 0.5856 & 0.4937 & 365 \\
+\bottomrule
+\end{tabular}
+\end{table}

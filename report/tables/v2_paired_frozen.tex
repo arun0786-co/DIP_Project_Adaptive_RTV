@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Paired differences against the tuned fixed RTV on LOL-v2, frozen weights of the paper's pipeline. Bold: Holm-adjusted Wilcoxon $p < 0.05$; in brackets, images better/worse.}
+\label{tab:v2_paired_frozen}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{SSIM} & \multicolumn{2}{c}{LPIPS} & \multicolumn{2}{c}{LOE} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+method $-$ tuned fixed (0.001, 0.5) & real & synthetic & real & synthetic & real & synthetic \\
+\midrule
+paper's RTV (0.01, 3) & \textbf{+0.0047} {\scriptsize(75/16)} & \textbf{−0.0095} {\scriptsize(40/60)} & \textbf{+0.0205} {\scriptsize(7/84)} & \textbf{+0.0199} {\scriptsize(33/67)} & \textbf{+27.8} {\scriptsize(7/84)} & \textbf{+33.0} {\scriptsize(10/90)} \\
+no RTV & \textbf{−0.0396} {\scriptsize(0/91)} & +0.0019 {\scriptsize(47/53)} & \textbf{+0.0275} {\scriptsize(5/86)} & \textbf{−0.0230} {\scriptsize(78/22)} & \textbf{−12.7} {\scriptsize(70/21)} & \textbf{−15.3} {\scriptsize(94/6)} \\
+C0 multi-scale, equal & \textbf{−0.0008} {\scriptsize(16/75)} & \textbf{+0.0015} {\scriptsize(76/24)} & \textbf{−0.0022} {\scriptsize(76/15)} & \textbf{−0.0021} {\scriptsize(69/31)} & \textbf{−3.7} {\scriptsize(89/2)} & \textbf{−1.5} {\scriptsize(78/22)} \\
+E0 exposure-norm., untuned & \textbf{−0.0008} {\scriptsize(31/60)} & \textbf{−0.0052} {\scriptsize(39/61)} & \textbf{−0.0048} {\scriptsize(64/27)} & \textbf{+0.0138} {\scriptsize(31/69)} & \textbf{+3.7} {\scriptsize(25/66)} & \textbf{+19.0} {\scriptsize(7/93)} \\
+E exposure-normalised & \textbf{−0.0060} {\scriptsize(4/87)} & \textbf{−0.0027} {\scriptsize(33/67)} & \textbf{−0.0142} {\scriptsize(79/12)} & \textbf{+0.0081} {\scriptsize(25/75)} & \textbf{−3.9} {\scriptsize(64/27)} & \textbf{+4.6} {\scriptsize(25/75)} \\
+E + C0 & \textbf{−0.0071} {\scriptsize(0/91)} & +0.0009 {\scriptsize(58/42)} & \textbf{−0.0097} {\scriptsize(77/14)} & −0.0006 {\scriptsize(53/47)} & \textbf{−8.2} {\scriptsize(77/14)} & −1.2 {\scriptsize(57/43)} \\
+\bottomrule
+\end{tabular}
+\end{table}

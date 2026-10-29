@@ -1,0 +1,19 @@
+\begin{table}[tbp]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Paired differences against the tuned fixed RTV on LOL-v2, ABC run per method (seed 0). Bold: Holm-adjusted Wilcoxon $p < 0.05$; in brackets, images better/worse.}
+\label{tab:v2_paired_rerun}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{SSIM} & \multicolumn{2}{c}{LPIPS} & \multicolumn{2}{c}{LOE} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+method $-$ tuned fixed (0.001, 0.5) & real & synthetic & real & synthetic & real & synthetic \\
+\midrule
+paper's RTV (0.01, 3) & \textbf{−0.0104} {\scriptsize(26/65)} & +0.0008 {\scriptsize(42/58)} & \textbf{+0.0244} {\scriptsize(9/82)} & +0.0014 {\scriptsize(37/63)} & \textbf{+5.0} {\scriptsize(28/63)} & −1.4 {\scriptsize(32/68)} \\
+no RTV & \textbf{−0.0295} {\scriptsize(12/79)} & +0.0062 {\scriptsize(57/43)} & \textbf{+0.0076} {\scriptsize(32/59)} & \textbf{−0.0338} {\scriptsize(87/13)} & \textbf{+24.3} {\scriptsize(30/61)} & \textbf{−25.3} {\scriptsize(93/7)} \\
+C0 multi-scale, equal & +0.0008 {\scriptsize(39/52)} & \textbf{+0.0025} {\scriptsize(86/14)} & \textbf{−0.0047} {\scriptsize(81/10)} & \textbf{−0.0034} {\scriptsize(79/21)} & \textbf{−3.7} {\scriptsize(79/12)} & \textbf{−2.3} {\scriptsize(76/24)} \\
+E0 exposure-norm., untuned & +0.0005 {\scriptsize(35/56)} & \textbf{−0.0045} {\scriptsize(33/67)} & \textbf{−0.0062} {\scriptsize(56/35)} & \textbf{+0.0112} {\scriptsize(26/74)} & \textbf{+6.5} {\scriptsize(19/72)} & \textbf{+15.5} {\scriptsize(16/84)} \\
+E exposure-normalised & +0.0057 {\scriptsize(38/53)} & \textbf{−0.0041} {\scriptsize(28/72)} & \textbf{−0.0198} {\scriptsize(69/22)} & \textbf{+0.0104} {\scriptsize(23/77)} & \textbf{+14.4} {\scriptsize(31/60)} & \textbf{+6.6} {\scriptsize(23/77)} \\
+E + C0 & +0.0080 {\scriptsize(46/45)} & \textbf{+0.0025} {\scriptsize(68/32)} & \textbf{−0.0213} {\scriptsize(79/12)} & \textbf{−0.0032} {\scriptsize(63/37)} & +7.4 {\scriptsize(41/50)} & −2.2 {\scriptsize(53/47)} \\
+\bottomrule
+\end{tabular}
+\end{table}
