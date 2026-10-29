@@ -548,7 +548,7 @@ def qualitative_tex(picks):
             return f"{QUAL_NAMES[m]}: SSIM {r['SSIM']:.4f}, LPIPS {r['LPIPS']:.4f}"
 
         for suffix, width, what in (("", "0.42", "full image"),
-                                    ("_crop", "0.36", "crop where E and the tuned fixed RTV differ most, enlarged twice")):
+                                    ("_crop", "0.27", "crop where E and the tuned fixed RTV differ most, enlarged twice")):
             rows = "\\\\[3pt]\n".join(
                 f"\\photopair[{width}]{{\\figdir/photos/qual_{tag}_{a}{suffix}.jpg}}{{{label(a)}}}"
                 f"{{\\figdir/photos/qual_{tag}_{b}{suffix}.jpg}}{{{label(b)}}}" for a, b in pairs)
