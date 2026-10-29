@@ -116,6 +116,10 @@ Added after the proposal's study (`docs/results.md` sections 11 to 16, `report/r
   -0.021 against the tuned fixed lambda). On the synthetic images, darkened copies of clean photos,
   any RTV smoothing hurts and E is worse than the tuned lambda: exposure is a proxy for noise only in
   real captures.
+- ABC: the output only depends on t = w1 / (w1 + w2). On real low-light images (LOL, LOL-v2 real) one t
+  chosen on the tune set (mostly compensation layer) gives SSIM 0.07 to 0.13 higher than ABC and
+  removes 90% of the run time, at the cost of PSNR and LOE; on LOL-v2 synthetic the best t is the
+  opposite and ABC is better than that fixed t.
 - On real low-light images the pipeline's best image is its first stage, MSRCR of the RTV output
   (SSIM 0.764, LPIPS 0.320 on the LOL test images with E), better by these metrics than the full
   pipeline (about 0.51, 0.46) and than HE, MSRCR, LIME and Zero-DCE; it looks washed out and has a

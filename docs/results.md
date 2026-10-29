@@ -518,6 +518,10 @@ all metrics for ABC, the fixed t and the per-image oracle t), figure `report/fig
 - The fixed t raises SSIM by 0.07 to 0.13 over ABC for every method and is within 0.01 to 0.03 of the
   oracle (0.04 for the paper's setting); it costs 0.4 to 0.9 dB PSNR and raises LOE to 500 to 570. It
   removes the ABC search, 23.6 of the 26 s per image.
+- LOL-v2 real: the same fixed t (chosen on LOL-v1 tune) gives SSIM 0.09 to 0.12 above ABC (tuned:
+  0.593 against 0.479). LOL-v2 synthetic: the best t is the opposite (oracle mean t about 0.77, SSIM
+  0.78; the main layer works on clean inputs), the fixed t is 0.09 to 0.14 SSIM below ABC, and ABC
+  (mean t 0.37 to 0.46) is 0.05 to 0.06 below the oracle. The right ratio follows the input's noise.
 
 ## 17. cross-dataset test on LOL-v2
 
