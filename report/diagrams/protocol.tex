@@ -1,0 +1,28 @@
+\begin{tikzpicture}
+  \tikzset{w1/.style={text width=33mm}, w2/.style={text width=40mm}, w3/.style={text width=52mm}}
+  % data
+  \node[io, w1] (our) at (0, 0) {LOL-v1 \texttt{our485}\\485 pairs};
+  \node[io, w1] (ev) at (0, -3.1) {LOL-v1 \texttt{eval15}\\15 pairs (official test)};
+  \node[io, w1] (v2) at (0, -5.0) {LOL-v2 test\\real 100, synthetic 100};
+  % subsets
+  \node[blk, w2] (p10) at (5.0, 1.35) {paper10: the 10 images in Sun et al.'s tables};
+  \node[hot, w2] (tune) at (5.0, 0) {tune: 40 images};
+  \node[blk, w2] (hold) at (5.0, -1.35) {holdout: 100 images};
+  \node[blk, w2] (v2s) at (5.0, -5.0) {real: 91 (9 tune scenes removed)\\synthetic: 100};
+  % uses
+  \node[blk, w3] (s0) at (11.0, 1.35) {reproduction check against the paper};
+  \node[hot, w3] (s1) at (11.0, 0) {choose $(\lambda,\sigma)$, $\kappa$, $\rho$, E's $(\lambda_0,\sigma_0)$ and the fixed fusion ratio $t$ by mean SSIM (ABC weights frozen)};
+  \node[blk, w3] (s2) at (11.0, -2.2) {test once on eval15 + holdout (115): frozen ABC weights and ABC re-run (5 seeds on eval15)};
+  \node[blk, w3] (s3) at (11.0, -5.0) {cross-dataset test with the settings chosen on LOL-v1: ABC re-run and frozen default weights};
+  \draw[arr] (our.east) -- ++(4mm,0) |- (p10.west);
+  \draw[arr] (our.east) -- (tune.west);
+  \draw[arr] (our.east) -- ++(4mm,0) |- (hold.west);
+  \draw[arr] (v2) -- (v2s);
+  \draw[arr] (p10) -- (s0);
+  \draw[arr] (tune) -- (s1);
+  \draw[arr] (hold.east) -- ++(4mm,0) |- ([yshift=1.5mm]s2.west);
+  \draw[arr] (ev.east) -- ++(52mm,0) |- ([yshift=-1.5mm]s2.west);
+  \draw[arr] (v2s) -- (s3);
+  \draw[dashedarr] (s1.south) -- node[note, right] {selected settings} (s2.north);
+  \draw[dashedarr] (s2.south) -- (s3.north);
+\end{tikzpicture}
