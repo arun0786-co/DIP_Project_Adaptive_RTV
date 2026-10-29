@@ -487,6 +487,11 @@ table `report/tables/ablation.tex`. Means over the 115 LOL test images:
   after the bilateral filter), so the choice "stop after MSRCR" can be made without test data; we
   saw it on the test sets first (post hoc).
 - LOL-v2 real: MSRCR of E's RTV output SSIM 0.749, LPIPS 0.303; Zero-DCE 0.577, 0.309.
+- Paired tests (`results/stats_extension/short_pipeline_comparisons.csv`), MSRCR of E's output minus
+  Zero-DCE: SSIM +0.17 (eval15, 13/2), +0.27 (holdout, 94/6), +0.17 (LOL-v2 real, 76/15), all Holm
+  p < 0.002; LPIPS -0.031 (eval15, p 0.3, tie), -0.108 (holdout, 72/28, p 8e-8), -0.006 (LOL-v2 real,
+  p 0.55, tie). Against the full pipeline (E + C0, ABC re-run): SSIM +0.21 to +0.26, LPIPS -0.07 to
+  -0.12 on every real set. On LOL-v2 synthetic it loses to everything.
 - LOL-v2 synthetic (brighter, cleaner inputs): RTV smoothing hurts; MSRCR of the input 0.799 beats
   MSRCR of either RTV output (0.684 tuned, 0.648 E), and the main layer (0.757) is the pipeline's
   best image.

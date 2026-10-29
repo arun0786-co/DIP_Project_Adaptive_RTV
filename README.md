@@ -121,6 +121,7 @@ Added after the proposal's study (`docs/results.md` sections 11 to 16, `report/r
   removes 90% of the run time, at the cost of PSNR and LOE; on LOL-v2 synthetic the best t is the
   opposite and ABC is better than that fixed t.
 - On real low-light images the pipeline's best image is its first stage, MSRCR of the RTV output
-  (SSIM 0.764, LPIPS 0.320 on the LOL test images with E), better by these metrics than the full
-  pipeline (about 0.51, 0.46) and than HE, MSRCR, LIME and Zero-DCE; it looks washed out and has a
-  high LOE, and on the synthetic LOL-v2 images RTV smoothing hurts.
+  (SSIM 0.764, LPIPS 0.320 on the LOL test images with E), better than the full pipeline (about 0.51,
+  0.46) and on SSIM than HE, MSRCR, LIME and Zero-DCE (on LPIPS it ties Zero-DCE on eval15 and LOL-v2
+  real); it looks washed out and has a high LOE, and on the synthetic LOL-v2 images RTV smoothing
+  hurts.
