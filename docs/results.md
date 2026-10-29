@@ -377,3 +377,116 @@ Limitations: one dataset (LOL, mostly indoor, 400 x 600); the pipeline's unrepor
 (WGIF, bilateral filter, the "intensity correction") are our choices; tuning used frozen ABC
 weights; the variant parameters were tuned on 40 images, and the protocol was amended once after
 the first lambda sweep (documented in `variants_and_protocol.md`).
+
+# added after the proposal's study
+
+Plan and amendments: `variants_and_protocol.md` (section "added after the study"). Report:
+`report/report.pdf`.
+
+## 11. RTV's exposure dependence
+
+`src/lowlight/rtv.py` (docstring), `tests/test_rtv.py` (ScaleTests), `results/rtv_exposure/`,
+figure `report/figures/rtv_exposure.pdf`.
+
+- Exact scaling law of the released IRLS scheme: `rtv(c I, c^2 lam, sigma, c eps, c eps_s) =
+  c rtv(I, lam, sigma, eps, eps_s)`; the test checks it to 1e-9 for c in {0.1, 0.37, 4}. With fixed
+  (lam, eps, eps_s) a darker copy is smoothed as if lam were divided by c^2 (by c where gradients are
+  below eps_s = 0.02).
+- RTV alone on the 40 tune images scaled by 1/8 ... 8 (float, no clipping), median fraction of the
+  input's total variation kept: paper's (0.01, 3) 4.5% at LOL's exposure (median mean max(R,G,B)
+  0.070) and 14.7% at gain 8 (0.56, a normal exposure); tuned (0.001, 0.5) 14.4% at LOL's exposure
+  and 44% at gain 8. So the tuned lambda roughly restores, at LOL's exposure, what the paper's
+  setting does to a normally exposed image.
+- Exposure of the low-light inputs (median of mean max(R,G,B)): LOL-v1 tune 0.070, eval15 0.069,
+  holdout 0.062, LOL-v2 real 0.061, LOL-v2 synthetic 0.207; normal-light references 0.41 to 0.58.
+
+## 12. variant E on the tune set
+
+`results/tune_exposure/summary.csv`, `selected.json`.
+
+| setting | PSNR | SSIM | LPIPS | NIQE | LOE |
+|---|---|---|---|---|---|
+| tuned fixed (0.001, 0.5), for reference | 16.248 | 0.4873 | 0.4705 | 7.861 | 304.2 |
+| E0: E with (0.01, 3), untuned | 16.223 | 0.4851 | 0.4688 | 7.914 | 310.4 |
+| E (0.001, 3) | 16.209 | 0.4839 | 0.4462 | 7.796 | 298.9 |
+| **E (0.003, 3), selected** | 16.222 | 0.4855 | 0.4544 | 7.893 | 303.9 |
+| E (0.01, 0.5) | 16.211 | 0.4851 | 0.4569 | 8.013 | 305.4 |
+| E + C0, rho 3 (selected for EC0) | 16.223 | 0.4863 | 0.4545 | 7.820 | 298.4 |
+
+- The SSIM optimum of E is inside the extended grid (0.001: 0.4839, 0.003: 0.4855, 0.01: 0.4851).
+- On the tune set E trades about 0.002 SSIM against the tuned fixed RTV for 0.016 LPIPS. For E + C0,
+  rho 3 is selected over rho 2 by 1.4e-5 SSIM, a margin far below anything the test sets can
+  resolve; it has the better NIQE of the two (7.820 against 7.855).
+- Invariance check: E's output is unchanged to machine precision under input gains 1/4 to 8 on all
+  40 images; at gain 1/8 three images fall below the brightness floor 1/255 and change.
+
+## 13. variant E on the LOL test sets
+
+`results/evaluate_exposure/` (frozen and re-run, same protocol as section 5), tables
+`report/tables/lol_means_*.tex` and `lol_paired_*.tex` (Holm over the ten methods compared with the
+tuned fixed RTV).
+
+ABC re-run (eval15: 5 seeds; holdout: seed 0), mean difference (images better/worse):
+
+| comparison | SSIM eval15 | SSIM holdout | LPIPS eval15 | LPIPS holdout | LOE holdout |
+|---|---|---|---|---|---|
+| tuned - paper's default | +0.0212 (14/1) | +0.0157 (83/17) | -0.0498 (15/0) | -0.0391 (96/4) | +1.2 |
+| E0 - paper's default | +0.0180 (13/2) | +0.0162 (79/21) | -0.0468 (15/0) | -0.0434 (94/6) | +9.8 |
+| E0 - tuned | -0.0033 (4/11) | +0.0004 (27/73) | +0.0030 (6/9) | -0.0043 (61/39) | +8.7 (20/80) |
+| E - tuned | +0.0039 (6/9) | +0.0053 (50/50) | -0.0201 (15/0) | -0.0242 (91/9) | +13.6 (27/73) |
+| EC0 - tuned | +0.0058 (8/7) | +0.0054 (54/46) | -0.0235 (15/0) | -0.0245 (95/5) | +4.9 (59/41) |
+
+- E0, with RTV's default parameters on the normalised input and no tuning on LOL, gets almost all of
+  the tuning gain over the paper's setting.
+- E and EC0 improve LPIPS over the tuned fixed RTV by another 0.020 to 0.025, on 15/15 and 91 to 95
+  of 100 images; SSIM is higher on average but not consistently (not significant). EC0 has the best
+  mean SSIM, LPIPS and NIQE of all pipeline variants on both sets. LOE is worse for E on holdout.
+- Frozen weights: E's LPIPS gain stays (-0.014 eval15, 15/0; -0.017 holdout, 93/7) but SSIM is
+  -0.003 (4/11, 25/75), because the frozen weights were chosen for the paper's compensation layer.
+
+## 14. exposure sweep
+
+`results/exposure_sweep/` (115 test inputs times 0.5, 0.71, 1.41, 2, rounded and clipped; frozen
+weights), figure `report/figures/exposure_sweep.pdf`, table `report/tables/sweep.tex`.
+
+- SSIM moves little with the gain and peaks at gain 1 for every method (frozen weights fit the
+  original inputs; darkening discards grey levels).
+- From gain 2 to 0.5, LPIPS worsens by 0.044 (paper), 0.048 (tuned) and 0.044 (C0), but by 0.022
+  (E0), 0.020 (E) and 0.023 (EC0).
+- E - tuned, LPIPS: -0.004 at gain 2 (80/35), -0.017 at 1 (108/7), -0.031 at 0.5 (112/3). E0 -
+  paper: -0.027 to -0.049 at every gain. E - tuned, SSIM: -0.001 to -0.003 at every gain (frozen).
+
+## 15. reference methods and per-stage ablation
+
+`results/other_methods/`, `results/stage_ablation/` (test sets, and `log_tune.txt` for the tune set),
+table `report/tables/ablation.tex`. Means over the 115 LOL test images:
+
+| image | PSNR | SSIM | LPIPS | NIQE | LOE |
+|---|---|---|---|---|---|
+| HE of the input | 15.12 | 0.383 | 0.555 | 8.68 | 165 |
+| MSRCR of the input | 15.42 | 0.569 | 0.461 | 7.94 | 509 |
+| LIME (no BM3D) | 15.86 | 0.402 | 0.490 | 8.82 | 287 |
+| Zero-DCE (authors' weights) | 13.61 | 0.508 | 0.418 | 8.27 | 151 |
+| MSRCR of the tuned RTV output | 16.04 | 0.711 | 0.396 | 6.77 | 555 |
+| ... + HE | 14.59 | 0.610 | 0.433 | 6.37 | 568 |
+| ... + bilateral gamma | 14.65 | 0.569 | 0.433 | 6.42 | 568 |
+| ... + bilateral filter (C) | 14.71 | 0.605 | 0.469 | 8.43 | 574 |
+| main layer M | 15.22 | 0.412 | 0.546 | 8.55 | 185 |
+| MSRCR of E's RTV output | 16.25 | 0.764 | 0.320 | 6.40 | 551 |
+
+- External check: Li et al. (2022, TPAMI, LLIE survey) table 5 reports PSNR 7.773 / LPIPS 0.560 for
+  the LOL test inputs and 14.861 / 0.335 for Zero-DCE; ours are 7.773 / 0.560 and 14.861 / 0.335.
+  Their SSIM differs (0.181 and 0.589 against our 0.195 and 0.559): a different SSIM convention.
+- MSRCR of the input already beats the full pipeline on SSIM (0.569 against 0.511, tuned, re-run),
+  and Zero-DCE on LPIPS.
+- The best image in the pipeline is its first: MSRCR of the RTV output. Every later stage lowers
+  SSIM (HE about -0.10, gamma -0.04, bilateral filter +0.04, fusion with M down to about 0.51) while
+  SD doubles (36 to 75). Same ranking on the tune set (MSRCR of E's output 0.759 against 0.625
+  after the bilateral filter), so the choice "stop after MSRCR" can be made without test data; we
+  saw it on the test sets first (post hoc).
+- LOL-v2 real: MSRCR of E's RTV output SSIM 0.749, LPIPS 0.303; Zero-DCE 0.577, 0.309.
+- LOL-v2 synthetic (brighter, cleaner inputs): RTV smoothing hurts; MSRCR of the input 0.799 beats
+  MSRCR of either RTV output (0.684 tuned, 0.648 E), and the main layer (0.757) is the pipeline's
+  best image.
+- Weakness: MSRCR-based outputs have LOE 500 to 650 on the real sets, against about 150 to 180 for
+  Zero-DCE.
