@@ -1,0 +1,10 @@
+{
+  "fixed_t": {
+    "default": 0.15,
+    "tuned": 0.1,
+    "C0": 0.1,
+    "E": 0.05,
+    "EC0": 0.05
+  },
+  "criterion": "max mean SSIM on tune"
+}
