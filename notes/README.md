@@ -8,6 +8,7 @@ in `../papers/<key>/`.
 | `01_sun2022_core_paper.md` | the paper we reproduce: pipeline, every equation, settings, results, the gaps and errors we found |
 | `02_methods.md` | Retinex, RTV (in depth, it is the module we change), MSRCR, GIF/WGIF, HE, bilateral filter, bilateral gamma, ABC |
 | `03_evaluation.md` | LOL, the exact SD/IE/AG conventions recovered from the paper's tables, PSNR, SSIM, LPIPS, NIQE, LOE, statistics |
+| `04_added_references.md` | papers read for the extension: Zero-DCE, the LLIE survey (external metric check), LOL-v2, Retinexformer, SICE |
 
 Reading order if short on time: `01` then the RTV section of `02`, then `03`.
 
