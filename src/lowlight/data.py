@@ -1,4 +1,5 @@
-"""LOL dataset access and the fixed image splits used in every experiment."""
+"""LOL dataset access, the fixed image splits used in every experiment, and the
+LOL-v2 test sets used for the cross-dataset check."""
 
 from pathlib import Path
 
@@ -7,6 +8,15 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 LOL_DIR = ROOT / "data" / "lol_dataset"
+LOLV2_DIR = ROOT / "data" / "lolv2"   # tools/download_lolv2_test.py
+LOLV2_SETS = {"v2real": "real", "v2syn": "synthetic"}
+
+# 91 of the 100 LOL-v2 real test pairs share their normal-light image with a LOL-v1 pair
+# (40 are the same pair). These nine share it with an image of our tune split, so the
+# cross-dataset check leaves them out (tests/test_data.py checks the list).
+LOLV2_REAL_TUNE_SCENES = {"00694": "our485/694", "00695": "our485/694", "00702": "our485/702",
+                          "00703": "our485/702", "00704": "our485/702", "00731": "our485/731",
+                          "00732": "our485/731", "00741": "our485/741", "00742": "our485/741"}
 
 # the ten images in tables 3 to 5 of Sun et al. (2022), in table order
 PAPER_IMAGES = ["our485/6", "our485/26", "our485/40", "our485/44", "our485/59",
@@ -34,6 +44,9 @@ def image_ids(split):
 
 def load_pair(image_id):
     split, stem = image_id.split("/")
+    if split in LOLV2_SETS:
+        folder = LOLV2_DIR / LOLV2_SETS[split]
+        return read_rgb(folder / "low" / f"{stem}.png"), read_rgb(folder / "normal" / f"{stem}.png")
     low = read_rgb(LOL_DIR / split / "low" / f"{stem}.png")
     high = read_rgb(LOL_DIR / split / "high" / f"{stem}.png")
     return low, high
@@ -53,6 +66,18 @@ def splits():
     holdout = sorted((rest[k] for k in order[N_TUNE:N_TUNE + N_HOLDOUT]), key=_numeric)
     return {"paper10": list(PAPER_IMAGES), "tune": tune,
             "eval15": image_ids("eval15"), "holdout": holdout}
+
+
+def lolv2_sets():
+    """LOL-v2 test sets (Yang et al. 2021), never used for tuning.
+
+    v2real : real test pairs, without the nine whose scene is in our tune split (91)
+    v2syn  : synthetic test pairs (100)"""
+    out = {}
+    for name, folder in LOLV2_SETS.items():
+        stems = sorted(f.stem for f in (LOLV2_DIR / folder / "low").glob("*.png"))
+        out[name] = [f"{name}/{s}" for s in stems if s not in LOLV2_REAL_TUNE_SCENES or name != "v2real"]
+    return out
 
 
 def _numeric(image_id):
