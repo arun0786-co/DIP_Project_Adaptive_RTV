@@ -1,0 +1,99 @@
+\section{What is solid and what is not}\label{wt:limits}
+
+\textbf{Solid.}
+\begin{itemize}
+\item The reproduction of the paper's evaluation: the ten photos and the formulas match the paper's
+  own numbers, so there is little doubt that we are measuring what the paper measured.
+\item The scaling law. It is a short proof, and a test checks it to nine decimal places.
+\item The over-smoothing with the paper's $\lambda$: it shows up on every metric that compares with
+  the reference, on almost every photo, in every setting we tried.
+\item The statistics: every comparison is per photo, tested with a Wilcoxon test, corrected for
+  multiple comparisons, and reported with the number of photos that got better and worse.
+\end{itemize}
+
+\textbf{Less solid, and why.}
+\begin{itemize}
+\item Some parts of the pipeline are our choices because the paper does not report them (the
+  guided filter and bilateral filter settings, the ``intensity correction''). Our choices reproduce
+  the paper's numbers closely but not exactly (AG is 12\% lower on average).
+\item Most test photos are LOL photos of indoor scenes. LOL-v2 adds 191 photos, but 82 of its 91
+  real ones show scenes that are also in LOL (we removed the nine that overlap with our tuning
+  photos).
+\item The exposure sweep changes the brightness of the stored 8-bit photo. A real camera changes
+  exposure before its tone curve, so this is an approximation of a real exposure change.
+\item The protocol was changed twice, both times because the best setting was at the edge of the
+  search grid. Both changes were made before any test result for the affected methods existed, and
+  both are written down in \texttt{docs/variants\_and\_protocol.md}.
+\item The differences between the variants are small, often a few thousandths of SSIM. They are
+  statistically clear because they are consistent across photos, but they are not visible at a
+  glance.
+\end{itemize}
+
+\section{How to run everything}\label{wt:run}
+
+\begin{verbatim}
+# setup (once)
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+sh tools/download_lol.sh                       # LOL, 347 MB, hash checked
+.venv/bin/python tools/download_lolv2_test.py  # LOL-v2 test folders only, 117 MB
+sh tools/download_zero_dce.sh                  # Zero-DCE weights, 320 kB
+
+# tests (3 s)
+.venv/bin/python -m unittest discover -s tests
+
+# experiments, in this order; each writes results/<stage>/
+for s in reproduce_paper10 baseline grid tune_variants evaluate rerun_holdout \
+         explore_reverse_A tune_exposure rtv_exposure evaluate_exposure \
+         exposure_sweep cross_dataset other_methods stage_ablation \
+         stage_ablation_tune fusion_analysis runtime stats stats_extension figures \
+         report_figures report_tables; do
+  .venv/bin/python src/run_experiments.py --experiment $s
+done
+
+# the two PDFs
+cd report && tectonic report.tex && tectonic walkthrough.tex
+\end{verbatim}
+
+The whole sequence took about nine hours on a 12-core laptop as we ran it, most of it spent in the ABC search.
+
+\section{Where things are}\label{wt:map}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+folder & contents \\
+\midrule
+\texttt{src/lowlight/} & every algorithm: \texttt{rtv.py}, \texttt{variants.py} (A to E), \texttt{retinex.py},
+  \texttt{guided.py}, \texttt{enhance\_ops.py} (HE, bilateral filter, gamma), \texttt{abc.py},
+  \texttt{fusion.py}, \texttt{pipeline.py}, \texttt{lime.py}, \texttt{zero\_dce.py}, \texttt{data.py},
+  \texttt{metrics/} \\
+\texttt{src/experiments/} & one module per group of experiments; \texttt{run\_experiments.py} runs them \\
+\texttt{tests/} & 57 automated checks \\
+\texttt{results/} & every table (\texttt{.csv}), log and figure the experiments produce \\
+\texttt{docs/} & how we filled the paper's gaps, the protocol, and the full results write-up \\
+\texttt{notes/} & reading notes on the 13 papers \\
+\texttt{report/} & the sources of this document and of the report \\
+\texttt{tools/} & dataset and weight download scripts \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Glossary}\label{wt:glossary}
+
+\begin{description}[leftmargin=0pt, style=sameline, itemsep=2pt]
+\item[ABC.] Artificial bee colony, a random search method; used to pick the two fusion weights.
+\item[Ablation.] Removing or isolating one part of a method to see what it contributes.
+\item[Bootstrap interval.] A range for an average obtained by resampling the photos many times.
+\item[Exposure.] How much light the photo collected; here measured as the mean of the brightest
+  colour channel of each pixel.
+\item[Frozen / re-run.] Whether a method reuses the fusion weights found for the paper's pipeline
+  (frozen, which isolates the RTV step) or runs its own ABC search (re-run).
+\item[Holm correction.] Makes $p$-values stricter when many comparisons are made at once.
+\item[$\lambda$, $\sigma$.] RTV's settings: smoothing strength, and the size of pattern treated as
+  texture.
+\item[LOL, LOL-v2.] Datasets of low-light photos with matching normally exposed photos.
+\item[Reference image.] The normally exposed photo of the same scene, used to score an output.
+\item[Wilcoxon test.] Checks whether one method is consistently better than another across photos,
+  without assuming the differences are normally distributed.
+\end{description}

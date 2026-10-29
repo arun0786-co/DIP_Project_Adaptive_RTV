@@ -1,0 +1,165 @@
+\section{Step 7: what we added after the proposal}\label{wt:added}
+
+The results of Steps 5 and 6 raised questions the proposal did not cover. We planned the following
+additions before running any of them on a test photo, and wrote down the plan in
+\texttt{docs/variants\_and\_protocol.md}.
+
+\subsection{A fix for the darkness problem: exposure-normalised RTV (E)}
+
+If darkness is what makes RTV over-smooth, the obvious fix is to take the darkness out before RTV
+and put it back afterwards:
+\begin{enumerate}
+\item measure how bright the photo is on average (the mean of the brightest colour channel of each
+  pixel);
+\item scale the photo so that this average becomes 0.5, a normal exposure;
+\item run RTV with settings meant for normal photos;
+\item scale the result back down by the same factor.
+\end{enumerate}
+By the scaling law this is exactly an RTV whose $\lambda$ adapts to each photo's brightness, at no
+extra cost. Making the photo twice as bright now gives exactly twice the output, so RTV no longer
+cares how dark the photo is (the blue lines in Figure~\ref{wt:fig:exposure} are flat).
+
+\textbf{What happened on the 115 LOL test photos} (fusion weights re-optimised for each method):
+\begin{itemize}
+\item E0, with the original default settings and no tuning at all, gets almost all of the gain that
+  tuning $\lambda$ gave: against the paper's setting, SSIM +0.016 to +0.018 and LPIPS −0.043
+  to −0.047, better on 79 to 100\% of photos. So the paper's setting was not wrong as such; it
+  was applied at the wrong brightness.
+\item E and E + C0, tuned, improve LPIPS over the tuned fixed $\lambda$ by another 0.020 to 0.025, on
+  91 to 100\% of photos. Their SSIM is a little higher on average but not consistently. E + C0 has
+  the best SSIM, LPIPS and NIQE of all versions of the pipeline.
+\end{itemize}
+
+We tried it in three forms: \textbf{E0} with RTV's original default settings (0.01, 3), not tuned
+on LOL at all; \textbf{E} with settings tuned on our 40 tuning photos; and \textbf{E + C0}, E combined
+with the three-scale averaging of C0. The first tuning sweep for E again had its best value at the
+edge of the grid, so we extended it before testing (the second protocol change).
+
+\subsection{A second dataset: LOL-v2}
+
+A method tuned on one dataset can look good just because of that dataset. LOL-v2
+\citep{yang2021lolv2} has a real test set (100 photos) and a synthetic one (100 normal photos
+darkened by computer). We downloaded only its two test folders, 117 MB of a 1 GB archive. Before
+using it we compared every LOL-v2 reference photo with every LOL photo pixel by pixel: 91 of the 100
+real test photos show a LOL scene (40 are the identical pair), and 9 of those scenes are among our
+tuning photos. We removed those 9, so nothing we tuned on reappears in a test. The synthetic photos
+are about three times brighter than LOL's, which is exactly the situation where a $\lambda$ tuned on
+LOL should fail and E should not. That was the plan; here is what happened.
+
+\textbf{On the real LOL-v2 photos} everything repeated: tuning $\lambda$ helped, E0 got the same gain
+without tuning, and E and E + C0 lowered LPIPS by another 0.020 to 0.021 (better on 69 and 79 of 91
+photos).
+
+\textbf{On the synthetic photos} our expectation was wrong. These photos were made by darkening clean,
+normally exposed photos on a computer, so they are much less noisy than real dark photos. Smoothing
+of any kind hurt there: switching RTV off entirely gave the best LPIPS (0.034 better than the tuned
+$\lambda$, on 87 of 100 photos), and E was worse than the tuned $\lambda$. E assumes that a darker photo
+is a noisier photo. That is true for real cameras, not for computer-darkened images. The honest summary
+is that E fixes the darkness problem for real low-light photos, and that a version that measures the
+noise instead of the brightness is the obvious next step.
+
+\subsection{Changing the brightness on purpose}
+
+To test the darkness explanation directly, we multiplied every test photo by 0.5, 0.71, 1.41 and 2
+and ran the whole pipeline again (the exposure sweep). Going from twice as bright to half as bright,
+LPIPS got worse by 0.044 to 0.048 with a fixed $\lambda$ but only by 0.020 to 0.023 with the
+exposure-normalised versions. So the advantage of E grows as photos get darker: 0.004 at gain 2,
+0.017 at the original brightness, 0.031 at gain 0.5 (better on 112 of 115 photos). SSIM hardly
+moved for any method.
+
+\subsection{Four reference methods}
+
+To put the numbers in context we ran four methods with no tuning at all: plain HE, MSRCR on its
+own, LIME \citep{guo2017lime} (another illumination-map method, which we implemented), and
+Zero-DCE \citep{guo2020zerodce} (a small neural network trained by its authors on other photos; we
+wrote the network and loaded their weights). Two checks against a published benchmark
+\citep{li2022survey} confirm our measurements: for the dark LOL test photos and for Zero-DCE, our
+PSNR and LPIPS agree with the published numbers to three decimals.
+
+The surprise: \textbf{MSRCR on its own scores a higher SSIM and a lower LPIPS than the paper's whole
+pipeline} (SSIM 0.595 against 0.496 on the 15 official test photos), and Zero-DCE has a lower LPIPS
+than every version of the full pipeline on all four test sets. The paper never compared against these, and its SD, IE and AG cannot
+show it.
+
+\subsection{Taking the pipeline apart}
+
+So where does the pipeline lose quality? We measured every intermediate image: MSRCR of the RTV
+output, then after HE, after the gamma correction, after the bilateral filter, and the main layer.
+The answer was clear: \textbf{the best image the pipeline makes is its very first one}, MSRCR of the
+RTV output. With exposure-normalised RTV it reaches SSIM 0.764 and LPIPS 0.320 on the 115 LOL test
+photos. Its SSIM is far higher than that of every other method we ran, Zero-DCE included (0.508);
+its LPIPS is lower too (Zero-DCE 0.418), although against Zero-DCE that difference is only clear on
+the 100 holdout photos. Every later step
+makes SSIM worse: HE takes off about 0.1, the gamma another 0.04, and mixing with the main layer
+(SSIM 0.41) brings the final output down to about 0.51. Those steps double the contrast (SD), which
+is exactly what the paper's score rewards. We saw this on the test photos first, so we checked the
+tuning photos too: the order of the steps is the same there.
+
+Three caveats. First, ``best'' here means closest to the reference by SSIM and LPIPS. Looked at, the
+first-stage image is washed out: colours are pale and contrast is flat (Figure~\ref{wt:fig:first}).
+The later steps bring contrast and colour back, but overshoot. Second, MSRCR changes the order of
+light and dark between neighbouring regions, so its lightness-order error (LOE) is more than three
+times Zero-DCE's (551 against 151). Third, on the synthetic LOL-v2 photos, which are brighter and
+much less noisy, smoothing with RTV removes real detail, and plain MSRCR without RTV is better.
+
+\begin{figure}[tbp]
+\photopair[0.42]{\figdir/photos/first_eval15_669_msrcr_E.jpg}{first stage: MSRCR of E's RTV output}{\figdir/photos/first_eval15_669_final_E.jpg}{final output of the pipeline (with E)}\\[3pt]
+\photopair[0.42]{\figdir/photos/qual_eval15_669_reference.jpg}{normal-light reference}{\figdir/photos/qual_eval15_669_Zero-DCE.jpg}{Zero-DCE}
+\caption{One LOL test photo. By SSIM and LPIPS the first stage (top left) is closest to the reference
+(bottom left), but it looks washed out; the final output has more contrast and colour than the
+reference.}
+\label{wt:fig:first}
+\end{figure}
+
+\subsection{Is the bee colony needed?}
+
+The paper divides the mixed image by $w_1 + w_2$ at the end, so the output only depends on the
+ratio $t = w_1/(w_1 + w_2)$: it is $t \times$ main layer $+ (1 - t) \times$ compensation layer. We
+tried every $t$ from 0 to 1 in steps of 0.05, picked one $t$ per method on the tuning photos, and
+compared it with what ABC finds after its 9,000 evaluations (24 seconds per photo).
+
+\textbf{It is not needed.} The bee colony mixes in about half main layer ($t \approx 0.5$ to 0.6),
+because its score rewards the high contrast of the equalised main layer. The $t$ with the best SSIM on
+the tuning photos is only 0.05 to 0.15: mostly compensation layer. With that one fixed $t$, SSIM on
+the LOL test photos rises by 0.07 to 0.13 compared with the bee colony, and the 24-second search
+disappears. The price: PSNR drops by 0.4 to 0.9 dB and the lightness-order error goes up, because the
+compensation layer has the high LOE of MSRCR. Even choosing the best $t$ separately for every photo,
+using the reference (which a real method cannot do), gains only 0.01 to 0.04 more. The same fixed
+$t$ works on the real LOL-v2 photos (SSIM 0.09 to 0.12 higher than the bee colony). On the synthetic
+photos it fails: there the best mix is mostly main layer, because equalisation without smoothing is
+fine on a clean photo, and the bee colony does better than the fixed $t$. So: on real dark photos the
+bee colony can go; in general the right mix depends on how noisy the photo is.
+
+\section{The numbers to remember}\label{wt:numbers}
+
+All numbers are on held-out photos, with the fusion weights re-optimised for each method, unless
+stated. ``Better on'' counts photos.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{0.36\linewidth}X@{}}
+\toprule
+question & answer \\
+\midrule
+Does our version match the paper? & 29 of 30 input numbers exactly (the 30th is a typo), 85 of 90
+  baseline numbers, and the full method within 5\%, 1\% and 12\% (SD, IE, AG). \\
+How much does a smaller $\lambda$ (0.001 instead of 0.01) help? & SSIM +0.016 to +0.021 and LPIPS
+  −0.039 to −0.050 on the 115 LOL test photos, better on 83 to 100\% of them. \\
+Does exposure normalisation do that without tuning (E0)? & Almost: SSIM +0.016 to +0.018 and LPIPS
+  −0.043 to −0.047 against the paper's setting. \\
+Is tuned E better than the tuned fixed $\lambda$? & LPIPS −0.020 to −0.025, better on 91 to 100\% of
+  photos; SSIM the same on average. \\
+Do the planned variants A to D help? & No. Only C0 (three scales, equal weights) helps a little:
+  LPIPS −0.005 to −0.006. B makes LPIPS worse on 98\% of photos. \\
+Where does the pipeline lose quality? & After its first stage: MSRCR of E's RTV output has SSIM 0.764
+  and LPIPS 0.320; the full pipeline about 0.51 and 0.46; Zero-DCE 0.508 and 0.418. The first stage
+  looks washed out, though, and its LOE is high. \\
+Does it carry over to LOL-v2? & On the real photos, yes (E: LPIPS −0.020 against the tuned $\lambda$).
+  On the synthetic photos, no: they are not noisy, any smoothing hurts and E is worse. \\
+Is the bee colony needed? & Not for real dark photos: one fixed mixing ratio chosen on the tuning
+  photos gives 0.07 to 0.13 higher SSIM on LOL and LOL-v2 real and saves 24 s per photo (PSNR and LOE
+  get worse). On the synthetic photos the fixed ratio is worse. \\
+What does it cost? & RTV 1.8 s per photo (three-scale versions 5.3 to 5.8 s); the bee colony 24.0 s
+  of the 26.6 s total. \\
+\bottomrule
+\end{tabularx}
+\end{center}
