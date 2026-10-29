@@ -28,6 +28,7 @@ from lowlight.data import load_pair, read_rgb, splits, write_rgb
 from lowlight.fusion import fuse
 from lowlight.metrics.suite import HIGHER_IS_BETTER, METRICS, all_metrics
 from lowlight.pipeline import SunConfig, compensation_layer, main_layer, optimise_weights
+from lowlight.retinex import msrcr
 from lowlight.variants import label, multiscale_pair, structure
 
 CFG = SunConfig()
@@ -359,6 +360,9 @@ def run_runtime(workers):
         main = main_layer(low, CFG)
         stages["main layer (HE + WGIF)"] = time.perf_counter() - t0
         s = structure(low, DEFAULT)
+        t0 = time.perf_counter()
+        msrcr(to_uint8(255.0 * s))
+        stages["MSRCR of the RTV output"] = time.perf_counter() - t0
         t0 = time.perf_counter()
         comp = compensation_layer(low, s, CFG)
         stages["compensation layer after RTV"] = time.perf_counter() - t0
