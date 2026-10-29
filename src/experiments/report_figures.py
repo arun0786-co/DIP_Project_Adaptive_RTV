@@ -117,7 +117,8 @@ def photos_pipeline_stages(image_id="our485/59"):
     main = main_layer(low, cfg)
     w, _, _ = optimise_weights(main, comp, cfg, seed=0)
     out = fuse(main, comp, w, cfg.correction)
-    panels = {"input": low, "rtv": s8, "msrcr": m, "comp": comp, "main": main, "output": out, "reference": high}
+    panels = {"input": low, "rtv": s8, "msrcr": m, "comp": comp, "main": main, "output": out, "reference": high,
+              "input_x4": to_uint8(4.0 * low), "rtv_x4": to_uint8(4.0 * s8)}
     for name, img in panels.items():
         _photo(img, f"stages_{name}.jpg")
     (OUT / "photos" / "stages_weights.txt").write_text(f"{w[0]:.3f} {w[1]:.3f}\n")
