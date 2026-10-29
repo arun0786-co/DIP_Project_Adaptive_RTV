@@ -334,10 +334,15 @@ def run_runtime(workers):
     d = out_dir("runtime")
     with Tee(d / "log.txt"):
         chosen = json.loads((RESULTS / "tune_variants" / "selected.json").read_text())
+        names = ["default", "tuned", "A", "B", "C", "C0", "D"]
+        exposure = RESULTS / "tune_exposure" / "selected.json"
+        if exposure.exists():  # variant E, added after the proposal's study
+            chosen.update(json.loads(exposure.read_text()))
+            names += ["E0", "E", "EC0"]
         images = splits()["eval15"][:5]
         print(f"runtime: {len(images)} eval15 images, one process, one BLAS thread")
         rows = []
-        for name in ["default", "tuned", "A", "B", "C", "C0", "D"]:
+        for name in names:
             if chosen[name]["kind"] == "none":
                 continue
             times = []
