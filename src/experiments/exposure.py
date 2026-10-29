@@ -157,8 +157,17 @@ def structure_float(img, spec):
     raise ValueError(f"no float version for {spec}")
 
 
+def run_rtv_facts(workers):
+    """the quoted facts only (seconds); run_rtv_exposure also writes them."""
+    d = out_dir("rtv_exposure")
+    text = "\n".join(rtv_scale_facts())
+    (d / "facts.txt").write_text(text + "\n")
+    print(text)
+
+
 def run_rtv_exposure(workers):
     d = out_dir("rtv_exposure")
+    run_rtv_facts(workers)
     with Tee(d / "log.txt"):
         chosen = selected_methods()
         methods = {"default": DEFAULT, "tuned": chosen["tuned"], "E0": chosen["E0"], "E": chosen["E"]}
@@ -190,6 +199,32 @@ def run_rtv_exposure(workers):
                            [[n, sum(r["set"] == n for r in rows)] +
                             list(np.percentile([r["low"] for r in rows if r["set"] == n], [10, 50, 90])) +
                             [float(np.median([r["normal"] for r in rows if r["set"] == n]))] for n in sets]))
+
+
+def rtv_scale_facts():
+    """numbers quoted in the report's section on RTV's exposure dependence: the edge weights of the
+    first RTV iteration and the horizontal variation kept by RTV (0.01, 3) for eval15/1 at its own
+    exposure and brightened five times, and the share of input pixels whose gradient is below RTV's
+    sharpness floor eps_s = 0.02 (tune set)."""
+    from lowlight.filters import forward_diff
+    from lowlight.rtv import SHARPNESS, texture_weights
+    lines = []
+    low, _ = load_pair("eval15/1")
+    for gain in (1.0, 5.0):
+        img = gain * low / 255.0
+        wx, _ = texture_weights(img, 3.0)
+        edge = 0.5 * 0.01 * wx[:, :-1]  # lambda' u w of the linear system, horizontal edges
+        kept = np.abs(np.diff(rtv(img, 0.01, 3.0), axis=1)).sum() / np.abs(np.diff(img, axis=1)).sum()
+        lines.append(f"eval15/1 x{gain:g}: mean intensity {img.mean():.3f}, median edge weight lambda' u w "
+                     f"{np.median(edge):.1f}, horizontal variation kept by RTV(0.01, 3) {kept:.3f}")
+    shares = []
+    for i in splits()["tune"]:
+        s = load_pair(i)[0] / 255.0
+        grad = np.sqrt(forward_diff(s, 1) ** 2 + forward_diff(s, 0) ** 2).mean(axis=2)
+        shares.append(float((grad < SHARPNESS).mean()))
+    lines.append(f"tune inputs, share of pixels with |grad| < {SHARPNESS}: median {np.median(shares):.2f}, "
+                 f"range {min(shares):.2f} to {max(shares):.2f}")
+    return lines
 
 
 # ---------------------------------------------------------------- gain sweep

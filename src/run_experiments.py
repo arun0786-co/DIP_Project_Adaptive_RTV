@@ -35,6 +35,7 @@ EXPERIMENTS = {
     "tune_exposure": exposure.run_tune_exposure,
     "evaluate_exposure": exposure.run_evaluate_exposure,
     "rtv_exposure": exposure.run_rtv_exposure,
+    "rtv_facts": exposure.run_rtv_facts,
     "exposure_sweep": exposure.run_exposure_sweep,
     "cross_dataset": exposure.run_cross_dataset,
     "other_methods": other_methods.run,
