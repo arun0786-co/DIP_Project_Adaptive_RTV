@@ -20,7 +20,7 @@ from experiments.exposure import selected_methods
 from experiments.other_methods import test_sets
 from experiments.study import CACHE, CFG, _main, _tag
 from lowlight.color import to_uint8
-from lowlight.data import load_pair, read_rgb
+from lowlight.data import load_pair, read_rgb, splits
 from lowlight.enhance_ops import bilateral_filter, bilateral_gamma, equalize_rgb
 from lowlight.metrics.suite import METRICS, all_metrics
 from lowlight.pipeline import main_layer
@@ -76,3 +76,24 @@ def run(workers):
                                      [float(np.mean([r[k] for r in sel])) for k in METRICS])
             print(f"\n{name} (n = {len(sets[name])})")
             print(format_table(["stage", "RTV of"] + list(METRICS), table))
+
+
+def run_tune(workers):
+    """the same measurements on the tune set: an output stage chosen from these is chosen without
+    looking at any test image."""
+    d = out_dir("stage_ablation")
+    with Tee(d / "log_tune.txt"):
+        chosen = selected_methods()
+        tune = splits()["tune"]
+        items = [(i, m, chosen[m]) for m in METHODS for i in tune]
+        print(f"stage_ablation on the tune set: {list(METHODS)}, {len(tune)} images")
+        rows = [r for res in parallel_map(_job, items, workers, "tune stages") for r in res]
+        write_csv(d / "tune_per_image.csv", rows)
+        table = []
+        for m in METHODS:
+            for stage in STAGES:
+                sel = [r for r in rows if r["method"] == m and r["stage"] == stage]
+                if sel:
+                    table.append([stage, m if stage != "main" else "-"] +
+                                 [float(np.mean([r[k] for r in sel])) for k in METRICS])
+        print(format_table(["stage", "RTV of"] + list(METRICS), table))

@@ -40,6 +40,7 @@ EXPERIMENTS = {
     "other_methods": other_methods.run,
     "fusion_analysis": fusion_analysis.run,
     "stage_ablation": ablation.run,
+    "stage_ablation_tune": ablation.run_tune,
     "stats_extension": stats_extension.run,
     "report_figures": report_figures.run,
     "report_tables": report_tables.run,
