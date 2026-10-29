@@ -13,6 +13,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
@@ -318,11 +319,15 @@ def fig_gain_vs_brightness():
                 ax.scatter(x, y, s=7, color=MUTED, alpha=0.7, linewidth=0, label=name)
         ax.axhline(0, color=INK, lw=0.8)
         ax.set_xscale("log")
+        ax.set_xticks([0.03, 0.1, 0.3], ["0.03", "0.1", "0.3"])
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
         ax.set_xlabel("mean max(R, G, B) of the input")
         ax.set_ylabel(f"E minus tuned fixed, {metric} (up is better)")
         ax.set_title(f"{tag} {metric}", loc="left")
         ax.grid(True)
-    axes[0].legend(frameon=False, fontsize=6.5, loc="lower right")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02),
+               markerscale=2)
     _save(fig, "gain_vs_brightness.pdf")
 
 
