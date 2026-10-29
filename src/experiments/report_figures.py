@@ -469,7 +469,7 @@ def _rerun_weights():
                  RESULTS / "evaluate_exposure" / "rerun_holdout.csv",
                  RESULTS / "cross_dataset" / "rerun_per_image.csv"]
         for p in paths:
-            for r in read_csv(p):
+            for r in (read_csv(p) if p.exists() else []):
                 if r["seed"] == 0:
                     _WEIGHTS[(r["method"], r["image"])] = (r["w1"], r["w2"])
     return _WEIGHTS
@@ -522,7 +522,7 @@ def _seed0_metrics(image_id):
              RESULTS / "cross_dataset" / "rerun_per_image.csv", RESULTS / "other_methods" / "per_image.csv"]
     out = {}
     for path in paths:
-        for r in read_csv(path):
+        for r in (read_csv(path) if path.exists() else []):
             if r["image"] == image_id and r.get("seed", 0) == 0:
                 out[r["method"]] = r
     return out
@@ -545,7 +545,7 @@ def qualitative_tex(picks):
             if m in ("input", "reference"):
                 return QUAL_NAMES[m]
             r = metrics[m]
-            return f"{QUAL_NAMES[m]}: SSIM {r['SSIM']:.3f}, LPIPS {r['LPIPS']:.3f}"
+            return f"{QUAL_NAMES[m]}: SSIM {r['SSIM']:.4f}, LPIPS {r['LPIPS']:.4f}"
 
         for suffix, width, what in (("", "0.42", "full image"),
                                     ("_crop", "0.36", "crop where E and the tuned fixed RTV differ most, enlarged twice")):
