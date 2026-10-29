@@ -75,7 +75,8 @@ def _abc_rows():
                  RESULTS / "evaluate_exposure" / "rerun_eval15.csv",
                  RESULTS / "evaluate_exposure" / "rerun_holdout.csv",
                  RESULTS / "cross_dataset" / "rerun_per_image.csv"):
-        rows += [r for r in read_csv(path) if r["seed"] == 0 and r["method"] in METHODS]
+        if path.exists():
+            rows += [r for r in read_csv(path) if r["seed"] == 0 and r["method"] in METHODS]
     for r in rows:
         r["rule"] = "ABC"
         r["t"] = r["w1"] / (r["w1"] + r["w2"])
@@ -83,16 +84,24 @@ def _abc_rows():
 
 
 def run(workers):
+    """all sets whose layers are ready (LOL-v2 once cross_dataset has finished); rows computed by an
+    earlier run are reused, so the LOL-v1 part can run while cross_dataset is still busy."""
     d = out_dir("fusion_analysis")
     with Tee(d / "log.txt"):
         chosen = selected_methods()
         sets = {"tune": splits()["tune"], **test_sets()}
+        if not (RESULTS / "cross_dataset" / "rerun_per_image.csv").exists():
+            sets = {k: v for k, v in sets.items() if not k.startswith("v2")}
         images = [i for v in sets.values() for i in v]
+        split_of = {i: k for k, v in sets.items() for i in v}
         print(f"fusion_analysis: t in {T_GRID[0]}..{T_GRID[-1]} (step 0.05), methods {list(METHODS)}, "
               + ", ".join(f"{k} ({len(v)})" for k, v in sets.items()))
-        items = [(i, m, chosen[m]) for m in METHODS for i in images]
-        curves = [r for res in parallel_map(_curve_job, items, workers, "t sweep") for r in res]
-        split_of = {i: k for k, v in sets.items() for i in v}
+        old = read_csv(d / "curves.csv") if (d / "curves.csv").exists() else []
+        curves = [r for r in old if r["image"] in split_of]
+        done = {(r["image"], r["method"]) for r in curves}
+        items = [(i, m, chosen[m]) for m in METHODS for i in images if (i, m) not in done]
+        print(f"  t sweeps to run: {len(items)} (reused {len(done)})")
+        curves += [r for res in parallel_map(_curve_job, items, workers, "t sweep") for r in res]
         for r in curves:
             r["split"] = split_of[r["image"]]
         write_csv(d / "curves.csv", curves)
@@ -105,6 +114,10 @@ def run(workers):
                                                     indent=2) + "\n")
         print("fixed t per method (tune): " + ", ".join(f"{m} {t:.2f}" for m, t in fixed.items()))
 
+        old = read_csv(d / "per_image.csv") if (d / "per_image.csv").exists() else []
+        kept = [r for r in old if r["rule"] != "ABC" and r["image"] in split_of
+                and abs(r["t"] - (fixed[r["method"]] if r["rule"] == "fixed" else r["t"])) < 1e-9]
+        done = {(r["image"], r["method"], r["rule"]) for r in kept}
         jobs = []
         for m in METHODS:
             for i in images:
@@ -112,15 +125,18 @@ def run(workers):
                     continue
                 c = [r for r in curves if r["method"] == m and r["image"] == i]
                 oracle = max(c, key=lambda r: r["SSIM"])["t"]
-                jobs += [(i, m, chosen[m], fixed[m], "fixed"), (i, m, chosen[m], oracle, "oracle")]
-        rows = parallel_map(_metrics_job, jobs, workers, "metrics")
-        rows += _abc_rows()
+                for t, rule in ((fixed[m], "fixed"), (oracle, "oracle")):
+                    if (i, m, rule) not in done:
+                        jobs.append((i, m, chosen[m], t, rule))
+        print(f"  metric evaluations to run: {len(jobs)} (reused {len(kept)})")
+        rows = kept + parallel_map(_metrics_job, jobs, workers, "metrics")
+        rows += [r for r in _abc_rows() if r["image"] in split_of]
         for r in rows:
             r["split"] = split_of[r["image"]]
         write_csv(d / "per_image.csv", [{k: r[k] for k in ("image", "split", "method", "rule", "t", *METRICS)}
                                         for r in rows])
         table = []
-        for name in ("eval15", "holdout", "v2real", "v2syn"):
+        for name in [k for k in sets if k != "tune"]:
             for m in METHODS:
                 for rule in ("ABC", "fixed", "oracle"):
                     sel = [r for r in rows if r["split"] == name and r["method"] == m and r["rule"] == rule]
