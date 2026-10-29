@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+
+# dataset, model weights and downloaded papers stay out of git
+/data/
+/papers/
+
+# large intermediate files; tables, logs and figures are kept
+results/cache/
+results/*/images/
+results/*/images_frozen/
