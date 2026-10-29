@@ -1,0 +1,56 @@
+\subsection{The RTV variants on the LOL test sets}\label{sec:res-lol}
+
+Table~\ref{tab:lol_means_rerun} gives mean metrics of every method on the two LOL test sets with
+ABC re-run per method, and Table~\ref{tab:lol_paired_rerun} the paired differences against the tuned
+fixed RTV; Figure~\ref{fig:paired} shows the per-image differences. The same comparisons with frozen
+fusion weights are in Appendix~\ref{app:frozen} and lead to the same conclusions unless noted.
+
+\paragraph{Tuning $\lambda$ is the large effect.} Against the paper's setting, the tuned fixed RTV
+raises SSIM by 0.021 on \texttt{eval15} (14 of 15 images better) and 0.016 on holdout (83 of 100),
+and lowers LPIPS by 0.050 (15 of 15) and 0.039 (96 of 100). Removing RTV is clearly worse than either
+(SSIM −0.036 and −0.033 against the tuned setting): the compensation layer needs a denoiser, just
+a much weaker one than the paper uses.
+
+\paragraph{The planned variants add little.} Against the tuned fixed RTV, A and B change SSIM by at most
+0.001 and make LPIPS slightly worse; B is worse on LPIPS for 98 of 100 holdout images. C lowers LPIPS
+by 0.002 on holdout (55 of 100 images better) and does not change SSIM there. Only C0, the
+equal-weight multi-scale fusion, improves
+consistently: SSIM +0.0019 and +0.0017, LPIPS −0.006 and −0.005 (better on 15 of 15 and 89 of
+100 images), LOE −5.2 and −3.9. D inherits B's LPIPS loss. A post-hoc version of A with $\kappa < 0$
+(less smoothing in dark regions), suggested by the exposure analysis, had the best tune-set SSIM of
+every setting tried (0.4884) but was worse than the tuned fixed RTV on the test sets with frozen
+weights (LPIPS +0.003,
+worse on 76 of 115 images; \texttt{results/explore\_reverse\_A}): a tune-set lead of 0.001 SSIM did
+not survive on new images.
+
+\paragraph{Exposure normalisation.} E0, which uses the RTV authors' default parameters on the
+normalised input and was not tuned on LOL at all, obtains almost the whole benefit of tuning: against
+the paper's setting it raises SSIM by 0.018 and 0.016 (better on 13 of 15 and 79 of 100 images) and
+lowers LPIPS by 0.047 and 0.043 (15 of 15 and 94 of 100), close to the tuned fixed RTV's 0.021, 0.016,
+0.050 and 0.039. Against the tuned fixed RTV, E0 is slightly worse on most images by SSIM (its mean is
+higher on holdout, +0.0004, but 73 of 100 images are worse, which is what the significant Wilcoxon
+test reflects) and on LOE.
+
+Tuned on LOL, E and E+C0 improve LPIPS over the tuned fixed RTV by a further 0.020 to 0.025, on 15 of
+15 \texttt{eval15} images and on 91 and 95 of 100 holdout images, about half as much again as tuning
+$\lambda$ itself gained. Their SSIM is higher on average (+0.004 to +0.006) but not consistently
+so (between 6 and 8 of 15 and 50 to 54 of 100 images better; not significant). E+C0 has the best mean
+SSIM, LPIPS and NIQE of all pipeline variants on both test sets. LOE is worse for E on holdout
+(+13.6, 73 of 100 images worse) and unchanged for E+C0. With frozen fusion weights
+(Table~\ref{tab:lol_paired_frozen}) the LPIPS gain of E remains (−0.014 and −0.017, better on
+15 of 15 and 93 of 100 images), but its SSIM is 0.003 lower than the tuned fixed RTV's, because those
+weights were chosen by ABC for the paper's compensation layer; once ABC is run for E's own layer, the
+difference disappears.
+
+\input{tables/lol_means_rerun.tex}
+\input{tables/lol_paired_rerun.tex}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{\figdir/paired_lol_rerun.pdf}
+\caption{Per-image differences against the tuned fixed RTV on the 115 LOL test images, ABC re-run
+(\texttt{eval15}: mean of five seeds). Grey dots are images; blue marks are the mean with a 95\%
+bootstrap interval; triangles mark images beyond the axis range. Up is better in both panels. The
+paper's setting and ``no RTV'' are in Table~\ref{tab:lol_paired_rerun}.}
+\label{fig:paired}
+\end{figure}

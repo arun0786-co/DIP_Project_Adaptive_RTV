@@ -1,0 +1,60 @@
+\section{Introduction}\label{sec:intro}
+
+Images taken in low light have low contrast, a compressed dynamic range and a low signal-to-noise
+ratio, and enhancing them means brightening the image without amplifying its noise or changing
+its colours. Retinex theory \citep{land1971retinex} models an image as the product of a
+reflectance and an illumination, $I = R \cdot L$, and a large family of enhancement methods
+estimates $L$ by smoothing and then works on the reflectance or on a corrected illumination
+\citep{jobson1997ssr, jobson1997msrcr, petro2014msr, guo2017lime, fu2016srie}. How well these
+methods work depends mostly on the smoothing that produces the illumination estimate.
+
+Sun et al.\ \citep{sun2022} proposed a pipeline that combines several such operations. A
+\emph{compensation layer} is built from relative total variation (RTV) smoothing
+\citep{xu2012rtv}, multi-scale Retinex with colour restoration (MSRCR) \citep{jobson1997msrcr},
+histogram equalisation (HE), a bilateral gamma correction and a bilateral filter
+\citep{tomasi1998bilateral}; a \emph{main feature layer} is the histogram-equalised input
+smoothed by a weighted guided image filter (WGIF) \citep{li2015wgif}. The two layers are fused
+with weights that an artificial bee colony (ABC) search \citep{karaboga2007abc, karaboga2009abc}
+chooses per image to maximise the mean of three image statistics: standard deviation (SD),
+information entropy (IE) and average gradient (AG). The paper evaluates the pipeline with the same
+three statistics on ten images.
+
+Three properties of that study motivated this project. First, several settings are not reported:
+RTV's smoothing weight $\lambda$ and texture scale $\sigma$, the WGIF and bilateral filter
+parameters, and an ``intensity correction'' step that appears in the paper's block diagram but not
+in its text. Second, SD, IE and AG reward contrast and amplified noise as much as genuine detail, so
+they cannot show whether an enhanced image is closer to a correctly exposed one. Third, RTV is run
+with one $(\lambda, \sigma)$ for every pixel of every image, although its output decides how much
+noise reaches the compensation layer. Our project proposal planned to reproduce the pipeline,
+evaluate it with full-reference metrics on the LOL dataset \citep{wei2018lol}, and replace the
+fixed-parameter RTV step with adaptive variants.
+
+This report presents that study and the work that followed from its first results. The
+contributions are:
+
+\begin{itemize}
+\item \textbf{A from-scratch reproduction} (Section~\ref{sec:repro}). Every component, including
+  RTV, MSRCR, WGIF, ABC and all metrics, is implemented in NumPy and tested. We identify the ten LOL
+  images behind the paper's tables and its exact metric conventions, reproduce its SSR, MSR and
+  MSRCR columns in 85 of 90 entries, and reproduce the pipeline's SD, IE and AG within 5\%, 1\% and
+  12\%. Every unreported setting and how we chose it is documented.
+\item \textbf{An analysis of RTV's exposure dependence} (Section~\ref{sec:exposure}). We show that
+  scaling an image by $c$ is equivalent to running RTV with $\lambda/c^2$ (and its two thresholds
+  divided by $c$), so a $\lambda$ chosen for normally exposed images over-smooths low-light inputs.
+  This explains why the best fixed $\lambda$ on LOL is ten times smaller than the paper's value. We
+  derive an exposure-normalised RTV (variant E) whose output scales with the input, at no extra cost.
+\item \textbf{A controlled comparison of RTV variants} (Sections~\ref{sec:variants}
+  to~\ref{sec:results}): the paper's setting, a grid-tuned fixed setting, illumination-adaptive and
+  texture-adaptive $\lambda$ maps, multi-scale fusion, their combination and variant E, on 115
+  held-out LOL images with ABC weights frozen and re-run, paired Wilcoxon tests with Holm
+  correction, an input-exposure sweep and a cross-dataset test on LOL-v2 \citep{yang2021lolv2}.
+\item \textbf{An analysis of the rest of the pipeline} (Section~\ref{sec:results}): reference methods
+  (HE, MSRCR, LIME \citep{guo2017lime}, Zero-DCE \citep{guo2020zerodce}), a stage-by-stage ablation
+  showing that on real low-light images the pipeline's best image is its first stage, MSRCR of the
+  RTV output, and a test of whether the ABC search, which takes about 90\% of the run time, can be
+  replaced by a fixed fusion ratio.
+\end{itemize}
+
+Code, result tables, logs and figures are in the project repository; every number in this report
+is read from a file the code writes, and the commands that produce each one are listed in
+Appendix~\ref{app:repro}.

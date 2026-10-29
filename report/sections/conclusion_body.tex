@@ -1,0 +1,33 @@
+We reproduced the low-light enhancement pipeline of Sun et al.\ from scratch, recovered the images
+and metric conventions behind its tables, and evaluated it, its proposed RTV variants and an
+exposure-normalised RTV against the normal-light references of LOL and LOL-v2. Three results reach
+beyond this particular pipeline.
+
+First, RTV's smoothing weight only has a meaning together with the exposure of the image it is
+applied to. Applying RTV to a low-light image with a weight chosen for normally exposed images
+over-smooths it; normalising the exposure before RTV, a change of a few lines that costs nothing,
+recovers almost all of the benefit of tuning $\lambda$ on the dataset, halves how much LPIPS degrades
+when the input gets darker, and, tuned, improves LPIPS further, on LOL and on the real images of
+LOL-v2. It assumes that noise grows as exposure drops; for synthetically darkened clean images it is
+the wrong correction.
+
+Second, redistributing a fixed amount of smoothing within an image, by brightness (A) or by RTV's own
+texture measure (B), does not help once the global level is right, and neither does weighting
+multiple scales by edge confidence (C, D); an equal-weight average of three scales (C0) helps a
+little.
+
+Third, judging an enhancement pipeline by contrast and entropy statistics can hide that most of its
+stages move the output away from the scene. On real low-light images the pipeline's first stage is
+closer to the reference than its final output by SSIM and LPIPS, and on such images the ABC search,
+which optimises the same statistics, can be replaced by one fusion ratio chosen on the tuning images,
+which raises SSIM and removes 90\% of the run time. On clean synthetic inputs the best ratio is the
+opposite one, so the fusion weight, like the smoothing strength, should follow the input's noise
+level.
+
+\paragraph{Future work.} The synthetic LOL-v2 results show that exposure is a good proxy for the
+signal-to-noise ratio of real captures but not of synthetically darkened images; normalising RTV by
+an estimate of the noise level, rather than of the exposure, would address both. A dataset with
+several real exposures of each scene, such as SICE \citep{cai2018sice}, would test the exposure analysis without the
+approximation of scaling 8-bit images. Finally, the later stages of the pipeline could be replaced
+by a colour and contrast correction designed against a full-reference criterion, keeping the
+RTV-smoothed MSRCR stage that this study found to be its strongest part.

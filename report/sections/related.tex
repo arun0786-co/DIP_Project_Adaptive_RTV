@@ -1,0 +1,43 @@
+\section{Related work}\label{sec:related}
+
+\paragraph{Retinex.} Land and McCann \citep{land1971retinex} proposed that perceived lightness
+depends on ratios of reflectance rather than on absolute intensity. Jobson et al.\ turned this into
+the centre/surround single-scale Retinex (SSR) \citep{jobson1997ssr}, which subtracts the
+logarithm of a Gaussian-blurred image, and into MSRCR \citep{jobson1997msrcr}, which averages SSR
+over three scales and adds a colour restoration term. Petro et al.\ \citep{petro2014msr} give a
+detailed analysis and a reference implementation of multi-scale Retinex.
+
+\paragraph{Structure-preserving smoothing and illumination estimation.} A Gaussian surround blurs
+across edges and produces halos. Total variation \citep{rudin1992tv} preserves edges but also keeps
+high-contrast texture. RTV \citep{xu2012rtv} penalises the ratio between a windowed total
+variation and a windowed inherent variation, which is large in texture and small at structural
+edges, and so separates structure from texture. LIME \citep{guo2017lime} refines a max-channel
+illumination map with an RTV-like weighted quadratic, solved once, and divides it out; Fu et
+al.\ \citep{fu2016srie} estimate reflectance and illumination jointly with a weighted variational
+model. The guided filter \citep{he2013guided} and the weighted guided filter \citep{li2015wgif} are
+fast edge-preserving smoothers; the bilateral filter \citep{tomasi1998bilateral} is the classic one.
+
+\paragraph{Fusion by metaheuristic search.} Sun et al.\ \citep{sun2022} fuse two enhanced layers
+with weights chosen by ABC, a population-based optimiser inspired by honey bee foraging
+\citep{karaboga2007abc, karaboga2009abc}, using a no-reference fitness. We find that the search is
+two-dimensional and that, with the paper's final normalisation, the output depends on a single
+ratio (Section~\ref{sec:fusion}).
+
+\paragraph{Learning-based enhancement and datasets.} The LOL dataset \citep{wei2018lol} provides
+pairs of low-light and normal-light photographs and is the usual benchmark; LOL-v2
+\citep{yang2021lolv2} adds more real pairs and a synthetic set. Deep models trained on such pairs
+reach much higher full-reference scores than classical pipelines \citep{li2022survey,
+cai2023retinexformer}. Zero-DCE \citep{guo2020zerodce} is trained without reference images and
+estimates pixel-wise curves; we use it as a learned reference that was not trained on LOL.
+
+\paragraph{Evaluation.} Full-reference metrics compare the output with the normal-light
+photograph: PSNR, SSIM \citep{wang2004ssim} and the learned LPIPS distance \citep{zhang2018lpips}.
+No-reference metrics judge the output alone: NIQE \citep{mittal2013niqe} measures departure from
+statistics of natural images, and the lightness order error (LOE) \citep{wang2013npe} counts how
+often the order of lightness between pixel pairs changes. SD, IE and AG, used by Sun et al., grow
+with contrast and with noise.
+
+\paragraph{Exposure normalisation.} Tone-mapping operators normalise an image by its log-average
+luminance (the ``key'') before compressing it \citep{reinhard2002tone}. Variant E applies the same
+idea to the input of RTV, for a different reason: to make RTV's regularisation weight mean the same
+thing at every exposure.

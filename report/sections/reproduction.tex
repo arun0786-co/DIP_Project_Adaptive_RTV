@@ -1,0 +1,144 @@
+\section{Reproducing the pipeline of Sun et al.}\label{sec:repro}
+
+\subsection{The pipeline}\label{sec:pipeline}
+
+Figure~\ref{fig:pipeline} shows the pipeline as we implement it. All images are 8-bit RGB; the
+low-light input $I$ is copied into two branches.
+
+\begin{figure}[tbp]
+\centering
+\input{diagrams/pipeline.tex}
+\caption{The pipeline of Sun et al.\ \citep{sun2022}. RTV (highlighted) is the step this study
+varies; everything else is kept fixed. The ``intensity correction'' box is not described in the
+paper; we implement it as a normalisation by $w_1 + w_2$ (Table~\ref{tab:gaps}).}
+\label{fig:pipeline}
+\end{figure}
+
+\paragraph{RTV.} RTV \citep{xu2012rtv} computes a structure image
+\begin{equation}
+S = \arg\min_S \sum_p (S_p - I_p)^2 + \lambda \left( \frac{\mathcal{D}_x(p)}{\mathcal{L}_x(p) + \varepsilon}
+  + \frac{\mathcal{D}_y(p)}{\mathcal{L}_y(p) + \varepsilon} \right),
+\label{eq:rtv}
+\end{equation}
+where $\mathcal{D}_x(p) = \sum_{q} g_\sigma(p, q)\, |(\partial_x S)_q|$ is the windowed total
+variation and $\mathcal{L}_x(p) = |\sum_{q} g_\sigma(p, q)\, (\partial_x S)_q|$ the windowed
+inherent variation, with a Gaussian window $g_\sigma$. In texture and noise the gradients in a
+window cancel, so $\mathcal{L}$ is small and the penalty large; at a structural edge they add up
+and the penalty is small. We follow the authors' released code: iteratively reweighted least
+squares, where each iteration replaces the penalty by $\sum_p \lambda' u_x(p) w_x(p)\,
+(\partial_x S)_p^2$ (and the same in $y$) with
+\begin{equation}
+u_x = \frac{1}{\max(|\partial_x (g_\sigma * S)|, \varepsilon)}, \qquad
+w = \frac{1}{\max(|\nabla S|, \varepsilon_s)},
+\label{eq:irls}
+\end{equation}
+$\lambda' = \lambda/2$, $\varepsilon = 10^{-3}$, $\varepsilon_s = 0.02$, four iterations and
+$\sigma$ halved after each down to 0.5. Each iteration solves a sparse symmetric positive definite
+system $(\mathbf{1} + \lambda' \mathbf{L}_{uw})\, S = I$, which we factorise exactly with a sparse
+LU decomposition (the released code stops a conjugate-gradient solver at a relative tolerance of
+0.1). The released code pads the Gaussian with zeros, which darkens the border; we use symmetric
+borders. Following the paper's Figure~2, the RTV output feeds MSRCR.
+
+\paragraph{MSRCR.} With $I_i$ the colour channel $i$ (plus one, to avoid $\log 0$), SSR at scale
+$\sigma_k$ is $r_{k,i} = \log I_i - \log(G_{\sigma_k} * I_i)$, MSR averages three scales ($\sigma_k
+= 15, 80, 250$) and MSRCR multiplies by a colour restoration term,
+$r_i = \beta \left(\log(\alpha I_i) - \log \textstyle\sum_j I_j\right) r_{\mathrm{MSR},i}$, with $\alpha
+= 125$, $\beta = 46$, a gain $G = 5$ and offset $b = 25$, followed by a per-channel stretch to $[0,
+255]$ and clipping at the 1st and 99th percentiles. These are the defaults of a widely used Python
+implementation, which the paper's numbers identify as its source (Section~\ref{sec:recovery}).
+
+\paragraph{HE, bilateral gamma and bilateral filter.} HE is applied to each RGB channel. The
+``improved bilateral gamma'' is printed as
+\begin{equation}
+O = a\, F^{g} + (1 - a)\left(1 - (1 - F)^{g}\right), \qquad g = 0.5^{(I - m)/m}, \qquad
+a = [I \le 128],
+\label{eq:gamma}
+\end{equation}
+with $m$ the mean intensity; we take $I = F$ = the HE output, scaled to $[0, 1]$ for the power and
+compared with 128 in 8-bit units. As printed, both branches darken: dark pixels get $g > 1$ on the
+first branch and bright pixels $g < 1$ on the second. We keep the printed sign because it
+reproduces the paper's statistics better than the flipped one (Table~\ref{tab:gaps}). The bilateral
+filter follows OpenCV's definition with diameter 9 and $\sigma_c = \sigma_s = 75$.
+
+\paragraph{Main feature layer.} HE followed by WGIF \citep{li2015wgif}, a guided filter whose
+regularisation is divided by an edge-aware weight
+$\Gamma(p) = \frac{1}{N}\sum_q (\sigma^2_{3\times3}(p) + \gamma)/(\sigma^2_{3\times3}(q) + \gamma)$,
+self-guided per channel with radius 16 and $\lambda = 1/128$.
+
+\paragraph{Fusion and ABC.} The output is $w_1 M + w_2 C$ for the main layer $M$ and the
+compensation layer $C$, followed by the intensity correction. ABC searches $(w_1, w_2) \in [0, 1]^2$
+for the maximum of $(\mathrm{SD} + \mathrm{IE} + \mathrm{AG})/3$ with the paper's settings
+(population 45, 100 iterations, abandonment limit 90, acceleration coefficient 1, every dimension
+perturbed), about 9,000 fitness evaluations per image. We evaluate the fitness on the saturated
+8-bit sum; without saturation the fitness grows with both weights and the optimum is always
+$(1, 1)$, whereas the paper's Figure~7 shows an interior ridge.
+
+\subsection{What the paper leaves open}\label{sec:gaps}
+
+Table~\ref{tab:gaps} lists the unreported settings and how we chose each. Where a choice could be
+checked against the paper's numbers we picked the one that reproduces them; otherwise we used the
+values of the method's original authors.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Settings Sun et al.\ do not report and our choices. ``Evidence'' refers to the paper's
+ten-image tables (means over the ten images, ours against the paper).}
+\label{tab:gaps}
+\begin{tabularx}{\linewidth}{@{}p{0.2\linewidth}p{0.3\linewidth}X@{}}
+\toprule
+Gap & Our choice & Evidence or reason \\
+\midrule
+RTV $\lambda$, $\sigma$ & official defaults 0.01 and 3 & the paper's Tables 1 and 2 (IE and SD of the RTV output on five images) are matched within 0.02 to 0.04 (IE) and 0.08 to 0.17 (SD) \\
+How RTV feeds MSRCR & chain: MSRCR of the RTV output & the alternative (RTV as the MSRCR surround) gives AG 13.2 against the paper's 7.5; the chain gives 6.61 \\
+Intensity correction & $(w_1 M + w_2 C)/(w_1 + w_2)$ & clipping the sum gives SD 87.7 against 65.7; normalising gives 69.0 \\
+Fitness image & saturated 8-bit $w_1 M + w_2 C$ & reproduces the interior ridge of the paper's Figure~7 \\
+Gamma exponent sign & as printed, Eq.~\eqref{eq:gamma} & flipped sign: AG 9.36 and SD 71.3, further from 7.52 and 65.7 \\
+WGIF & radius 16, $\lambda = 1/128$, self-guided & single-image values of Li et al.\ \citep{li2015wgif} \\
+Bilateral filter & $d = 9$, $\sigma_c = \sigma_s = 75$ & OpenCV's documented example values \\
+HE & per RGB channel & the paper's HE figures show per-channel hue shifts \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Recovering the evaluation}\label{sec:recovery}
+
+The paper reports SD, IE and AG for ten images ``randomly selected'' from LOL, without naming them.
+We computed the three statistics for every LOL image under several plausible conventions and found
+a unique match: LOL \texttt{our485} images 6, 26, 40, 44, 59, 80, 101, 106, 112 and 123 (all from
+the training split), with SD over the pooled RGB values with an $N-1$ denominator, IE of MATLAB's
+\texttt{rgb2gray} conversion, and AG per channel with central differences divided by $(H-1)(W-1)$.
+With these, 29 of the 30 ``original image'' entries match to $10^{-4}$; the thirtieth is printed as
+12.355 where the image gives 12.7355, a dropped digit. Our SSR, MSR and MSRCR implementations then
+reproduce 85 of the paper's 90 baseline entries to $10^{-3}$ (Figure~\ref{fig:repro}a). Four of the
+other five differ in one or two digits (for example 31.4849 printed as 34.4849); one, the MSRCR AG
+of the sixth image (ours 7.0515, printed 8.7049), we cannot explain.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.92\linewidth]{\figdir/reproduction.pdf}
+\caption{Reproduction against the paper's Tables 3 to 5. (a) Absolute difference for every table
+entry of the input and of the three Retinex baselines; counts are entries within $10^{-3}$ (dashed).
+(b) Our full pipeline divided by the paper's value, per image; the line is the mean.}
+\label{fig:repro}
+\end{figure}
+
+\subsection{Reproduction result}\label{sec:repro-result}
+
+On the paper's ten images the reproduced pipeline gives SD 68.99, IE 7.833 and AG 6.61 (means),
+against 65.70, 7.785 and 7.52 in the paper: within 5\%, 1\% and 12\% (Figure~\ref{fig:repro}b).
+Per image, AG falls into two groups (3.6 to 4.5 and 7.5 to 11) depending on which edge of the
+weight box ABC's optimum lands on; the paper's per-image AG lies between them. The remaining gap is
+what the unreported WGIF and bilateral filter settings can explain, since AG measures fine detail
+and noise, which those two filters control. Figure~\ref{fig:stages} shows the intermediate images
+on the vase image the paper uses in its figures.
+
+\begin{figure}[p]
+\centering
+\photopair[0.4]{\figdir/photos/stages_input_x4.jpg}{(a) input, brightened $\times 4$ for display}{\figdir/photos/stages_rtv_x4.jpg}{(b) RTV structure ($\lambda = 0.01$, $\sigma = 3$), $\times 4$}\\[4pt]
+\photopair[0.4]{\figdir/photos/stages_msrcr.jpg}{(c) MSRCR of the RTV output}{\figdir/photos/stages_comp.jpg}{(d) compensation layer $C$ (after HE, gamma, bilateral filter)}\\[4pt]
+\photopair[0.4]{\figdir/photos/stages_main.jpg}{(e) main feature layer $M$ (HE, WGIF)}{\figdir/photos/stages_output.jpg}{(f) output, ABC weights $(w_1, w_2) = (1.00, 0.37)$}\\[4pt]
+\photopair[0.4]{\figdir/photos/stages_reference.jpg}{(g) normal-light reference}{\figdir/photos/stages_input.jpg}{(h) input as captured}
+\caption{Pipeline stages on LOL \texttt{our485}/59 with the paper's RTV setting. Panels (a) and (b)
+are multiplied by four so that they are visible; the pipeline itself sees (h).}
+\label{fig:stages}
+\end{figure}

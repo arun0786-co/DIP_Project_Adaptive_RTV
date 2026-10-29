@@ -1,0 +1,24 @@
+\subsection{Limitations}\label{sec:limitations}
+
+\begin{itemize}
+\item \textbf{Our choices for unreported settings.} The WGIF and bilateral filter parameters, the
+  intensity correction and the reading of how RTV feeds MSRCR are ours. They reproduce the paper's
+  statistics closely but not exactly (AG is 12\% lower on average), so the original implementation
+  may differ in ways that change the full-reference numbers. The RTV analysis does not depend on
+  these choices: the scaling law holds for any pipeline that runs RTV on the low-light input.
+\item \textbf{Data.} LOL and LOL-v2 real are indoor scenes from a few cameras, and 82 of the 91
+  LOL-v2 real pairs we use show scenes that are also in LOL. The synthetic LOL-v2 pairs are darkened
+  versions of normally exposed photographs, whose noise differs from that of real low-light
+  captures.
+\item \textbf{Exposure sweep.} Multiplying a stored 8-bit image is not the same as changing the
+  exposure of the camera: a real exposure change acts before the camera's tone curve and changes
+  the noise. The sweep isolates the effect of intensity scale on the pipeline, not of capture
+  conditions.
+\item \textbf{Tuning.} Parameters were chosen on 40 images with frozen fusion weights, by mean SSIM;
+  a different primary metric (LPIPS) would select smaller $\lambda$ values
+  (Figure~\ref{fig:sensitivity}). The protocol was amended twice, both times before any test result
+  of the affected methods existed.
+\item \textbf{Effect sizes.} Many differences between the RTV variants are a few thousandths of SSIM.
+  They are statistically clear because they are consistent across images, but they are small next
+  to the differences between the pipeline and the reference methods.
+\end{itemize}

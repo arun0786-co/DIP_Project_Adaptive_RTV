@@ -1,0 +1,44 @@
+\section{Adaptive variants of the RTV step}\label{sec:variants}
+
+In the pipeline RTV acts as the denoiser of the compensation layer: MSRCR and HE amplify
+dark-region noise strongly, and RTV decides how much of it survives. Our proposal planned four
+replacements of the fixed-parameter RTV step, each a drop-in replacement that leaves the rest of the
+pipeline untouched (Figure~\ref{fig:variants}). A per-pixel $\lambda(p)$ only rescales the edge
+weights of RTV's linear system, which stays symmetric positive definite, so A and B cost the same as
+fixed RTV; C, C0 and D need three RTV solves.
+
+\begin{figure}[tbp]
+\centering
+\input{diagrams/variants.tex}
+\caption{The RTV variants. A and B replace the constant $\lambda$ by a per-pixel map; C, C0 and D
+fuse three RTV outputs; E normalises the input's exposure (Section~\ref{sec:variantE}).
+Highlighted boxes are where each variant departs from fixed RTV.}
+\label{fig:variants}
+\end{figure}
+
+\paragraph{A: illumination-adaptive $\lambda$.} Darker regions have a lower signal-to-noise ratio
+and are amplified most by the later stages, so they should be smoothed more:
+$\lambda(p) = \lambda\, \mathrm{clip}\!\left((b_g / b(p))^{\kappa}, 1/4, 4\right)$, with $b$ the
+Gaussian-blurred $\max(R, G, B)$ of the input and $b_g$ its geometric mean, so that the log-average of
+$\lambda(p)$ stays $\lambda$.
+
+\paragraph{B: texture-adaptive $\lambda$.} RTV's own ratio $r = \mathcal{D}/\mathcal{L}$ is large in
+texture and noise and close to 1 at structural edges. B uses
+$\lambda(p) = \lambda\, \mathrm{clip}\!\left((r(p)/r_g)^{\kappa}, 1/4, 4\right)$, recomputed from the
+current estimate at every iteration.
+
+\paragraph{C: multi-scale fusion.} RTV runs at $(\lambda/\rho, \sigma/\rho)$, $(\lambda, \sigma)$ and
+$(\lambda\rho, \sigma\rho)$ and the three outputs are fused per pixel in the log domain with
+Bernstein weights $(e^2, 2e(1-e), (1-e)^2)$ of an edge confidence $e \in [0, 1]$ (the normalised
+gradient magnitude of the blurred input times the structure ratio $\mathcal{L}/\mathcal{D}$), so that
+confident edges take the fine scale and texture or flat noise the coarse one. \textbf{C0} is the
+ablation with equal weights, the geometric mean of the three scales.
+
+\paragraph{D: combined.} C with the $\lambda(p)$ map of A or B (whichever is better on the tuning
+set) inside every scale.
+
+\paragraph{E: exposure-normalised RTV.} Defined in Section~\ref{sec:variantE}. Unlike A to D, it was
+not in the proposal: it follows from the parameter sweep and the analysis of
+Section~\ref{sec:exposure}, and it was added before any of its test-set results were computed.
+Where A redistributes $\lambda$ within an image and keeps its log-average, E sets the overall level
+of $\lambda$ per image.

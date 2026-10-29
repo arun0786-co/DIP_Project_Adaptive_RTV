@@ -1,0 +1,21 @@
+\begin{abstract}
+\noindent Sun et al.\ (2022) proposed a low-light enhancement pipeline that combines relative total
+variation (RTV) smoothing, multi-scale Retinex with colour restoration (MSRCR), histogram
+equalisation and edge-preserving filters, and fuses two layers with weights found by an artificial
+bee colony (ABC) search; it was evaluated with three no-reference statistics on ten images. We
+reimplement it from scratch, recover the paper's test images and metric conventions exactly, and
+reproduce its statistics within 5\% (SD), 1\% (IE) and 12\% (AG). Evaluated against the references of
+115 held-out LOL images and 191 LOL-v2 images with paired tests, the pipeline shows four things.
+First, RTV is not invariant to exposure: scaling an image by $c$ is equivalent to dividing $\lambda$ by
+$c^2$, so the default $\lambda = 0.01$ over-smooths low-light inputs, and a ten times smaller
+$\lambda$ improves LPIPS on 96 to 100\% of the LOL test images. Normalising the exposure before RTV, at
+no cost, recovers almost all of this gain without any tuning and, tuned, lowers LPIPS by a further
+0.020 to 0.025
+on LOL and on LOL-v2's real images; on its synthetic images, darkened copies of clean photographs, any
+smoothing hurts. Second, of the adaptive variants planned in our proposal, only equal-weight
+multi-scale fusion helps, and only slightly. Third, on real low-light images the pipeline's first
+stage, MSRCR of the RTV output, is closer to the reference than its final output by SSIM and LPIPS;
+the later stages, which the paper's statistics reward, cost about 0.25 SSIM. Fourth, on such images
+the ABC search, 90\% of the run time, can be replaced by one fusion ratio chosen on the tuning images,
+which raises SSIM by 0.07 to 0.13.
+\end{abstract}
