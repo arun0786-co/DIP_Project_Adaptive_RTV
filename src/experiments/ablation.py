@@ -23,6 +23,7 @@ from lowlight.color import to_uint8
 from lowlight.data import load_pair, read_rgb
 from lowlight.enhance_ops import bilateral_filter, bilateral_gamma, equalize_rgb
 from lowlight.metrics.suite import METRICS, all_metrics
+from lowlight.pipeline import main_layer
 from lowlight.retinex import msrcr
 from lowlight.variants import structure
 
@@ -33,17 +34,19 @@ STAGES = ("MSRCR", "+HE", "+gamma", "+BF", "main")
 def _job(item):
     image_id, method, spec = item
     low, high = load_pair(image_id)
+    # LOL-v2 layers are cached by cross_dataset, which may still be writing them
+    use_cache = not image_id.startswith("v2")
     path = CACHE / "structure" / method / f"{_tag(image_id)}.png"
-    s8 = read_rgb(path) if path.exists() else to_uint8(255.0 * structure(low, spec))
+    s8 = read_rgb(path) if use_cache and path.exists() else to_uint8(255.0 * structure(low, spec))
     images = {"MSRCR": msrcr(s8)}
     images["+HE"] = equalize_rgb(images["MSRCR"])
     images["+gamma"] = bilateral_gamma(images["+HE"], CFG.gamma_sign)
     images["+BF"] = bilateral_filter(images["+gamma"], CFG.bf_d, CFG.bf_sigma_color, CFG.bf_sigma_space)
     cached = CACHE / "comp" / method / f"{_tag(image_id)}.png"
-    if cached.exists() and not np.array_equal(read_rgb(cached), images["+BF"]):
+    if use_cache and cached.exists() and not np.array_equal(read_rgb(cached), images["+BF"]):
         raise RuntimeError(f"compensation layer of {method} on {image_id} differs from the cached one")
     if method == "tuned":
-        images["main"] = _main(image_id)
+        images["main"] = _main(image_id) if use_cache else main_layer(low, CFG)
     return [{"image": image_id, "method": method, "stage": k, **all_metrics(v, low, high)} for k, v in images.items()]
 
 
