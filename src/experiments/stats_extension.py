@@ -141,6 +141,35 @@ def run(workers):
                            [[c["setting"], c["sets"], c["method"], c["metric"], c["spearman_rho"], c["p"], c["n"]]
                             for c in corr], floatfmt="{:.3g}"))
 
+        # post hoc: the pipeline stopped after MSRCR of the RTV output (stage_ablation; the tune set
+        # ranks the stages the same way, results/stage_ablation/log_tune.txt)
+        stages = read_csv(RESULTS / "stage_ablation" / "per_image.csv")
+        short_cmp, rows_txt = [], []
+        for split in ("eval15", "holdout", "v2real", "v2syn"):
+            data = {}
+            for r in stages:
+                if r["split"] == split and r["stage"] == "MSRCR" and r["method"] in ("tuned", "E"):
+                    data.setdefault(f"MSRCR({r['method']})", {})[r["image"]] = r
+            for r in others:
+                if r["split"] == split:
+                    data.setdefault(r["method"], {})[r["image"]] = r
+            source = lol_rows("rerun") if split in ("eval15", "holdout") else v2_rows("rerun")
+            pipe = per_image([r for r in source if r["split"] == split])
+            data["pipeline(tuned)"] = pipe["tuned"]
+            data["pipeline(EC0)"] = pipe["EC0"]
+            images = sorted(data["MSRCR(E)"])
+            pairs = [("MSRCR(E)", ref) for ref in ("MSRCR(tuned)", "MSRCR", "Zero-DCE", "LIME", "pipeline(tuned)",
+                                                    "pipeline(EC0)")]
+            for c in compare(data, images, pairs):
+                c.update(split=split, n=len(images))
+                short_cmp.append(c)
+                if c["metric"] in ("SSIM", "LPIPS", "LOE"):
+                    rows_txt.append([split, f"{c['method']} - {c['reference']}", c["metric"], cell(c)])
+        write_csv(d / "short_pipeline_comparisons.csv", short_cmp)
+        print("\npost hoc: MSRCR of the RTV output (the pipeline's first stage) against other outputs "
+              "(pipelines: ABC re-run)")
+        print(format_table(["set", "comparison", "metric", "result"], rows_txt))
+
         # fusion: fixed t and oracle t against ABC
         fa = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
         fixed_t = json.loads((RESULTS / "fusion_analysis" / "selected.json").read_text())["fixed_t"]
