@@ -518,3 +518,27 @@ all metrics for ABC, the fixed t and the per-image oracle t), figure `report/fig
 - The fixed t raises SSIM by 0.07 to 0.13 over ABC for every method and is within 0.01 to 0.03 of the
   oracle (0.04 for the paper's setting); it costs 0.4 to 0.9 dB PSNR and raises LOE to 500 to 570. It
   removes the ABC search, 23.6 of the 26 s per image.
+
+## 17. cross-dataset test on LOL-v2
+
+`results/cross_dataset/` (every setting chosen on LOL-v1, nothing re-tuned; ABC run per method with
+seed 0, and the default's weights frozen), tables `report/tables/v2_*.tex`, figure
+`report/figures/cross_dataset.pdf`. LOL-v2 real: 91 pairs (9 sharing a scene with the tune set
+removed); synthetic: 100 pairs.
+
+ABC re-run, method minus tuned fixed RTV, mean difference (images better/worse):
+
+| method | SSIM real | LPIPS real | LOE real | SSIM synthetic | LPIPS synthetic | LOE synthetic |
+|---|---|---|---|---|---|---|
+| paper's (0.01, 3) | -0.0104 (26/65) | +0.0244 (9/82) | +5.0 | +0.0008 (42/58) | +0.0014 (37/63) | -1.4 |
+| no RTV | -0.0295 (12/79) | +0.0076 (32/59) | +24.3 | +0.0062 (57/43) | -0.0338 (87/13) | -25.3 |
+| C0 | +0.0008 (39/52) | -0.0047 (81/10) | -3.7 | +0.0025 (86/14) | -0.0034 (79/21) | -2.3 |
+| E0 | +0.0005 (35/56) | -0.0062 (56/35) | +6.5 | -0.0045 (33/67) | +0.0112 (26/74) | +15.5 |
+| E | +0.0057 (38/53) | -0.0198 (69/22) | +14.4 | -0.0041 (28/72) | +0.0104 (23/77) | +6.6 |
+| EC0 | +0.0080 (46/45) | -0.0213 (79/12) | +7.4 | +0.0025 (68/32) | -0.0032 (63/37) | -2.2 |
+
+- E0 against the paper's setting: LOL-v2 real SSIM +0.0110 (64/27), LPIPS -0.0306 (82/9).
+- Real: the LOL-v1 findings repeat. Synthetic (brighter, darkened clean photos): any RTV smoothing
+  hurts (no RTV best on LPIPS and LOE), the paper's and the tuned setting give the same result, E and
+  E0 are worse than tuned. Exposure normalisation assumes noise grows as exposure drops, which holds
+  for real captures only.
