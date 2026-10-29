@@ -93,7 +93,8 @@ def paired_table(blocks, methods, reference, metrics, caption, label):
                 s = DFMT[metric].format(r["mean_diff"]).replace("-", "\u2212")
                 s = f"\\textbf{{{s}}}" if p < 0.05 else s
                 cells[(m, metric, title)] = f"{s} {{\\scriptsize({r['wins']}/{r['losses']})}}"
-    lines = [f"\\begin{{table}}[t]\n\\centering\\footnotesize\n\\caption{{{caption}}}\n\\label{{{label}}}",
+    lines = [f"\\begin{{table}}[t]\n\\centering\\footnotesize\\setlength{{\\tabcolsep}}{{3pt}}\n"
+             f"\\caption{{{caption}}}\n\\label{{{label}}}",
              f"\\begin{{tabular}}{{@{{}}{cols}@{{}}}}\n\\toprule", f"& {head1} \\\\", rules,
              f"method $-$ {LABEL[reference]} & {head2} \\\\", "\\midrule"]
     for m in methods:
@@ -114,7 +115,7 @@ def _lol_blocks(setting):
 
 def _v2_blocks(setting):
     rows = v2_rows(setting)
-    names = {"v2real": "LOL-v2 real", "v2syn": "LOL-v2 synthetic"}
+    names = {"v2real": "real", "v2syn": "synthetic"}  # the captions name LOL-v2
     blocks = []
     for split in ("v2real", "v2syn"):
         data = per_image([r for r in rows if r["split"] == split])
