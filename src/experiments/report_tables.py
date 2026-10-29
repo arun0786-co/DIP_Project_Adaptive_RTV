@@ -191,40 +191,60 @@ def ablation_table():
     rows = read_csv(RESULTS / "stage_ablation" / "per_image.csv")
     others = read_csv(RESULTS / "other_methods" / "per_image.csv")
     fa = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
-    groups = [("LOL-v1 test", ("eval15", "holdout")), ("LOL-v2 real", ("v2real",)), ("LOL-v2 synth.", ("v2syn",))]
-    metrics = ["PSNR", "SSIM", "LPIPS"]
+    groups = [("LOL-v1 test", ("eval15", "holdout")), ("LOL-v2 real", ("v2real",)), ("LOL-v2 synthetic", ("v2syn",))]
+    metrics = ["PSNR", "SSIM", "LPIPS", "LOE"]
+    arrows = {"PSNR": "$\\uparrow$", "SSIM": "$\\uparrow$", "LPIPS": "$\\downarrow$", "LOE": "$\\downarrow$"}
 
     def mean(sel, k):
         return float(np.mean([r[k] for r in sel])) if sel else float("nan")
 
-    entries = [("HE of the input", lambda s: [r for r in others if r["split"] in s and r["method"] == "HE"]),
-               ("MSRCR of the input", lambda s: [r for r in others if r["split"] in s and r["method"] == "MSRCR"])]
-    for stage, name in (("MSRCR", "MSRCR of the RTV output"), ("+HE", "\\quad + HE"), ("+gamma", "\\quad + bilateral gamma"),
-                        ("+BF", "\\quad + bilateral filter ($C$)")):
-        entries.append((name, lambda s, st=stage: [r for r in rows if r["split"] in s and r["method"] == "tuned"
-                                                   and r["stage"] == st]))
-    entries.append(("main layer $M$ (HE + WGIF)", lambda s: [r for r in rows if r["split"] in s and r["stage"] == "main"]))
-    entries.append(("fused, ABC weights", lambda s: [r for r in fa if r["split"] in s and r["method"] == "tuned"
-                                                     and r["rule"] == "ABC"]))
-    entries.append(("fused, fixed $t$", lambda s: [r for r in fa if r["split"] in s and r["method"] == "tuned"
-                                                   and r["rule"] == "fixed"]))
-    lines = ["\\begin{table}[t]\n\\centering\\footnotesize",
-             "\\caption{Quality after each stage of the pipeline, with the tuned fixed RTV. Indented rows apply the "
-             "named step to the row above. Bold: best in the column.}",
-             "\\label{tab:ablation}", "\\begin{tabular}{@{}l" + "rrr" * len(groups) + "@{}}\n\\toprule",
-             "& " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{g}}}" for g, _ in groups) + " \\\\",
-             " ".join(f"\\cmidrule(lr){{{2 + 3 * k}-{4 + 3 * k}}}" for k in range(len(groups))),
-             "image & " + " & ".join(["PSNR $\\uparrow$", "SSIM $\\uparrow$", "LPIPS $\\downarrow$"] * len(groups))
-             + " \\\\", "\\midrule"]
-    values = [[mean(fn(s), k) for _, s in groups for k in metrics] for _, fn in entries]
-    cols = list(zip(*values))
-    for (name, _), vals in zip(entries, values):
-        cells = []
-        for j, v in enumerate(vals):
-            metric = metrics[j % 3]
-            s = FMT[metric].format(v)
-            cells.append(f"\\textbf{{{s}}}" if v == _best(cols[j], metric) else s)
-        lines.append(f"{name} & " + " & ".join(cells) + " \\\\")
+    def other(name):
+        return lambda s: [r for r in others if r["split"] in s and r["method"] == name]
+
+    def stage(method, st):
+        return lambda s: [r for r in rows if r["split"] in s and r["method"] == method and r["stage"] == st]
+
+    def fused(method, rule):
+        return lambda s: [r for r in fa if r["split"] in s and r["method"] == method and r["rule"] == rule]
+
+    sections = [
+        ("reference methods", [("HE of the input", other("HE")), ("MSRCR of the input", other("MSRCR")),
+                               ("LIME", other("LIME")), ("Zero-DCE", other("Zero-DCE"))]),
+        ("pipeline, tuned fixed RTV", [("MSRCR of the RTV output", stage("tuned", "MSRCR")),
+                                       ("\\quad + HE", stage("tuned", "+HE")),
+                                       ("\\quad + bilateral gamma", stage("tuned", "+gamma")),
+                                       ("\\quad + bilateral filter $= C$", stage("tuned", "+BF")),
+                                       ("main layer $M$ (HE, WGIF)", stage("tuned", "main")),
+                                       ("fused output, ABC", fused("tuned", "ABC")),
+                                       ("fused output, fixed $t$", fused("tuned", "fixed"))]),
+        ("pipeline, variant E", [("MSRCR of the RTV output", stage("E", "MSRCR")),
+                                 ("\\quad + HE", stage("E", "+HE")),
+                                 ("\\quad + bilateral gamma", stage("E", "+gamma")),
+                                 ("\\quad + bilateral filter $= C$", stage("E", "+BF")),
+                                 ("fused output, ABC", fused("E", "ABC")),
+                                 ("fused output, fixed $t$", fused("E", "fixed"))]),
+    ]
+    width = len(metrics)
+    lines = ["\\begin{table}[t]\n\\centering\\scriptsize\\setlength{\\tabcolsep}{3pt}",
+             "\\caption{Quality after each stage of the pipeline. Indented rows apply the named step to the row "
+             "above; the main layer does not depend on RTV. Fused outputs: ABC re-run (seed 0) or the fixed ratio "
+             "$t$ chosen on the tune set (Section~\\ref{sec:fusion}). Bold: best in the column.}",
+             "\\label{tab:ablation}", "\\begin{tabular}{@{}l" + "r" * (width * len(groups)) + "@{}}\n\\toprule",
+             "& " + " & ".join(f"\\multicolumn{{{width}}}{{c}}{{{g}}}" for g, _ in groups) + " \\\\",
+             " ".join(f"\\cmidrule(lr){{{2 + width * k}-{1 + width * (k + 1)}}}" for k in range(len(groups))),
+             "image & " + " & ".join(f"{m} {arrows[m]}" for _ in groups for m in metrics) + " \\\\", "\\midrule"]
+    entries = [e for _, block in sections for e in block]
+    values = {name: [mean(fn(s), k) for _, s in groups for k in metrics] for name, fn in entries}
+    cols = list(zip(*[values[n] for n, _ in entries]))
+    for title, block in sections:
+        lines.append(f"\\multicolumn{{{1 + width * len(groups)}}}{{@{{}}l}}{{\\textit{{{title}}}}} \\\\")
+        for name, _ in block:
+            cells = []
+            for j, v in enumerate(values[name]):
+                metric = metrics[j % width]
+                s = FMT[metric].format(v)
+                cells.append(f"\\textbf{{{s}}}" if v == _best(cols[j], metric) else s)
+            lines.append(f"{name} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule\n\\end{tabular}\n\\end{table}\n"]
     return "\n".join(lines)
 
