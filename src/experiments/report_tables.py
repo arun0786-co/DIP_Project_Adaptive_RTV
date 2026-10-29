@@ -90,7 +90,7 @@ def paired_table(blocks, methods, reference, metrics, caption, label):
             res = [paired([data[m][i][metric] for i in images], [data[reference][i][metric] for i in images],
                           HIGHER_IS_BETTER[metric]) for m in methods]
             for m, r, p in zip(methods, res, holm([r["p"] for r in res])):
-                s = DFMT[metric].format(r["mean_diff"])
+                s = DFMT[metric].format(r["mean_diff"]).replace("-", "\u2212")
                 s = f"\\textbf{{{s}}}" if p < 0.05 else s
                 cells[(m, metric, title)] = f"{s} {{\\scriptsize({r['wins']}/{r['losses']})}}"
     lines = [f"\\begin{{table}}[t]\n\\centering\\footnotesize\n\\caption{{{caption}}}\n\\label{{{label}}}",

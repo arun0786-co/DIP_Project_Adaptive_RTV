@@ -211,23 +211,24 @@ def photos_rtv_exposure(image_id="eval15/1"):
 def fig_exposure_sweep():
     rows = read_csv(RESULTS / "exposure_sweep" / "per_image.csv")
     methods = ("default", "tuned", "C0", "E0", "E", "EC0")
-    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.0), gridspec_kw={"wspace": 0.42})
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.2), gridspec_kw={"wspace": 0.32})
     for ax, metric in zip(axes, ("SSIM", "LPIPS")):
         for m in methods:
             gains = sorted({r["gain"] for r in rows if r["method"] == m})
             y = [np.mean([r[metric] for r in rows if r["method"] == m and r["gain"] == g]) for g in gains]
             c, ls, mk = STYLE[m]
-            ax.plot(gains, y, color=c, ls=ls, marker=mk, ms=3.5, lw=1.5)
-            ax.text(gains[-1] * 1.06, y[-1], NAMES[m], va="center", fontsize=6.5, color=INK)
+            ax.plot(gains, y, color=c, ls=ls, marker=mk, ms=3.5, lw=1.5, label=NAMES[m])
         ax.set_xscale("log", base=2)
         ax.set_xticks([0.5, 0.71, 1, 1.41, 2], ["0.5", "0.71", "1", "1.41", "2"])
-        ax.set_xlim(0.45, 3.6)
+        ax.set_xlim(0.45, 2.2)
         ax.axvline(1.0, color=MUTED, lw=0.8, ls="--")
         ax.set_xlabel("gain applied to the low-light input")
         ax.set_ylabel(f"mean {metric} ({'higher' if HIGHER_IS_BETTER[metric] else 'lower'} is better)")
         ax.grid(True)
     axes[0].set_title("(a) SSIM", loc="left")
     axes[1].set_title("(b) LPIPS", loc="left")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=6, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02))
     _save(fig, "exposure_sweep.pdf")
 
 
