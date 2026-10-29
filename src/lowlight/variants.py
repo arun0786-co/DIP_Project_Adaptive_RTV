@@ -19,6 +19,12 @@ C     : multi-scale: RTV at (lambda / rho, sigma / rho), (lambda, sigma) and
         take the fine scale and texture or flat noise the coarse one.
         weights="equal" is the plain geometric mean (ablation C0).
 D     : C with the lambda map of A or B inside every scale.
+E     : exposure-normalised RTV (added after the study above): the input is
+        divided by c = mean(max(R, G, B)) / 0.5 before RTV and the result is
+        multiplied by c. This equals RTV with (c^2 lambda, c eps_s, c eps), so
+        every input is smoothed as if it were normally exposed and
+        E(k I) = k E(I). With "spread", the equal-weight multi-scale fusion
+        (C0) runs on the normalised input.
 none  : no RTV; the compensation layer is built from the input (ablation).
 
 Every per-pixel lambda keeps the RTV system sparse and symmetric positive
@@ -31,8 +37,9 @@ from lowlight.filters import forward_diff
 from lowlight.rtv import blur, rtv, variation_ratio
 
 CLIP = 4.0          # lambda(p) stays within [lambda / 4, 4 lambda]
-FLOOR = 1.0 / 255   # brightness floor for variant A
+FLOOR = 1.0 / 255   # brightness floor for variants A and E
 LOG_EPS = 1.0 / 255
+EXPOSURE_REF = 0.5  # mean max(R, G, B) that variant E maps every input to
 
 
 def _geometric_mean(x):
@@ -89,6 +96,20 @@ def multiscale(img, lam, sigma, spread, weights="confidence", lam_map_for=None):
     return np.exp(fused) - LOG_EPS
 
 
+def exposure_scale(img, stat="mean", ref=EXPOSURE_REF):
+    """c such that stat(max(R, G, B) / c) = ref."""
+    level = {"mean": np.mean, "median": np.median}[stat](max_channel(img))
+    return max(float(level), FLOOR) / ref
+
+
+def exposure_normalised(img, lam, sigma, spread=None, stat="mean", ref=EXPOSURE_REF):
+    """variant E on an h x w x 3 image in [0, 1]."""
+    c = exposure_scale(img, stat, ref)
+    if spread:
+        return c * multiscale(img / c, lam, sigma, spread, "equal")
+    return c * rtv(img / c, lam, sigma)
+
+
 def multiscale_pair(low, lam, sigma, spread):
     """C and its equal-weight ablation C0 from one set of three RTV runs."""
     img = np.asarray(low, dtype=np.float64) / 255.0
@@ -115,6 +136,9 @@ def structure(low, spec):
         if kind == "D":
             lam_map_for = lambda s: _lambda_map(spec, img, s)
         return multiscale(img, lam, sigma, spec["spread"], spec.get("weights", "confidence"), lam_map_for)
+    if kind == "E":
+        return exposure_normalised(img, lam, sigma, spec.get("spread"), spec.get("stat", "mean"),
+                                   spec.get("ref", EXPOSURE_REF))
     raise ValueError(f"unknown method kind {kind!r}")
 
 
@@ -128,6 +152,8 @@ def label(spec):
         return f"fixed({core})"
     if kind in ("A", "B"):
         return f"{kind}({core}, kappa={spec['kappa']:g})"
+    if kind == "E":
+        return f"E({core}" + (f", spread={spec['spread']:g}, equal)" if spec.get("spread") else ")")
     extra = f", spread={spec['spread']:g}"
     if kind == "C":
         return f"C({core}{extra}, {spec.get('weights', 'confidence')})"

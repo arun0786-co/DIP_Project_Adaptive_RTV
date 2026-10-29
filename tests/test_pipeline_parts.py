@@ -13,7 +13,8 @@ from lowlight.fusion import FusionObjective, fuse
 from lowlight.metrics.paper import fitness, ie, sd
 from lowlight.retinex import gaussian_surround, msrcr, simplest_color_balance
 from lowlight.rtv import rtv
-from lowlight.variants import illumination_lambda_map, structure, texture_lambda_map
+from lowlight.variants import (exposure_normalised, exposure_scale, illumination_lambda_map, structure,
+                                texture_lambda_map)
 
 
 def dongb5_balance(img, low_clip, high_clip):
@@ -118,6 +119,20 @@ class VariantTests(unittest.TestCase):
         spec = {"kind": "C", "lam": 0.01, "sigma": 2.0, "spread": 1.0}
         fixed = {"kind": "fixed", "lam": 0.01, "sigma": 2.0}
         self.assertLess(np.abs(structure(self.low, spec) - structure(self.low, fixed)).max(), 1e-9)
+
+    def test_exposure_normalised_rtv_follows_the_exposure(self):
+        ref = exposure_normalised(self.img, 0.01, 2.0)
+        for k in (0.3, 2.5):
+            self.assertLess(np.abs(exposure_normalised(k * self.img, 0.01, 2.0) / k - ref).max(), 1e-9)
+        # and it equals fixed RTV with lambda and both eps rescaled by the exposure
+        c = exposure_scale(self.img)
+        fixed = rtv(self.img, 0.01 * c * c, 2.0, sharpness=0.02 * c, eps=1e-3 * c)
+        self.assertLess(np.abs(ref - fixed).max(), 1e-9)
+
+    def test_exposure_normalised_spec(self):
+        spec = {"kind": "E", "lam": 0.01, "sigma": 2.0}
+        self.assertLess(np.abs(structure(self.low, spec) - exposure_normalised(self.low / 255.0, 0.01, 2.0)).max(),
+                        1e-12)
 
 
 if __name__ == "__main__":
