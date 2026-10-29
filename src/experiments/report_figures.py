@@ -556,14 +556,14 @@ def qualitative_tex(picks):
             return f"{QUAL_NAMES[m]}: SSIM {r['SSIM']:.4f}, LPIPS {r['LPIPS']:.4f}"
 
         h, w = load_pair(image_id)[0].shape[:2]
-        full = 0.40 * min(1.0, (w / h) / 1.5)  # same row height for 3:2 and square images
+        full = 0.40 if w / h >= 1.4 else 0.25  # square images: narrower, so four rows fit a page
         for suffix, width, what in ((("", f"{full:.2f}", "full image"),
                                      ("_crop", "0.25", "crop where E and the tuned fixed RTV differ most, enlarged twice"))):
             rows = "\\\\[3pt]\n".join(
                 f"\\photopair[{width}]{{\\figdir/photos/qual_{tag}_{a}{suffix}.jpg}}{{{label(a)}}}"
                 f"{{\\figdir/photos/qual_{tag}_{b}{suffix}.jpg}}{{{label(b)}}}" for a, b in pairs)
             texname = image_id.replace("_", "\\_")
-            blocks.append(f"\\begin{{figure}}[p]\n\\centering\n{rows}\n\\caption{{\\texttt{{{texname}}} ({what}). "
+            blocks.append(f"\\begin{{figure}}[tbp]\n\\centering\n{rows}\n\\caption{{\\texttt{{{texname}}} ({what}). "
                           f"Selected as the image with the median SSIM difference between E and the tuned fixed RTV "
                           f"in its test set; pipeline outputs use ABC re-run with seed 0.}}\n"
                           f"\\label{{fig:qual_{set_name}{suffix}}}\n\\end{{figure}}\n")
