@@ -169,10 +169,10 @@ def fig_rtv_exposure():
         x = [np.median([r["brightness"] for r in rows if r["method"] == m and r["gain"] == g]) for g in gains]
         y = [np.median([r["kept_variation"] for r in rows if r["method"] == m and r["gain"] == g]) for g in gains]
         c, ls, mk = STYLE[m]
-        ax.plot(x, y, color=c, ls=ls, marker=mk, ms=3.5, lw=1.5)
-        ax.text(x[-1] * 1.12, y[-1], NAMES[m], va="center", fontsize=7, color=INK)
+        ax.plot(x, y, color=c, ls=ls, marker=mk, ms=3.5, lw=1.5, label=NAMES[m])
+    ax.legend(frameon=False, fontsize=6.5, loc="upper left")
     ax.set_xscale("log")
-    ax.set_xlim(0.006, 2.5)
+    ax.set_xlim(0.006, 0.8)
     ax.set_xlabel("mean max(R, G, B) of the scaled input")
     ax.set_ylabel("variation kept by RTV (median)")
     ax.set_title("(a) one image set, scaled by 1/8 ... 8", loc="left")
@@ -187,7 +187,7 @@ def fig_rtv_exposure():
         ax.plot([np.median(v)] * 2, [k - 0.32, k + 0.32], color=INK, lw=1.4)
     normal = np.median([r["normal"] for r in sets])
     ax.axvline(normal, color=INK, lw=0.8, ls="--")
-    ax.text(normal * 1.05, len(order) - 0.6, "normal-light\nreferences", fontsize=6.5, va="top")
+    ax.text(normal * 1.06, -0.45, "median of the\nnormal-light\nreferences", fontsize=6.5, va="top")
     ax.set_xscale("log")
     ax.set_xlim(0.006, 2.5)
     ax.set_yticks(range(len(order)), [n for _, n in order], fontsize=7)
