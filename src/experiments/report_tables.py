@@ -38,7 +38,7 @@ def _best(values, metric):
     return max(vals) if HIGHER_IS_BETTER[metric] else min(vals)
 
 
-def means_table(blocks, caption, label, methods_ref=REFERENCE, methods=PIPELINE):
+def means_table(blocks, caption, label, methods_ref=REFERENCE, methods=PIPELINE, placement="tbp"):
     """blocks: [(title, data, images)], data from per_image(); one column group per block."""
     others = per_image(read_csv(RESULTS / "other_methods" / "per_image.csv"))
     cols = "l" + "r" * (len(MAIN) * len(blocks))
@@ -52,7 +52,7 @@ def means_table(blocks, caption, label, methods_ref=REFERENCE, methods=PIPELINE)
         ref = _means(others, images, methods_ref)
         pipe = _means(data, images, methods)
         tables.append((ref, pipe))
-    lines = [f"\\begin{{table}}[t]\n\\centering\\footnotesize\n\\caption{{{caption}}}\n\\label{{{label}}}",
+    lines = [f"\\begin{{table}}[{placement}]\n\\centering\\footnotesize\n\\caption{{{caption}}}\n\\label{{{label}}}",
              f"\\begin{{tabular}}{{@{{}}{cols}@{{}}}}\n\\toprule", f"& {head1} \\\\", rules, f"method & {head2} \\\\",
              "\\midrule"]
     for group, key in ((methods_ref, 0), (methods, 1)):
@@ -77,7 +77,7 @@ def means_table(blocks, caption, label, methods_ref=REFERENCE, methods=PIPELINE)
     return "\n".join(lines)
 
 
-def paired_table(blocks, methods, reference, metrics, caption, label):
+def paired_table(blocks, methods, reference, metrics, caption, label, placement="tbp"):
     """cells: mean difference (method minus reference), bold if Holm p < 0.05, images better/worse."""
     cols = "l" + "r" * (len(metrics) * len(blocks))
     head1 = " & ".join(f"\\multicolumn{{{len(blocks)}}}{{c}}{{{m}}}" for m in metrics)
@@ -93,7 +93,7 @@ def paired_table(blocks, methods, reference, metrics, caption, label):
                 s = DFMT[metric].format(r["mean_diff"]).replace("-", "\u2212")
                 s = f"\\textbf{{{s}}}" if p < 0.05 else s
                 cells[(m, metric, title)] = f"{s} {{\\scriptsize({r['wins']}/{r['losses']})}}"
-    lines = [f"\\begin{{table}}[t]\n\\centering\\footnotesize\\setlength{{\\tabcolsep}}{{3pt}}\n"
+    lines = [f"\\begin{{table}}[{placement}]\n\\centering\\footnotesize\\setlength{{\\tabcolsep}}{{3pt}}\n"
              f"\\caption{{{caption}}}\n\\label{{{label}}}",
              f"\\begin{{tabular}}{{@{{}}{cols}@{{}}}}\n\\toprule", f"& {head1} \\\\", rules,
              f"method $-$ {LABEL[reference]} & {head2} \\\\", "\\midrule"]
@@ -127,7 +127,7 @@ def sweep_table():
     rows = read_csv(RESULTS / "exposure_sweep" / "per_image.csv")
     gains = sorted({r["gain"] for r in rows})
     methods = ["default", "tuned", "C0", "E0", "E", "EC0"]
-    lines = ["\\begin{table}[t]\n\\centering\\footnotesize",
+    lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
              "\\caption{The pipeline on the 115 LOL test inputs multiplied by a gain (rounded and clipped to 8 bits), "
              "frozen weights; mean SSIM and LPIPS. Gain 1 is the original input.}",
              "\\label{tab:sweep}", "\\begin{tabular}{@{}l" + "r" * (2 * len(gains)) + "@{}}\n\\toprule",
@@ -154,7 +154,7 @@ def fusion_table():
     rows = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
     fixed = json.loads((RESULTS / "fusion_analysis" / "selected.json").read_text())["fixed_t"]
     names = {"eval15": "eval15", "holdout": "holdout", "v2real": "LOL-v2 real", "v2syn": "LOL-v2 synth."}
-    lines = ["\\begin{table}[t]\n\\centering\\footnotesize",
+    lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
              "\\caption{Choosing the fusion ratio $t = w_1/(w_1 + w_2)$: ABC (re-run, seed 0), one fixed $t$ per method "
              "chosen on the tune set, and the per-image $t$ with the best SSIM (oracle). Bold: fixed $t$ differs "
              "from ABC with Holm $p < 0.05$; in brackets, images where fixed $t$ is better/worse than ABC.}",
@@ -226,7 +226,7 @@ def ablation_table():
                                  ("fused output, fixed $t$", fused("E", "fixed"))]),
     ]
     width = len(metrics)
-    lines = ["\\begin{table}[t]\n\\centering\\scriptsize\\setlength{\\tabcolsep}{3pt}",
+    lines = ["\\begin{table}[tbp]\n\\centering\\scriptsize\\setlength{\\tabcolsep}{3pt}",
              "\\caption{Quality after each stage of the pipeline. Indented rows apply the named step to the row "
              "above; the main layer does not depend on RTV. Fused outputs: ABC re-run (seed 0) or the fixed ratio "
              "$t$ chosen on the tune set (Section~\\ref{sec:fusion}). Bold: best in the column.}",
@@ -252,7 +252,7 @@ def ablation_table():
 
 def tune_table():
     grid = read_csv(RESULTS / "tune_exposure" / "summary.csv")
-    lines = ["\\begin{table}[t]\n\\centering\\footnotesize",
+    lines = ["\\begin{table}[htbp]\n\\centering\\footnotesize",
              "\\caption{Tuning variant E on the 40 tune images (frozen weights). $\\lambda_0$ and $\\sigma_0$ "
              "refer to an input normalised to mean $\\max(R,G,B) = 0.5$. Bold: selected by mean SSIM.}",
              "\\label{tab:tuneE}", "\\begin{tabular}{@{}lrrrrr@{}}\n\\toprule",
@@ -279,7 +279,7 @@ def tune_table():
 def tune_variants_table():
     rows = read_csv(RESULTS / "tune_variants" / "summary.csv")
     sel = json.loads((RESULTS / "tune_variants" / "selected.json").read_text())
-    lines = ["\\begin{table}[t]\n\\centering\\footnotesize",
+    lines = ["\\begin{table}[htbp]\n\\centering\\footnotesize",
              "\\caption{Tuning variants A to D on the 40 tune images (frozen weights) at the two operating points. "
              "C0 rows reuse C's three RTV runs with equal weights.}",
              "\\label{tab:tuneAD}", "\\begin{tabular}{@{}llrrrrr@{}}\n\\toprule",
@@ -307,27 +307,29 @@ def run(workers):
     _write("tune_ad.tex", tune_variants_table())
     methods = ["default", "none", "A", "B", "C", "C0", "D", "E0", "E", "EC0"]
     for setting in ("rerun", "frozen"):
+        place = "tbp" if setting == "rerun" else "htbp"
         blocks = _lol_blocks(setting)
         what = "ABC re-run per method (eval15: mean of 5 seeds)" if setting == "rerun" else \
             "frozen ABC weights of the paper's pipeline"
         _write(f"lol_means_{setting}.tex", means_table(
             blocks, f"Mean metrics on the LOL test sets, {what}. Reference methods (top) have no fusion step. "
-            "Bold: best pipeline variant.", f"tab:lol_means_{setting}"))
+            "Bold: best pipeline variant.", f"tab:lol_means_{setting}", placement=place))
         _write(f"lol_paired_{setting}.tex", paired_table(
             blocks, methods, "tuned", ["SSIM", "LPIPS", "LOE"],
             f"Paired differences against the tuned fixed RTV on the LOL test sets, {what}. Bold: Holm-adjusted "
-            "Wilcoxon $p < 0.05$; in brackets, images better/worse.", f"tab:lol_paired_{setting}"))
+            "Wilcoxon $p < 0.05$; in brackets, images better/worse.", f"tab:lol_paired_{setting}", placement=place))
     v2methods = ["default", "none", "C0", "E0", "E", "EC0"]
     for setting in ("rerun", "frozen"):
+        place = "tbp" if setting == "rerun" else "htbp"
         blocks = _v2_blocks(setting)
         what = "ABC run per method (seed 0)" if setting == "rerun" else "frozen weights of the paper's pipeline"
         _write(f"v2_means_{setting}.tex", means_table(
             blocks, f"Mean metrics on LOL-v2, with every setting chosen on LOL-v1; {what}. Bold: best pipeline "
-            "variant.", f"tab:v2_means_{setting}", methods=["default", "tuned"] + v2methods[1:]))
+            "variant.", f"tab:v2_means_{setting}", methods=["default", "tuned"] + v2methods[1:], placement=place))
         _write(f"v2_paired_{setting}.tex", paired_table(
             blocks, v2methods, "tuned", ["SSIM", "LPIPS", "LOE"],
             f"Paired differences against the tuned fixed RTV on LOL-v2, {what}. Bold: Holm-adjusted Wilcoxon "
-            "$p < 0.05$; in brackets, images better/worse.", f"tab:v2_paired_{setting}"))
+            "$p < 0.05$; in brackets, images better/worse.", f"tab:v2_paired_{setting}", placement=place))
     _write("sweep.tex", sweep_table())
     _write("fusion.tex", fusion_table())
     _write("ablation.tex", ablation_table())
