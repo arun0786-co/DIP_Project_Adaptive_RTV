@@ -1,16 +1,20 @@
 runtime: 5 eval15 images, one process, one BLAS thread
  method                                        RTV step  mean s  sd s
 -------  ----------------------------------------------  ------  ----
-default                        fixed(lam=0.01, sigma=3)    1.82  0.01
-  tuned                     fixed(lam=0.001, sigma=0.5)    1.78  0.01
-      A              A(lam=0.001, sigma=0.5, kappa=0.5)    1.78  0.00
-      B              B(lam=0.001, sigma=0.5, kappa=0.5)    1.89  0.00
-      C   C(lam=0.001, sigma=0.5, spread=3, confidence)    5.34  0.01
-     C0        C(lam=0.001, sigma=0.5, spread=3, equal)    5.32  0.01
-      D  D(lam=0.001, sigma=0.5, spread=3, B kappa=0.5)    5.76  0.00
+default                        fixed(lam=0.01, sigma=3)    1.82  0.03
+  tuned                     fixed(lam=0.001, sigma=0.5)    1.77  0.00
+      A              A(lam=0.001, sigma=0.5, kappa=0.5)    1.77  0.00
+      B              B(lam=0.001, sigma=0.5, kappa=0.5)    1.89  0.01
+      C   C(lam=0.001, sigma=0.5, spread=3, confidence)    5.33  0.01
+     C0        C(lam=0.001, sigma=0.5, spread=3, equal)    5.31  0.01
+      D  D(lam=0.001, sigma=0.5, spread=3, B kappa=0.5)    5.76  0.02
+     E0                            E(lam=0.01, sigma=3)    1.80  0.01
+      E                           E(lam=0.003, sigma=3)    1.81  0.01
+    EC0          E(lam=0.003, sigma=3, spread=3, equal)    5.46  0.00
        other stage (one image)  seconds
 ------------------------------  -------
         main layer (HE + WGIF)     0.11
-  compensation layer after RTV     0.70
-ABC (9048 fitness evaluations)    23.56
-                   all metrics     1.61
+       MSRCR of the RTV output     0.46
+  compensation layer after RTV     0.66
+ABC (9048 fitness evaluations)    24.00
+                   all metrics     1.03
