@@ -97,6 +97,25 @@ class RTVTests(unittest.TestCase):
         self.assertTrue(np.all(wy[-1, :] == 0))
 
 
+class ScaleTests(unittest.TestCase):
+    def test_scaling_law(self):
+        # rtv(c I, c^2 lam, c eps_s, c eps) = c rtv(I, lam, eps_s, eps)
+        img = textured_step()
+        ref = rtv(img, lam=0.01, sigma=3.0)
+        for c in (0.1, 0.37, 4.0):
+            out = rtv(c * img, lam=0.01 * c * c, sigma=3.0, sharpness=0.02 * c, eps=1e-3 * c)
+            self.assertLess(np.abs(out / c - ref).max(), 1e-9)
+
+    def test_fixed_lambda_smooths_a_darker_copy_more(self):
+        img = textured_step()
+        kept = []
+        for c in (1.0, 0.25, 0.0625):
+            out = rtv(c * img, lam=0.01, sigma=3.0) / c
+            kept.append(np.abs(np.diff(out, axis=1)).sum() / np.abs(np.diff(img, axis=1)).sum())
+        self.assertGreater(kept[0], kept[1])
+        self.assertGreater(kept[1], kept[2])
+
+
 class RatioTests(unittest.TestCase):
     def test_noise_scores_high_and_a_clean_edge_scores_near_one(self):
         noise = np.random.default_rng(3).normal(0.5, 0.05, size=(64, 64))

@@ -82,12 +82,17 @@ def solve_system(I, ex, ey):
     return out
 
 
-def rtv(img, lam=0.01, sigma=3.0, n_iter=4, sharpness=SHARPNESS, lam_map=None):
+def rtv(img, lam=0.01, sigma=3.0, n_iter=4, sharpness=SHARPNESS, lam_map=None, eps=EPS):
     """structure image of img (h x w or h x w x c, values in [0, 1]).
 
     lam_map scales lambda per pixel: None (constant), an h x w array, or a
     function f(S, sigma_t) -> h x w array evaluated on the current estimate at
-    every iteration."""
+    every iteration.
+
+    RTV is not invariant to the image's intensity scale: for c > 0,
+    rtv(c I, c^2 lam, sharpness=c eps_s, eps=c eps) = c rtv(I, lam, eps_s, eps),
+    so with fixed lam, eps_s and eps a darker copy of an image is smoothed
+    more (tests/test_rtv.py checks the identity)."""
     I = np.asarray(img, dtype=np.float64)
     squeeze = I.ndim == 2
     if squeeze:
@@ -95,7 +100,7 @@ def rtv(img, lam=0.01, sigma=3.0, n_iter=4, sharpness=SHARPNESS, lam_map=None):
     S = I.copy()
     sig = float(sigma)
     for _ in range(n_iter):
-        wx, wy = texture_weights(S, sig, sharpness)
+        wx, wy = texture_weights(S, sig, sharpness, eps)
         if lam_map is None:
             mx = my = 1.0
         else:
