@@ -305,20 +305,22 @@ What the tables say:
 ## 7. cost
 
 `results/runtime/runtime.csv` and `stages.csv` (one process, one BLAS thread, mean over 5
-eval15 images; `results/figures/runtime.png`).
+eval15 images; `results/figures/runtime.png`, `report/figures/runtime.pdf`). Re-run at the end of the
+extension, with variant E added; the first run gave the same RTV times and ABC 23.6 s.
 
 | method | RTV step, s per 400 x 600 image |
 |---|---|
-| default, tuned, A | 1.8 |
+| default, tuned, A, E0, E | 1.8 |
 | B | 1.9 |
 | C, C0 | 5.3 |
+| EC0 | 5.5 |
 | D | 5.8 |
 
-Other stages for one image: main layer 0.11 s, compensation layer after RTV 0.70 s, ABC 23.6 s
-(9048 fitness evaluations), all metrics 1.6 s. A and B cost the same as fixed RTV because a
-per-pixel lambda only rescales the edge weights of the same sparse system; C, C0 and D need three
-RTV solves. The whole pipeline is dominated by ABC, so C0's extra 3.5 s adds about 13% to the
-26 s it takes per image.
+Other stages for one image: main layer 0.11 s, MSRCR of the RTV output 0.46 s, compensation layer
+after RTV 0.66 s, ABC 24.0 s (9048 fitness evaluations), all metrics 1.0 s. A, B and E cost the same
+as fixed RTV because a per-pixel lambda or an exposure scale only changes the edge weights or the
+input of the same sparse system; C, C0, D and EC0 need three RTV solves. The whole pipeline is
+dominated by ABC (24.0 of 26.6 s), so C0's extra 3.5 s adds about 13%.
 
 ## 8. where the variants help or fail
 
@@ -517,7 +519,7 @@ all metrics for ABC, the fixed t and the per-image oracle t), figure `report/fig
 
 - The fixed t raises SSIM by 0.07 to 0.13 over ABC for every method and is within 0.01 to 0.03 of the
   oracle (0.04 for the paper's setting); it costs 0.4 to 0.9 dB PSNR and raises LOE to 500 to 570. It
-  removes the ABC search, 23.6 of the 26 s per image.
+  removes the ABC search, 24.0 of the 26.6 s per image (runtime stage re-run with E, section 7).
 - LOL-v2 real: the same fixed t (chosen on LOL-v1 tune) gives SSIM 0.09 to 0.12 above ABC (tuned:
   0.593 against 0.479). LOL-v2 synthetic: the best t is the opposite (oracle mean t about 0.77, SSIM
   0.78; the main layer works on clean inputs), the fixed t is 0.09 to 0.14 SSIM below ABC, and ABC
