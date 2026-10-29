@@ -1,0 +1,75 @@
+"""Where does the pipeline lose quality? (added after the proposal's study)
+
+On LOL, MSRCR of the input alone scores a higher SSIM and a lower LPIPS than the
+whole pipeline (other_methods). This stage measures every intermediate image
+of the compensation layer, for the RTV of three methods, and the main feature
+layer, on every test set:
+
+MSRCR   MSRCR of the RTV output (what the compensation layer starts from)
++HE     histogram equalisation
++gamma  the bilateral gamma correction
++BF     the bilateral filter, i.e. the compensation layer C
+main    HE + WGIF of the input, the main feature layer M
+
+The fused outputs are in fusion_analysis, MSRCR and HE of the input in other_methods."""
+
+import numpy as np
+
+from experiments.common import RESULTS, Tee, format_table, out_dir, parallel_map, read_csv, write_csv
+from experiments.exposure import selected_methods
+from experiments.other_methods import test_sets
+from experiments.study import CACHE, CFG, _main, _tag
+from lowlight.color import to_uint8
+from lowlight.data import load_pair, read_rgb
+from lowlight.enhance_ops import bilateral_filter, bilateral_gamma, equalize_rgb
+from lowlight.metrics.suite import METRICS, all_metrics
+from lowlight.retinex import msrcr
+from lowlight.variants import structure
+
+METHODS = ("default", "tuned", "E")
+STAGES = ("MSRCR", "+HE", "+gamma", "+BF", "main")
+
+
+def _job(item):
+    image_id, method, spec = item
+    low, high = load_pair(image_id)
+    path = CACHE / "structure" / method / f"{_tag(image_id)}.png"
+    s8 = read_rgb(path) if path.exists() else to_uint8(255.0 * structure(low, spec))
+    images = {"MSRCR": msrcr(s8)}
+    images["+HE"] = equalize_rgb(images["MSRCR"])
+    images["+gamma"] = bilateral_gamma(images["+HE"], CFG.gamma_sign)
+    images["+BF"] = bilateral_filter(images["+gamma"], CFG.bf_d, CFG.bf_sigma_color, CFG.bf_sigma_space)
+    cached = CACHE / "comp" / method / f"{_tag(image_id)}.png"
+    if cached.exists() and not np.array_equal(read_rgb(cached), images["+BF"]):
+        raise RuntimeError(f"compensation layer of {method} on {image_id} differs from the cached one")
+    if method == "tuned":
+        images["main"] = _main(image_id)
+    return [{"image": image_id, "method": method, "stage": k, **all_metrics(v, low, high)} for k, v in images.items()]
+
+
+def run(workers):
+    d = out_dir("stage_ablation")
+    with Tee(d / "log.txt"):
+        chosen = selected_methods()
+        sets = test_sets()
+        split_of = {i: k for k, v in sets.items() for i in v}
+        items = [(i, m, chosen[m]) for m in METHODS for v in sets.values() for i in v]
+        print(f"stage_ablation: {list(METHODS)} on " + ", ".join(f"{k} ({len(v)})" for k, v in sets.items()))
+        rows = [r for res in parallel_map(_job, items, workers, "stages") for r in res]
+        for r in rows:
+            r["split"] = split_of[r["image"]]
+        write_csv(d / "per_image.csv", rows)
+        others = read_csv(RESULTS / "other_methods" / "per_image.csv")
+        for name in sets:
+            table = []
+            for m in ("MSRCR", "HE"):
+                sel = [r for r in others if r["split"] == name and r["method"] == m]
+                table.append([f"{m} of the input", ""] + [float(np.mean([r[k] for r in sel])) for k in METRICS])
+            for m in METHODS:
+                for stage in STAGES:
+                    sel = [r for r in rows if r["split"] == name and r["method"] == m and r["stage"] == stage]
+                    if sel:
+                        table.append([stage, m if stage != "main" else "-"] +
+                                     [float(np.mean([r[k] for r in sel])) for k in METRICS])
+            print(f"\n{name} (n = {len(sets[name])})")
+            print(format_table(["stage", "RTV of"] + list(METRICS), table))
