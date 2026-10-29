@@ -555,8 +555,10 @@ def qualitative_tex(picks):
             r = metrics[m]
             return f"{QUAL_NAMES[m]}: SSIM {r['SSIM']:.4f}, LPIPS {r['LPIPS']:.4f}"
 
-        for suffix, width, what in (("", "0.40", "full image"),
-                                    ("_crop", "0.25", "crop where E and the tuned fixed RTV differ most, enlarged twice")):
+        h, w = load_pair(image_id)[0].shape[:2]
+        full = 0.40 * min(1.0, (w / h) / 1.5)  # same row height for 3:2 and square images
+        for suffix, width, what in ((("", f"{full:.2f}", "full image"),
+                                     ("_crop", "0.25", "crop where E and the tuned fixed RTV differ most, enlarged twice"))):
             rows = "\\\\[3pt]\n".join(
                 f"\\photopair[{width}]{{\\figdir/photos/qual_{tag}_{a}{suffix}.jpg}}{{{label(a)}}}"
                 f"{{\\figdir/photos/qual_{tag}_{b}{suffix}.jpg}}{{{label(b)}}}" for a, b in pairs)
