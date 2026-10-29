@@ -233,10 +233,20 @@ def fig_exposure_sweep():
 
 # ---------------------------------------------------------------- paired differences
 
-def _strip(ax, diffs, labels, title, ylabel):
+def _strip(ax, diffs, labels, title, ylabel, ylim=None):
+    """per-image differences (grey), mean and 95% bootstrap interval (blue). With ylim, points outside
+    are drawn as triangles on the edge."""
     rng = np.random.default_rng(0)
     for k, d in enumerate(diffs):
-        ax.scatter(rng.uniform(-0.2, 0.2, d.size) + k, d, s=4, color=MUTED, alpha=0.5, linewidth=0)
+        x = rng.uniform(-0.2, 0.2, d.size) + k
+        if ylim is None:
+            ax.scatter(x, d, s=4, color=MUTED, alpha=0.5, linewidth=0)
+        else:
+            lo, hi = ylim
+            inside = (d >= lo) & (d <= hi)
+            ax.scatter(x[inside], d[inside], s=4, color=MUTED, alpha=0.5, linewidth=0)
+            ax.scatter(x[d > hi], np.full((d > hi).sum(), hi), s=10, marker="^", color=MUTED, linewidth=0)
+            ax.scatter(x[d < lo], np.full((d < lo).sum(), lo), s=10, marker="v", color=MUTED, linewidth=0)
         boots = d[rng.integers(0, d.size, size=(4000, d.size))].mean(axis=1)
         lo, hi = np.percentile(boots, [2.5, 97.5])
         ax.plot([k, k], [lo, hi], color=ACCENT, lw=2.4, solid_capstyle="round", zorder=3)
@@ -244,24 +254,28 @@ def _strip(ax, diffs, labels, title, ylabel):
     ax.axhline(0, color=INK, lw=0.8)
     ax.set_xticks(range(len(labels)), labels, fontsize=7)
     ax.set_xlim(-0.6, len(labels) - 0.4)
+    if ylim is not None:
+        ax.set_ylim(ylim[0] * 1.04, ylim[1] * 1.04)
     ax.set_title(title, loc="left")
     ax.set_ylabel(ylabel)
     ax.grid(True, axis="y")
 
 
 def fig_paired_lol(setting="rerun"):
+    """the variants against the tuned fixed RTV (the paper's setting and no RTV are in the tables)."""
     rows = _lol_rows(setting)
-    methods = ["default", "none", "A", "B", "C", "C0", "D", "E0", "E", "EC0"]
-    labels = ["paper", "no RTV", "A", "B", "C", "C0", "D", "E0", "E", "E+C0"]
+    methods = ["A", "B", "C", "C0", "D", "E0", "E", "EC0"]
+    labels = ["A", "B", "C", "C0", "D", "E0", "E", "E+C0"]
     fig, axes = plt.subplots(1, 2, figsize=(7.8, 3.1), gridspec_kw={"wspace": 0.3})
     for ax, metric, tag in zip(axes, ("SSIM", "LPIPS"), ("(a)", "(b)")):
         per = _per_image(rows, metric)
         images = sorted(per["tuned"])
         sign = 1.0 if HIGHER_IS_BETTER[metric] else -1.0
         diffs = [sign * np.array([per[m][i] - per["tuned"][i] for i in images]) for m in methods]
-        lim = max(np.percentile(np.abs(np.concatenate(diffs[2:])), 99.5), 0.02)
-        _strip(ax, diffs, labels, f"{tag} {metric}, method minus tuned fixed", "difference (up is better)")
-        ax.set_ylim(-3 * lim, 2 * lim)
+        everything = np.concatenate(diffs)
+        lim = max(abs(np.percentile(everything, 1)), abs(np.percentile(everything, 99)))
+        _strip(ax, diffs, labels, f"{tag} {metric}, method minus tuned fixed (n = {len(images)})",
+               "difference (up is better)", ylim=(-lim, lim))
     _save(fig, f"paired_lol_{setting}.pdf")
 
 
@@ -464,9 +478,9 @@ QUAL_METHODS = ("input", "reference", "default", "tuned", "E", "EC0", "LIME", "Z
 
 
 def photos_qualitative(picks, size=160):
-    """picks: [(image_id, why)]. Writes full images and crops for QUAL_METHODS."""
+    """picks: [(set name, image_id, why)]. Writes full images and crops for QUAL_METHODS."""
     notes = []
-    for image_id, why in picks:
+    for _, image_id, why in picks:
         low, high = load_pair(image_id)
         outs = {m: _output(m, image_id) for m in QUAL_METHODS if m not in ("input", "reference")}
         outs["input"] = low
@@ -496,8 +510,56 @@ def qualitative_picks():
         diff = {i: per["E"][i] - per["tuned"][i] for i in images}
         order = sorted(images, key=lambda i: diff[i])
         median = order[len(order) // 2]
-        picks.append((median, f"{name}: median SSIM difference E - tuned ({diff[median]:+.4f})"))
+        picks.append((name, median, f"median SSIM difference E - tuned ({diff[median]:+.4f})"))
     return picks
+
+
+def _seed0_metrics(image_id):
+    """{method: row} for one image: re-run rows with seed 0 (the images shown), reference methods."""
+    paths = [RESULTS / "evaluate" / "rerun_eval15.csv", RESULTS / "evaluate" / "rerun_holdout.csv",
+             RESULTS / "evaluate_exposure" / "rerun_eval15.csv", RESULTS / "evaluate_exposure" / "rerun_holdout.csv",
+             RESULTS / "cross_dataset" / "rerun_per_image.csv", RESULTS / "other_methods" / "per_image.csv"]
+    out = {}
+    for path in paths:
+        for r in read_csv(path):
+            if r["image"] == image_id and r.get("seed", 0) == 0:
+                out[r["method"]] = r
+    return out
+
+
+QUAL_NAMES = {"input": "input as captured", "reference": "normal-light reference", "default": "paper's RTV (0.01, 3)",
+              "tuned": "tuned fixed RTV (0.001, 0.5)", "E": "E (exposure-normalised)", "EC0": "E + C0",
+              "LIME": "LIME", "Zero-DCE": "Zero-DCE"}
+
+
+def qualitative_tex(picks):
+    """report/tables/qual_<set>.tex for each pick: the full images and the crops, two per row."""
+    pairs = [("input", "reference"), ("default", "tuned"), ("E", "EC0"), ("LIME", "Zero-DCE")]
+    for set_name, image_id, why in picks:
+        blocks = []
+        tag = image_id.replace("/", "_")
+        metrics = _seed0_metrics(image_id)
+
+        def label(m):
+            if m in ("input", "reference"):
+                return QUAL_NAMES[m]
+            r = metrics[m]
+            return f"{QUAL_NAMES[m]}: SSIM {r['SSIM']:.3f}, LPIPS {r['LPIPS']:.3f}"
+
+        for suffix, width, what in (("", "0.42", "full image"),
+                                    ("_crop", "0.36", "crop where E and the tuned fixed RTV differ most, enlarged twice")):
+            rows = "\\\\[3pt]\n".join(
+                f"\\photopair[{width}]{{\\figdir/photos/qual_{tag}_{a}{suffix}.jpg}}{{{label(a)}}}"
+                f"{{\\figdir/photos/qual_{tag}_{b}{suffix}.jpg}}{{{label(b)}}}" for a, b in pairs)
+            texname = image_id.replace("_", "\\_")
+            blocks.append(f"\\begin{{figure}}[p]\n\\centering\n{rows}\n\\caption{{\\texttt{{{texname}}} ({what}). "
+                          f"Selected as the image with the median SSIM difference between E and the tuned fixed RTV "
+                          f"in its test set; pipeline outputs use ABC re-run with seed 0.}}\n"
+                          f"\\label{{fig:qual_{set_name}{suffix}}}\n\\end{{figure}}\n")
+        path = ROOT / "report" / "tables" / f"qual_{set_name}.tex"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(blocks))
+        print(f"  wrote report/tables/qual_{set_name}.tex ({image_id}, {why})")
 
 
 # ---------------------------------------------------------------- console output
@@ -542,6 +604,8 @@ def run(workers):
     if (RESULTS / "cross_dataset" / "rerun_per_image.csv").exists():
         fig_cross_dataset()
         fig_gain_vs_brightness()
-        photos_qualitative(qualitative_picks())
+        picks = qualitative_picks()
+        photos_qualitative(picks)
+        qualitative_tex(picks)
     if (RESULTS / "fusion_analysis" / "per_image.csv").exists():
         fig_fusion()
