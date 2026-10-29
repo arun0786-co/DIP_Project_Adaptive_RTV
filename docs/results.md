@@ -493,3 +493,28 @@ table `report/tables/ablation.tex`. Means over the 115 LOL test images:
   `report/figures/photos/first_eval15_669_*.jpg`). It is closest to the reference by SSIM and
   LPIPS, not necessarily the better-looking image; the later stages restore contrast and colour
   and overshoot.
+
+## 16. is the ABC search needed?
+
+`results/fusion_analysis/` (curves.csv: SSIM, PSNR and fitness for t = 0, 0.05, ..., 1; per_image.csv:
+all metrics for ABC, the fixed t and the per-image oracle t), figure `report/figures/fusion.pdf`, table
+`report/tables/fusion.tex`.
+
+- With the "normalize" correction the output is `t M + (1 - t) C`, t = w1 / (w1 + w2); ABC's optima are
+  on the edge of the box, where each t is one point.
+- t with the best mean SSIM on the tune set: 0.15 (paper's RTV), 0.10 (tuned, C0), 0.05 (E, EC0), so
+  mostly the compensation layer. ABC's mean t on the test sets: 0.50 to 0.61.
+- LOL test sets (ABC re-run seed 0 / fixed t / per-image oracle t):
+
+| method | set | SSIM ABC | SSIM fixed | SSIM oracle | LPIPS ABC | LPIPS fixed | PSNR ABC | PSNR fixed | LOE ABC | LOE fixed |
+|---|---|---|---|---|---|---|---|---|---|---|
+| tuned | eval15 | 0.517 | 0.611 | 0.621 | 0.399 | 0.406 | 14.80 | 14.40 | 330 | 530 |
+| tuned | holdout | 0.511 | 0.629 | 0.654 | 0.466 | 0.428 | 15.89 | 15.21 | 298 | 511 |
+| E | eval15 | 0.521 | 0.617 | 0.627 | 0.378 | 0.384 | 14.84 | 14.22 | 338 | 569 |
+| E | holdout | 0.516 | 0.641 | 0.662 | 0.441 | 0.401 | 15.88 | 14.99 | 312 | 538 |
+| EC0 | eval15 | 0.523 | 0.629 | 0.636 | 0.375 | 0.363 | 14.86 | 14.32 | 330 | 551 |
+| EC0 | holdout | 0.516 | 0.636 | 0.653 | 0.441 | 0.390 | 15.90 | 15.12 | 303 | 517 |
+
+- The fixed t raises SSIM by 0.07 to 0.13 over ABC for every method and is within 0.01 to 0.03 of the
+  oracle (0.04 for the paper's setting); it costs 0.4 to 0.9 dB PSNR and raises LOE to 500 to 570. It
+  removes the ABC search, 23.6 of the 26 s per image.
