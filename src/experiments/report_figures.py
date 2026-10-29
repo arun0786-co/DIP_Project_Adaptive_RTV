@@ -341,12 +341,13 @@ def fig_fusion():
     ax = axes[0]
     m = "tuned"
     ts = sorted({r["t"] for r in curves})
+    names = {"tune": "LOL-v1 tune", "eval15": "eval15", "holdout": "holdout", "v2real": "LOL-v2 real",
+             "v2syn": "LOL-v2 synthetic"}
     for split, colour, ls in (("tune", MUTED, "--"), ("eval15", INK, "-"), ("holdout", ACCENT, "-"),
-                              ("v2syn", LIGHT, "-.")):
+                              ("v2real", ACCENT, ":"), ("v2syn", LIGHT, "-.")):
         y = [np.mean([r["SSIM"] for r in curves if r["method"] == m and r["split"] == split and r["t"] == t])
              for t in ts]
-        ax.plot(ts, y, color=colour, ls=ls, lw=1.5)
-        ax.text(1.02, y[-1], split, fontsize=6.5, va="center")
+        ax.plot(ts, y, color=colour, ls=ls, lw=1.5, label=names[split])
     abc_t = [r["t"] for r in rows if r["method"] == m and r["rule"] == "ABC"]
     ax2 = ax.twinx()
     ax2.hist(abc_t, bins=np.linspace(0, 1, 21), color=ACCENT, alpha=0.15)
@@ -354,7 +355,7 @@ def fig_fusion():
     ax2.spines["right"].set_visible(False)
     ax.axvline(fixed[m], color="#e07b00", lw=1.2)
     ax.text(fixed[m], ax.get_ylim()[0], f" fixed t = {fixed[m]:.2f}", fontsize=6.5, va="bottom", color=INK)
-    ax.set_xlim(0, 1.18)
+    ax.set_xlim(0, 1.0)
     ax.set_xlabel("t = w1 / (w1 + w2)   (0 = compensation layer only)")
     ax.set_ylabel("mean SSIM")
     ax.set_title("(a) SSIM against t, tuned fixed RTV; bars: ABC's t", loc="left")
@@ -374,6 +375,8 @@ def fig_fusion():
     ax.set_ylabel("SSIM with the fixed t")
     ax.set_title(f"(b) per image, all test sets (n = {len(pts)})", loc="left")
     ax.grid(True)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=5, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02))
     _save(fig, "fusion.pdf")
 
 
@@ -552,7 +555,7 @@ def qualitative_tex(picks):
             r = metrics[m]
             return f"{QUAL_NAMES[m]}: SSIM {r['SSIM']:.4f}, LPIPS {r['LPIPS']:.4f}"
 
-        for suffix, width, what in (("", "0.42", "full image"),
+        for suffix, width, what in (("", "0.40", "full image"),
                                     ("_crop", "0.27", "crop where E and the tuned fixed RTV differ most, enlarged twice")):
             rows = "\\\\[3pt]\n".join(
                 f"\\photopair[{width}]{{\\figdir/photos/qual_{tag}_{a}{suffix}.jpg}}{{{label(a)}}}"
