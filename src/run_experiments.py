@@ -15,7 +15,8 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECL
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from experiments import figures, reproduce, stats_tables, study  # noqa: E402
+from experiments import (ablation, exposure, figures, fusion_analysis, other_methods,  # noqa: E402
+                         report_figures, reproduce, stats_extension, stats_tables, study)
 
 # in running order
 EXPERIMENTS = {
@@ -30,6 +31,17 @@ EXPERIMENTS = {
     "stats": stats_tables.run,
     "figures": figures.run,
     "study_all": study.run_all_stages,
+    # added after the proposal's study: exposure normalisation and LOL-v2
+    "tune_exposure": exposure.run_tune_exposure,
+    "evaluate_exposure": exposure.run_evaluate_exposure,
+    "rtv_exposure": exposure.run_rtv_exposure,
+    "exposure_sweep": exposure.run_exposure_sweep,
+    "cross_dataset": exposure.run_cross_dataset,
+    "other_methods": other_methods.run,
+    "fusion_analysis": fusion_analysis.run,
+    "stage_ablation": ablation.run,
+    "stats_extension": stats_extension.run,
+    "report_figures": report_figures.run,
 }
 
 
