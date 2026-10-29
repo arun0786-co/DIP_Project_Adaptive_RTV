@@ -1,0 +1,3 @@
+eval15/1: largest SSIM gain of tuned over default (crop where default and tuned differ most)
+eval15/22: largest SSIM gain of C0 over tuned (crop where tuned and C0 differ most)
+eval15/780: largest SSIM loss of C0 against tuned (crop where tuned and C0 differ most)
