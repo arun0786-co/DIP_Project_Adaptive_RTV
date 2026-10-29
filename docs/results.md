@@ -9,7 +9,8 @@ README. Methods and protocol: `variants_and_protocol.md`. Reproduction choices:
 `results/reproduce_paper10/summary.txt`, figure `results/figures/reproduction_vs_paper.png`.
 
 - The paper's metric conventions and its ten table images (LOL our485 6, 26, 40, 44, 59, 80,
-  101, 106, 112, 123) are recovered exactly: the 30 "Original Image" entries match to 4 decimals.
+  101, 106, 112, 123) are recovered exactly: 29 of the 30 "Original Image" entries match to 4
+  decimals, and the 30th is printed as 12.355 where the image gives 12.7355 (a dropped digit).
 - SSR, MSR and MSRCR reproduce the paper's columns to 1e-3 in 85 of 90 entries; four of the
   other five are digit typos in the paper's tables.
 - The RTV output with lambda 0.01, sigma 3 reproduces the paper's tables 1-2 within 0.02-0.04 (IE)
