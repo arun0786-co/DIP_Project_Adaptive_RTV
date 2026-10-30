@@ -15,8 +15,8 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECL
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from experiments import (ablation, exposure, figures, fusion_analysis, other_methods,  # noqa: E402
-                         report_figures, report_tables, reproduce, stats_extension, stats_tables, study)
+from experiments import (ablation, exposure, figures, final, fusion_analysis, noise, other_methods,  # noqa: E402
+                         report_figures, report_tables, reproduce, sice, stats_extension, stats_tables, study)
 
 # in running order
 EXPERIMENTS = {
@@ -45,6 +45,13 @@ EXPERIMENTS = {
     "stats_extension": stats_extension.run,
     "report_figures": report_figures.run,
     "report_tables": report_tables.run,
+    # added after E failed on clean synthetic images: noise-aware RTV
+    "tune_noise": noise.run_tune_noise,
+    "evaluate_noise": noise.run_evaluate_noise,
+    "sice": sice.run,
+    "fusion_noise_rule": fusion_analysis.run_noise_rule,
+    # the default method of the lowlight command, checked through lowlight.api on every test set
+    "final": final.run,
 }
 
 
