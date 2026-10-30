@@ -52,6 +52,8 @@ _NET = None
 def _net():
     global _NET
     if _NET is None:
+        if not WEIGHTS.exists():
+            raise FileNotFoundError(f"{WEIGHTS} is missing; run sh tools/download_zero_dce.sh")
         _NET = DCENet()
         _NET.load_state_dict(torch.load(WEIGHTS, map_location="cpu", weights_only=True))
         _NET.eval()
