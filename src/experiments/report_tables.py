@@ -403,8 +403,9 @@ def command_table(default):
              f"the command runs it): \\texttt{{sun2022}}, the reproduced pipeline with the paper's RTV; "
              "\\texttt{sun2022-tuned}, with the tuned fixed RTV; \\texttt{pipeline-n}, with N and the noise-aware "
              "fusion ratio; \\texttt{msrcr-n}, its first stage alone; and the four reference methods. The default, "
-             f"\\texttt{{{default}}}, was selected on the LOL tune images. Time: seconds for one $600 \\times 400$ "
-             "image, one process. Bold: best in the column.}",
+             f"\\texttt{{{default}}}, was selected on the LOL tune images. Zero-DCE was trained on SICE Part~1, "
+             "from which our SICE scenes come. Time: seconds for one $600 \\times 400$ image, one process. Bold: "
+             "best in the column.}",
              "\\label{tab:command}",
              "\\begin{tabular}{@{}lr" + "r" * len(metrics) * len(COMMAND_SETS) + "@{}}\n\\toprule",
              f"& & {head1} \\\\", rules,
@@ -420,6 +421,82 @@ def command_table(default):
                 cells.append(f"\\textbf{{{s_}}}" if v == best else s_)
         time = f"{seconds[name]:.1f}" if seconds[name] >= 0.1 else "$<$0.1"
         lines.append(f"\\texttt{{{name}}} & {time} & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule\n\\end{tabular}\n\\end{table}\n"]
+    return "\n".join(lines)
+
+
+PAPER_SETS = [("LOL-v1 test", ("eval15", "our485")), ("LOL-v2 real", ("v2real",)),
+              ("LOL-v2 synth.", ("v2syn",)), ("SICE", ("sice",))]
+
+
+def paper_rows():
+    """per-image SSIM and LPIPS of the methods in the short paper's main table (ABC seed 0)."""
+    out = []
+
+    def add(name, rows):
+        out.extend({"name": name, "set": r["image"].split("/")[0], "SSIM": r["SSIM"], "LPIPS": r["LPIPS"]}
+                   for r in rows)
+
+    rerun = [r for st in ("evaluate", "evaluate_exposure", "evaluate_noise") for split in ("eval15", "holdout")
+             for r in read_csv(RESULTS / st / f"rerun_{split}.csv") if r["seed"] == 0]
+    rerun += [r for st in ("cross_dataset", "cross_dataset_noise")
+              for r in read_csv(RESULTS / st / "rerun_per_image.csv")]
+    sice = read_csv(RESULTS / "sice" / "per_image.csv")
+    for m in ("default", "tuned", "C0", "E", "N", "NC0"):
+        add(m, [r for r in rerun if r["method"] == m])
+        add(m, [r for r in sice if r["method"] == m and r["output"] == "pipeline"])
+    add("pipeline-n", [r for r in read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
+                       if r["method"] == "N" and r["rule"] == "noise"])
+    add("msrcr-n", [r for r in read_csv(RESULTS / "stage_ablation" / "per_image.csv")
+                    if r["method"] == "N" and r["stage"] == "MSRCR"])
+    add("msrcr-n", [r for r in sice if r["method"] == "N" and r["output"] == "MSRCR stage"])
+    for m in ("MSRCR", "LIME", "Zero-DCE"):
+        add(m, [r for r in read_csv(RESULTS / "other_methods" / "per_image.csv") if r["method"] == m])
+        add(m, [r for r in sice if r["method"] == m and r["output"] == "reference"])
+    return out
+
+
+def paper_table():
+    rows = paper_rows()
+    groups = [("pipeline, ABC run per method", ["default", "tuned", "C0", "E", "N", "NC0"]),
+              ("pipeline with N, fusion ratio from the noise level", ["pipeline-n"]),
+              ("first stage only: MSRCR of N's RTV output", ["msrcr-n"]),
+              ("reference methods", ["MSRCR", "LIME", "Zero-DCE"])]
+    label = {**LABEL, "pipeline-n": "N, noise-aware $t$", "msrcr-n": "MSRCR of N"}
+    mean, size = {}, {}
+    for _, names in groups:
+        for m in names:
+            for title, sets in PAPER_SETS:
+                sel = [r for r in rows if r["name"] == m and r["set"] in sets]
+                if sel:
+                    mean[(m, title)] = {k: float(np.mean([r[k] for r in sel])) for k in ("SSIM", "LPIPS")}
+                    size.setdefault(title, set()).add(len(sel))
+    if any(len(v) != 1 for v in size.values()):
+        raise RuntimeError(f"methods were scored on different images: {size}")
+    lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
+             "\\caption{Mean SSIM and LPIPS on the four test collections; every setting chosen on the 40 LOL tune "
+             "images. Pipelines: ABC with seed 0; C0 and N+C0 were not run on SICE. Zero-DCE was trained on SICE "
+             "Part~1, from which our SICE scenes come. Bold: best in the column.}",
+             "\\label{tab:paper_main}",
+             "\\begin{tabular}{@{}l" + "rr" * len(PAPER_SETS) + "@{}}\n\\toprule",
+             "& " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{t} ({size[t].pop()})}}" for t, _ in PAPER_SETS) + " \\\\",
+             " ".join(f"\\cmidrule(lr){{{2 + 2 * k}-{3 + 2 * k}}}" for k in range(len(PAPER_SETS))),
+             "method & " + " & ".join("SSIM$\\uparrow$ & LPIPS$\\downarrow$" for _ in PAPER_SETS) + " \\\\",
+             "\\midrule"]
+    for title, names in groups:
+        lines.append(f"\\multicolumn{{{1 + 2 * len(PAPER_SETS)}}}{{@{{}}l}}{{\\textit{{{title}}}}} \\\\")
+        for m in names:
+            cells = []
+            for t, _ in PAPER_SETS:
+                for k in ("SSIM", "LPIPS"):
+                    if (m, t) not in mean:
+                        cells.append("--")
+                        continue
+                    v = mean[(m, t)][k]
+                    best = _best((x[k] for (mm, tt), x in mean.items() if tt == t), k)
+                    s_ = FMT[k].format(v)
+                    cells.append(f"\\textbf{{{s_}}}" if v == best else s_)
+            lines.append(f"\\quad {label[m]} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule\n\\end{tabular}\n\\end{table}\n"]
     return "\n".join(lines)
 
@@ -491,6 +568,7 @@ def run(workers):
     if (RESULTS / "final" / "selected.json").exists():
         default = json.loads((RESULTS / "final" / "selected.json").read_text())["method"]
         _write("command.tex", command_table(default))
+        _write("paper_main.tex", paper_table())
     _write("tune_ad.tex", tune_variants_table())
     methods = ["default", "none", "A", "B", "C", "C0", "D", "E0", "E", "EC0", "N", "NC0"]
     for setting in ("rerun", "frozen"):
