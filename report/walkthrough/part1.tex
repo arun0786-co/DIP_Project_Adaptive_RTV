@@ -14,7 +14,7 @@ correctly exposed photo, and try four smarter versions of its RTV step (called A
 \textbf{What we did.}
 \begin{enumerate}
 \item Read the paper and the papers it builds on, and listed everything it leaves unspecified.
-\item Wrote every algorithm ourselves in Python and NumPy, with 57 automated tests.
+\item Wrote every algorithm ourselves in Python and NumPy, with 79 automated tests.
 \item Worked out exactly which ten photos and which formulas the paper used, and matched its
   published tables (29 of 30 input numbers exactly, 85 of 90 baseline numbers, the full method
   within 5\%, 1\% and 12\%).
@@ -24,6 +24,10 @@ correctly exposed photo, and try four smarter versions of its RTV step (called A
 \item Tested the four planned variants, the fix, and four reference methods on 115 LOL test photos
   and 191 LOL-v2 photos, with proper statistics.
 \item Took the pipeline apart stage by stage, and tested whether its expensive ABC search is needed.
+\item Replaced ``how dark is the photo'' by ``how noisy is the photo'' (variant N, and a mixing ratio
+  set from the noise), and tested everything on a third dataset with real exposures, SICE.
+\item Packaged the code as a program, \texttt{lowlight}, that anyone can install and run on their own
+  photos.
 \end{enumerate}
 
 The results are summarised in Section~\ref{wt:numbers}. Everything is in the GitHub repository
@@ -140,7 +144,7 @@ bilateral gamma, ABC, and all metrics: PSNR, SSIM, NIQE (with the original model
 IE and AG. Libraries are used only for solving the sparse linear system, statistics, reading
 images, plotting, and LPIPS (a trained network).
 
-Each piece has automated tests (\texttt{tests/}, 57 tests, about 3 seconds). They check things we
+Each piece has automated tests (\texttt{tests/}, 79 tests, about 4 seconds). They check things we
 know must be true: RTV leaves a constant image unchanged and removes a checkerboard while keeping a
 step edge; the sparse solver agrees with a dense solver; our SSIM agrees with scikit-image to 12
 digits; our NIQE agrees with a MATLAB-checked value to 7 digits; ABC finds the peak of known test
@@ -148,7 +152,7 @@ functions. Figure~\ref{wt:fig:tests} shows a test run.
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=0.8\linewidth]{\figdir/console/tests.png}
+\includegraphics[width=0.6\linewidth]{\figdir/console/tests.png}
 \caption{Output of the full test suite (\texttt{python -m unittest discover -s tests -v}), reformatted to one line per test: file, test, result.}
 \label{wt:fig:tests}
 \end{figure}

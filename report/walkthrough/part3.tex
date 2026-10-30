@@ -21,9 +21,15 @@
   photos).
 \item The exposure sweep changes the brightness of the stored 8-bit photo. A real camera changes
   exposure before its tone curve, so this is an approximation of a real exposure change.
-\item The protocol was changed twice, both times because the best setting was at the edge of the
-  search grid. Both changes were made before any test result for the affected methods existed, and
-  both are written down in \texttt{docs/variants\_and\_protocol.md}.
+\item The protocol was changed three times. The first two changes came before any test result for
+  the affected methods existed, because the best setting was at the edge of the search grid. The
+  third (N, the noise-based mix, SICE) came after we had seen E fail on the computer-darkened photos:
+  its settings were still chosen on the tuning photos, but the idea came from test results, so on LOL
+  and LOL-v2 it is not a blind test. SICE is. All three are written down in
+  \texttt{docs/variants\_and\_protocol.md}.
+\item SICE's shots are shrunk about nine times and stored as JPEG, so they are much cleaner than
+  real full-size dark photos; they test exposure more than noise.
+\item The noise measure reads zero on photos that are mostly pure black (two SICE shots).
 \item The differences between the variants are small, often a few thousandths of SSIM. They are
   statistically clear because they are consistent across photos, but they are not visible at a
   glance.
@@ -37,16 +43,19 @@ uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 sh tools/download_lol.sh                       # LOL, 347 MB, hash checked
 .venv/bin/python tools/download_lolv2_test.py  # LOL-v2 test folders only, 117 MB
+.venv/bin/python tools/download_sice_test.py   # SICE test scenes, 244 MB
 sh tools/download_zero_dce.sh                  # Zero-DCE weights, 320 kB
+uv pip install --python .venv/bin/python -e .  # the lowlight program
 
-# tests (3 s)
+# tests (4 s)
 .venv/bin/python -m unittest discover -s tests
 
 # experiments, in this order; each writes results/<stage>/
 for s in reproduce_paper10 baseline grid tune_variants evaluate rerun_holdout \
          explore_reverse_A tune_exposure rtv_exposure evaluate_exposure \
          exposure_sweep cross_dataset other_methods stage_ablation \
-         stage_ablation_tune fusion_analysis runtime stats stats_extension figures \
+         stage_ablation_tune fusion_analysis tune_noise evaluate_noise sice \
+         fusion_noise_rule final runtime stats stats_extension figures \
          report_figures report_tables; do
   .venv/bin/python src/run_experiments.py --experiment $s
 done
@@ -55,7 +64,9 @@ done
 cd report && tectonic report.tex && tectonic walkthrough.tex
 \end{verbatim}
 
-The whole sequence took about nine hours on a 12-core laptop as we ran it, most of it spent in the ABC search.
+The whole sequence took about eleven and a half hours on a 12-core laptop as we ran it, most of it spent in the
+ABC search. To brighten your own photos, only the setup lines for the program are needed:
+\texttt{lowlight enhance photo.jpg -o out.png}.
 
 \section{Where things are}\label{wt:map}
 
@@ -64,12 +75,13 @@ The whole sequence took about nine hours on a 12-core laptop as we ran it, most 
 \toprule
 folder & contents \\
 \midrule
-\texttt{src/lowlight/} & every algorithm: \texttt{rtv.py}, \texttt{variants.py} (A to E), \texttt{retinex.py},
-  \texttt{guided.py}, \texttt{enhance\_ops.py} (HE, bilateral filter, gamma), \texttt{abc.py},
-  \texttt{fusion.py}, \texttt{pipeline.py}, \texttt{lime.py}, \texttt{zero\_dce.py}, \texttt{data.py},
-  \texttt{metrics/} \\
+\texttt{src/lowlight/} & every algorithm: \texttt{rtv.py}, \texttt{variants.py} (A to E and N),
+  \texttt{noise.py}, \texttt{retinex.py}, \texttt{guided.py}, \texttt{enhance\_ops.py} (HE, bilateral
+  filter, gamma), \texttt{abc.py}, \texttt{fusion.py}, \texttt{pipeline.py}, \texttt{lime.py},
+  \texttt{zero\_dce.py}, \texttt{data.py}, \texttt{metrics/}; the program: \texttt{api.py},
+  \texttt{cli.py}, \texttt{presets.py} \\
 \texttt{src/experiments/} & one module per group of experiments; \texttt{run\_experiments.py} runs them \\
-\texttt{tests/} & 57 automated checks \\
+\texttt{tests/} & 79 automated checks \\
 \texttt{results/} & every table (\texttt{.csv}), log and figure the experiments produce \\
 \texttt{docs/} & how we filled the paper's gaps, the protocol, and the full results write-up \\
 \texttt{notes/} & reading notes on the 13 papers \\
@@ -90,9 +102,14 @@ folder & contents \\
 \item[Frozen / re-run.] Whether a method reuses the fusion weights found for the paper's pipeline
   (frozen, which isolates the RTV step) or runs its own ABC search (re-run).
 \item[Holm correction.] Makes $p$-values stricter when many comparisons are made at once.
+\item[Median absolute deviation.] The median distance of values from their median; unlike the
+  standard deviation, a minority of extreme values (here, edges) barely changes it.
+\item[Noise level.] How much random grain a photo has compared with its signal; we measure it after
+  bringing the photo to a normal brightness.
 \item[$\lambda$, $\sigma$.] RTV's settings: smoothing strength, and the size of pattern treated as
   texture.
-\item[LOL, LOL-v2.] Datasets of low-light photos with matching normally exposed photos.
+\item[LOL, LOL-v2, SICE.] Datasets of low-light photos with matching normally exposed photos; SICE has
+  several exposures of each scene.
 \item[Reference image.] The normally exposed photo of the same scene, used to score an output.
 \item[Wilcoxon test.] Checks whether one method is consistently better than another across photos,
   without assuming the differences are normally distributed.
