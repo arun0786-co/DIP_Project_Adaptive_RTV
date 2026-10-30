@@ -27,7 +27,7 @@ from lowlight.filters import box_mean  # noqa: E402
 from lowlight.metrics.paper import ag, ie, sd  # noqa: E402
 from lowlight.metrics.suite import HIGHER_IS_BETTER  # noqa: E402
 from lowlight.pipeline import SunConfig, main_layer, optimise_weights  # noqa: E402
-from lowlight.fusion import fuse  # noqa: E402
+from lowlight.fusion import fuse, noise_aware_ratio  # noqa: E402
 from lowlight.retinex import msrcr  # noqa: E402
 from lowlight.variants import structure  # noqa: E402
 
@@ -36,9 +36,9 @@ LIGHT = "#9dbbe3"
 # (colour, line style, marker) per method; greys for references, the accent for E variants
 STYLE = {"default": ("#9a9a9a", "--", "s"), "tuned": (INK, "-", "o"), "C0": ("#5e5e5e", ":", "^"),
          "none": ("#bdbdbd", "-.", "x"), "E0": (LIGHT, "--", "D"), "E": (ACCENT, "-", "o"),
-         "EC0": ("#0d3a6e", "-.", "v")}
+         "EC0": ("#0d3a6e", "-.", "v"), "N": (ACCENT, ":", "s")}
 NAMES = {"default": "paper (0.01, 3)", "tuned": "tuned fixed", "none": "no RTV", "C0": "C0", "E0": "E0 (no tuning)",
-         "E": "E", "EC0": "E + C0"}
+         "E": "E", "EC0": "E + C0", "N": "N (noise-aware)"}
 
 
 def _save(fig, name):
@@ -211,7 +211,7 @@ def photos_rtv_exposure(image_id="eval15/1"):
 
 def fig_exposure_sweep():
     rows = read_csv(RESULTS / "exposure_sweep" / "per_image.csv")
-    methods = ("default", "tuned", "C0", "E0", "E", "EC0")
+    methods = ("default", "tuned", "C0", "E0", "E", "EC0", "N")
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.2), gridspec_kw={"wspace": 0.32})
     for ax, metric in zip(axes, ("SSIM", "LPIPS")):
         for m in methods:
@@ -229,7 +229,7 @@ def fig_exposure_sweep():
     axes[0].set_title("(a) SSIM", loc="left")
     axes[1].set_title("(b) LPIPS", loc="left")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=6, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02))
+    fig.legend(handles, labels, loc="upper center", ncol=7, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02))
     _save(fig, "exposure_sweep.pdf")
 
 
@@ -266,8 +266,8 @@ def _strip(ax, diffs, labels, title, ylabel, ylim=None):
 def fig_paired_lol(setting="rerun"):
     """the variants against the tuned fixed RTV (the paper's setting and no RTV are in the tables)."""
     rows = _lol_rows(setting)
-    methods = ["A", "B", "C", "C0", "D", "E0", "E", "EC0"]
-    labels = ["A", "B", "C", "C0", "D", "E0", "E", "E+C0"]
+    methods = ["A", "B", "C", "C0", "D", "E0", "E", "EC0", "N", "NC0"]
+    labels = ["A", "B", "C", "C0", "D", "E0", "E", "E+C0", "N", "N+C0"]
     fig, axes = plt.subplots(1, 2, figsize=(7.8, 3.1), gridspec_kw={"wspace": 0.3})
     for ax, metric, tag in zip(axes, ("SSIM", "LPIPS"), ("(a)", "(b)")):
         per = _per_image(rows, metric)
@@ -284,8 +284,8 @@ def fig_paired_lol(setting="rerun"):
 def fig_cross_dataset():
     from experiments.stats_extension import v2_rows
     rows = v2_rows("rerun")
-    methods = ["default", "none", "C0", "E0", "E", "EC0"]
-    labels = ["paper", "no RTV", "C0", "E0", "E", "E+C0"]
+    methods = ["default", "none", "C0", "E0", "E", "EC0", "N", "NC0"]
+    labels = ["paper", "no RTV", "C0", "E0", "E", "E+C0", "N", "N+C0"]
     fig, axes = plt.subplots(2, 2, figsize=(7.8, 5.6), gridspec_kw={"wspace": 0.3, "hspace": 0.5})
     for col, (split, name) in enumerate((("v2real", "LOL-v2 real"), ("v2syn", "LOL-v2 synthetic"))):
         sel = [r for r in rows if r["split"] == split]
@@ -415,7 +415,8 @@ def fig_abc_landscape(image_id="our485/6"):
 
 def fig_runtime():
     rows = read_csv(RESULTS / "runtime" / "runtime.csv")
-    stages = read_csv(RESULTS / "runtime" / "stages.csv")
+    # the end-to-end times of the lowlight command are in its table (report_tables.command_table)
+    stages = [s for s in read_csv(RESULTS / "runtime" / "stages.csv") if not s["stage"].startswith("lowlight")]
     fig, axes = plt.subplots(1, 2, figsize=(7.6, 2.6), gridspec_kw={"wspace": 0.75})
     ax = axes[0]
     names = [r["method"] for r in rows]
@@ -459,9 +460,12 @@ def _output(method, image_id):
     every panel is rebuilt from the cached layers with the re-run weights (seed 0)."""
     from experiments.study import CACHE, _tag
     tag = _tag(image_id)
-    other = RESULTS / "other_methods" / "images" / method / f"{tag}.png"
-    if other.exists():
-        return read_rgb(other)
+    if method == "msrcr_N":  # the pipeline's first stage with variant N
+        low, _ = load_pair(image_id)
+        return msrcr(to_uint8(255.0 * structure(low, _selected()["N"])))
+    for folder in (RESULTS / "other_methods" / "images", RESULTS / "sice" / "images"):
+        if (folder / method / f"{tag}.png").exists():
+            return read_rgb(folder / method / f"{tag}.png")
     main = read_rgb(CACHE / "main" / f"{tag}.png")
     comp = read_rgb(CACHE / "comp" / method / f"{tag}.png")
     return fuse(main, comp, _rerun_weights()[(method, image_id)], SunConfig().correction)
@@ -475,7 +479,9 @@ def _rerun_weights():
         paths = [RESULTS / "evaluate" / "rerun_eval15.csv", RESULTS / "evaluate" / "rerun_holdout.csv",
                  RESULTS / "evaluate_exposure" / "rerun_eval15.csv",
                  RESULTS / "evaluate_exposure" / "rerun_holdout.csv",
-                 RESULTS / "cross_dataset" / "rerun_per_image.csv"]
+                 RESULTS / "evaluate_noise" / "rerun_eval15.csv", RESULTS / "evaluate_noise" / "rerun_holdout.csv",
+                 RESULTS / "cross_dataset" / "rerun_per_image.csv",
+                 RESULTS / "cross_dataset_noise" / "rerun_per_image.csv"]
         for p in paths:
             for r in (read_csv(p) if p.exists() else []):
                 if r["seed"] == 0:
@@ -483,7 +489,7 @@ def _rerun_weights():
     return _WEIGHTS
 
 
-QUAL_METHODS = ("input", "reference", "default", "tuned", "E", "EC0", "LIME", "Zero-DCE")
+QUAL_METHODS = ("input", "reference", "default", "tuned", "E", "N", "Zero-DCE", "msrcr_N")
 
 
 def photos_qualitative(picks, size=160):
@@ -494,7 +500,7 @@ def photos_qualitative(picks, size=160):
         outs = {m: _output(m, image_id) for m in QUAL_METHODS if m not in ("input", "reference")}
         outs["input"] = low
         outs["reference"] = high
-        i, j = _crop_box(outs["tuned"], outs["E"], size)
+        i, j = _crop_box(outs["tuned"], outs["N"], size)
         tag = image_id.replace("/", "_")
         for m, img in outs.items():
             _photo(img, f"qual_{tag}_{m}.jpg")
@@ -507,7 +513,7 @@ def photos_qualitative(picks, size=160):
 
 
 def qualitative_picks():
-    """one image per test set: the one with the median SSIM difference of E over tuned
+    """one image per test set: the one with the median SSIM difference of N over tuned
     (re-run weights), so the panels are typical rather than chosen for a large gain."""
     from experiments.stats_extension import v2_rows
     picks = []
@@ -516,10 +522,10 @@ def qualitative_picks():
                        ("v2syn", [r for r in v2_rows("rerun") if r["split"] == "v2syn"])):
         per = _per_image(rows, "SSIM")
         images = sorted(per["tuned"])
-        diff = {i: per["E"][i] - per["tuned"][i] for i in images}
+        diff = {i: per["N"][i] - per["tuned"][i] for i in images}
         order = sorted(images, key=lambda i: diff[i])
         median = order[len(order) // 2]
-        picks.append((name, median, f"median SSIM difference E - tuned ({diff[median]:+.4f})"))
+        picks.append((name, median, f"median SSIM difference N - tuned ({diff[median]:+.4f})"))
     return picks
 
 
@@ -527,23 +533,30 @@ def _seed0_metrics(image_id):
     """{method: row} for one image: re-run rows with seed 0 (the images shown), reference methods."""
     paths = [RESULTS / "evaluate" / "rerun_eval15.csv", RESULTS / "evaluate" / "rerun_holdout.csv",
              RESULTS / "evaluate_exposure" / "rerun_eval15.csv", RESULTS / "evaluate_exposure" / "rerun_holdout.csv",
-             RESULTS / "cross_dataset" / "rerun_per_image.csv", RESULTS / "other_methods" / "per_image.csv"]
+             RESULTS / "evaluate_noise" / "rerun_eval15.csv", RESULTS / "evaluate_noise" / "rerun_holdout.csv",
+             RESULTS / "cross_dataset" / "rerun_per_image.csv",
+             RESULTS / "cross_dataset_noise" / "rerun_per_image.csv", RESULTS / "other_methods" / "per_image.csv"]
     out = {}
     for path in paths:
         for r in (read_csv(path) if path.exists() else []):
             if r["image"] == image_id and r.get("seed", 0) == 0:
                 out[r["method"]] = r
+    stages = RESULTS / "stage_ablation" / "per_image.csv"
+    for r in (read_csv(stages) if stages.exists() else []):
+        if r["image"] == image_id and r["method"] == "N" and r["stage"] == "MSRCR":
+            out["msrcr_N"] = r
     return out
 
 
 QUAL_NAMES = {"input": "input as captured", "reference": "normal-light reference", "default": "paper's RTV (0.01, 3)",
               "tuned": "tuned fixed RTV (0.001, 0.5)", "E": "E (exposure-normalised)", "EC0": "E + C0",
-              "LIME": "LIME", "Zero-DCE": "Zero-DCE"}
+              "N": "N (noise-aware)", "LIME": "LIME", "Zero-DCE": "Zero-DCE",
+              "msrcr_N": "first stage only: MSRCR of N's RTV output"}
 
 
 def qualitative_tex(picks):
     """report/tables/qual_<set>.tex for each pick: the full images and the crops, two per row."""
-    pairs = [("input", "reference"), ("default", "tuned"), ("E", "EC0"), ("LIME", "Zero-DCE")]
+    pairs = [("input", "reference"), ("default", "tuned"), ("E", "N"), ("Zero-DCE", "msrcr_N")]
     for set_name, image_id, why in picks:
         blocks = []
         tag = image_id.replace("/", "_")
@@ -558,13 +571,13 @@ def qualitative_tex(picks):
         h, w = load_pair(image_id)[0].shape[:2]
         full = 0.40 if w / h >= 1.4 else 0.25  # square images: narrower, so four rows fit a page
         for suffix, width, what in ((("", f"{full:.2f}", "full image"),
-                                     ("_crop", "0.25", "crop where E and the tuned fixed RTV differ most, enlarged twice"))):
+                                     ("_crop", "0.25", "crop where N and the tuned fixed RTV differ most, enlarged twice"))):
             rows = "\\\\[3pt]\n".join(
                 f"\\photopair[{width}]{{\\figdir/photos/qual_{tag}_{a}{suffix}.jpg}}{{{label(a)}}}"
                 f"{{\\figdir/photos/qual_{tag}_{b}{suffix}.jpg}}{{{label(b)}}}" for a, b in pairs)
             texname = image_id.replace("_", "\\_")
             blocks.append(f"\\begin{{figure}}[tbp]\n\\centering\n{rows}\n\\caption{{\\texttt{{{texname}}} ({what}). "
-                          f"Selected as the image with the median SSIM difference between E and the tuned fixed RTV "
+                          f"Selected as the image with the median SSIM difference between N and the tuned fixed RTV "
                           f"in its test set; pipeline outputs use ABC re-run with seed 0.}}\n"
                           f"\\label{{fig:qual_{set_name}{suffix}}}\n\\end{{figure}}\n")
         path = ROOT / "report" / "tables" / f"qual_{set_name}.tex"
@@ -573,14 +586,151 @@ def qualitative_tex(picks):
         print(f"  wrote report/tables/qual_{set_name}.tex ({image_id}, {why})")
 
 
-def photos_first_stage(image_id="eval15/669"):
-    """the pipeline's first stage (MSRCR of E's RTV output) next to its final output (E, ABC re-run)."""
-    chosen = json.loads((RESULTS / "tune_exposure" / "selected.json").read_text())
-    low, high = load_pair(image_id)
+def _selected():
+    from experiments.exposure import selected_methods
+    return selected_methods()
+
+
+def photos_first_stage(image_id):
+    """the pipeline's first stage (MSRCR of N's RTV output) next to its final output (N, ABC re-run)."""
     tag = image_id.replace("/", "_")
-    _photo(msrcr(to_uint8(255.0 * structure(low, chosen["E"]))), f"first_{tag}_msrcr_E.jpg")
-    _photo(_output("E", image_id), f"first_{tag}_final_E.jpg")
+    _photo(_output("msrcr_N", image_id), f"first_{tag}_msrcr_N.jpg")
+    _photo(_output("N", image_id), f"first_{tag}_final_N.jpg")
     print(f"  wrote report/figures/photos/first_{tag}_*.jpg")
+
+
+# ---------------------------------------------------------------- SICE
+
+SICE_SERIES = [("default", "pipeline", "paper (0.01, 3)", "#9a9a9a", "--", "s"),
+               ("tuned", "pipeline", "tuned fixed", INK, "-", "o"),
+               ("E", "pipeline", "E", LIGHT, "-", "D"),
+               ("N", "pipeline", "N", ACCENT, "-", "o"),
+               ("N", "MSRCR stage", "first stage (MSRCR of N)", "#0d3a6e", "-.", "v"),
+               ("Zero-DCE", "reference", "Zero-DCE", "#5e5e5e", ":", "^")]
+
+
+def fig_sice():
+    rows = read_csv(RESULTS / "sice" / "per_image.csv")
+    shots = sorted({r["image"]: r["brightness"] for r in rows}.items(), key=lambda kv: kv[1])
+    edges = np.quantile([b for _, b in shots], [0, 0.25, 0.5, 0.75, 1.0])
+    groups = [[i for i, b in shots if lo <= b <= hi] for lo, hi in zip(edges[:-1], edges[1:])]
+    x = [float(np.median([b for i, b in shots if i in g])) for g in groups]
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.2), gridspec_kw={"wspace": 0.32})
+    for ax, metric, tag in zip(axes, ("SSIM", "LPIPS"), ("(a)", "(b)")):
+        for m, kind, name, colour, ls, marker in SICE_SERIES:
+            val = {r["image"]: r[metric] for r in rows if r["method"] == m and r["output"] == kind}
+            ax.plot(x, [np.mean([val[i] for i in g]) for g in groups], color=colour, ls=ls, marker=marker, ms=3.5,
+                    lw=1.5, label=name)
+        ax.set_xscale("log")
+        ax.set_xticks(x, [f"{v:.2f}" for v in x])
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set_xlabel("mean max(R, G, B) of the shot (quarters of the 115 shots)")
+        ax.set_ylabel(f"mean {metric} ({'higher' if HIGHER_IS_BETTER[metric] else 'lower'} is better)")
+        ax.set_title(f"{tag} {metric}", loc="left")
+        ax.grid(True)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02))
+    _save(fig, "sice.pdf")
+
+
+def photos_sice():
+    """the SICE scene with the widest exposure range among its kept shots: its darkest and brightest
+    shot, enhanced with the pipeline with N (ABC run per method) and with its first stage."""
+    rows = read_csv(RESULTS / "sice" / "per_image.csv")
+    bright = {r["image"]: r["brightness"] for r in rows}
+    scenes = {}
+    for i in bright:
+        scenes.setdefault(i.split("/")[1], []).append(i)
+    scene = max((v for v in scenes.values() if len(v) >= 2), key=lambda v: max(map(bright.get, v)) / min(map(bright.get, v)))
+    dark, light = min(scene, key=bright.get), max(scene, key=bright.get)
+    metric = {(r["image"], r["method"] if r["output"] != "MSRCR stage" else f"msrcr_{r['method']}"): r
+              for r in rows}
+    black = float(np.mean(load_pair(dark)[0].max(axis=2) == 0))
+    for name, i in (("dark", dark), ("bright", light)):
+        low, high = load_pair(i)
+        _photo(low, f"sice_{name}_input.jpg")
+        for m in ("N", "msrcr_N", "Zero-DCE"):
+            _photo(_output(m, i), f"sice_{name}_{m}.jpg")
+    _photo(high, "sice_reference.jpg")
+
+    def lab(i, m, text):
+        r = metric[(i, m)]
+        return f"{text}: SSIM {r['SSIM']:.3f}, LPIPS {r['LPIPS']:.3f}"
+
+    rows_tex = [("sice_dark_input.jpg", f"darkest shot as captured (mean {bright[dark]:.3f})",
+                 "sice_bright_input.jpg", f"brightest shot as captured (mean {bright[light]:.3f})"),
+                ("sice_dark_N.jpg", lab(dark, "N", "darkest, pipeline with N"),
+                 "sice_bright_N.jpg", lab(light, "N", "brightest, pipeline with N")),
+                ("sice_dark_msrcr_N.jpg", lab(dark, "msrcr_N", "darkest, first stage (MSRCR of N)"),
+                 "sice_bright_msrcr_N.jpg", lab(light, "msrcr_N", "brightest, first stage")),
+                ("sice_reference.jpg", "reference",
+                 "sice_dark_Zero-DCE.jpg", lab(dark, "Zero-DCE", "darkest, Zero-DCE"))]
+    body = "\\\\[3pt]\n".join(f"\\photopair[0.40]{{\\figdir/photos/{a}}}{{{la}}}{{\\figdir/photos/{b}}}{{{lb}}}"
+                              for a, la, b, lb in rows_tex)
+    scene_name = dark.split("/")[1].replace("_", "\\_")
+    tex = (f"\\begin{{figure}}[tbp]\n\\centering\n{body}\n\\caption{{SICE {scene_name}, the scene whose kept shots span "
+           f"the widest exposure range ({bright[light] / bright[dark]:.1f} times): its darkest and brightest shot, "
+           f"with the pipeline with N (ABC) and with its first stage alone. In the darkest shot {100 * black:.0f}\\% "
+           "of the pixels are 0 in every channel, which no method can recover.}\n\\label{fig:sice_photos}\n"
+           "\\end{figure}\n")
+    path = ROOT / "report" / "tables" / "sice_photos.tex"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(tex)
+    print(f"  wrote report/tables/sice_photos.tex ({scene_name})")
+
+
+# ---------------------------------------------------------------- noise level
+
+NOISE_FLOOR = 1e-4
+# (splits, name, colour, marker)
+NOISE_SETS = [(("tune",), "LOL-v1 tune", MUTED, "o"), (("eval15", "holdout"), "LOL-v1 test", INK, "o"),
+              (("v2real",), "LOL-v2 real", "#5e5e5e", "^"), (("v2syn",), "LOL-v2 synthetic", LIGHT, "D"),
+              (("sice",), "SICE", ACCENT, "s")]
+
+
+def fig_noise():
+    """(a) noise of the exposure-normalised inputs per set; (b) the per-image best t for N's layers
+    against it, with the noise-aware rule fitted on the tune set."""
+    noise = {r["image"]: r for r in read_csv(RESULTS / "fusion_analysis" / "noise.csv")}
+    for r in noise.values():  # two SICE shots have an estimate of 0; a log axis draws them at the floor
+        r["noise"] = max(r["noise"], NOISE_FLOOR)
+    rule = json.loads((RESULTS / "fusion_analysis" / "noise_rule.json").read_text())
+    best = {}
+    for r in read_csv(RESULTS / "fusion_analysis" / "curves.csv"):
+        if r["method"] == "N" and (r["image"] not in best or r["SSIM"] > best[r["image"]]["SSIM"]):
+            best[r["image"]] = r
+    rng = np.random.default_rng(0)
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.2), gridspec_kw={"wspace": 0.3, "width_ratios": [1, 1.3]})
+    ax = axes[0]
+    for k, (splits_, name, colour, marker) in enumerate(NOISE_SETS):
+        v = np.array([r["noise"] for r in noise.values() if r["split"] in splits_])
+        ax.scatter(k + rng.uniform(-0.2, 0.2, v.size), v, s=6, color=colour, alpha=0.6, linewidth=0, marker=marker)
+        ax.plot([k - 0.3, k + 0.3], [np.median(v)] * 2, color=INK, lw=1.6)
+    ax.set_yscale("log")
+    ax.set_xticks(range(len(NOISE_SETS)), [s[1] for s in NOISE_SETS], rotation=20, ha="right")
+    ax.set_ylabel("noise std of the normalised input")
+    ax.set_title("(a) noise level per set; bar: median", loc="left")
+    ax.grid(True, axis="y")
+    ax = axes[1]
+    for splits_, name, colour, marker in NOISE_SETS:
+        images = [i for i in best if i in noise and noise[i]["split"] in splits_]
+        y = np.array([best[i]["t"] for i in images]) + rng.uniform(-0.012, 0.012, len(images))
+        ax.scatter([noise[i]["noise"] for i in images], y, s=7, color=colour, alpha=0.7, linewidth=0, marker=marker,
+                   label=name)
+    values = [r["noise"] for r in noise.values()]
+    grid = np.geomspace(min(values), max(values), 300)
+    n = rule["rules"]["N"]
+    ax.plot(grid, [noise_aware_ratio(v, n["a"], n["b"], rule["s_ref"]) for v in grid], color="#e07b00", lw=1.4,
+            label="rule fitted on tune")
+    ax.set_xscale("log")
+    ax.set_ylim(-0.05, 1.05)
+    ax.set_xlabel("noise std of the normalised input")
+    ax.set_ylabel("best t (max SSIM), N's layers")
+    ax.set_title("(b) per-image best t against noise", loc="left")
+    ax.grid(True)
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=6, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02))
+    _save(fig, "noise.pdf")
 
 
 # ---------------------------------------------------------------- console output
@@ -631,3 +781,8 @@ def run(workers):
         photos_first_stage(next(i for name, i, _ in picks if name == "eval15"))
     if (RESULTS / "fusion_analysis" / "per_image.csv").exists():
         fig_fusion()
+    if (RESULTS / "sice" / "per_image.csv").exists():
+        fig_sice()
+        photos_sice()
+    if (RESULTS / "fusion_analysis" / "noise_rule.json").exists():
+        fig_noise()
