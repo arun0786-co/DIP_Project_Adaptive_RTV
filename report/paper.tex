@@ -1,0 +1,288 @@
+\documentclass[11pt]{article}
+\input{preamble.tex}
+\hypersetup{pdftitle={Exposure- and noise-dependent smoothing in a Retinex low-light enhancement pipeline},
+  pdfauthor={Adeeb Mohammed, Arun K, Daniel Ashish Abraham}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Exposure- and noise-dependent smoothing in a\\[2pt] Retinex low-light enhancement pipeline}\\[8pt]
+Adeeb Mohammed \quad Arun K \quad Daniel Ashish Abraham\\[2pt]
+{\small International Institute of Information Technology, Hyderabad}
+\end{center}
+
+\begin{abstract}
+\noindent Retinex pipelines for low-light enhancement often smooth the input with relative total
+variation (RTV) before estimating reflectance, with one smoothing weight for every image. We
+reimplement one such pipeline (Sun et al., 2022), which fuses an RTV-smoothed Retinex layer with an
+equalised layer using weights found by an artificial bee colony (ABC) search, and evaluate it with
+paired tests against the references of 115 LOL, 191 LOL-v2 and 115 real under-exposed SICE images. We
+show that RTV obeys a scaling law, $\mathrm{RTV}(cI;\, c^2\lambda, c\varepsilon, c\varepsilon_s) =
+c\,\mathrm{RTV}(I;\, \lambda, \varepsilon, \varepsilon_s)$, so a weight chosen for normally exposed images
+over-smooths dark ones. Normalising the exposure before RTV recovers the gain of tuning $\lambda$
+without tuning, but assumes that darker inputs are noisier. Scaling $\lambda$ also by a robust noise
+estimate of the normalised input keeps the LPIPS gain on real LOL images ($-0.022$ to $-0.024$ against
+a tuned fixed $\lambda$) and turns the loss on clean inputs into a gain ($-0.018$ on synthetic LOL-v2,
+$-0.040$ on SICE). With this smoothing, the pipeline's first stage is closer to the reference than its
+final output on every test set, and the ABC search, 90\% of the run time, can be replaced by a fusion
+ratio set from the same noise estimate.
+\end{abstract}
+
+\section{Introduction}
+
+Classical Retinex methods remain common for low-light enhancement because they need no training data
+and are cheap to run. Many of them estimate or clean an illumination layer with an edge-preserving
+smoother, and relative total variation (RTV) \citep{xu2012rtv} is a frequent choice. Its weight
+$\lambda$ is usually set once and shared by every image. Sun et al.\ \citep{sun2022} build a
+compensation layer from RTV, multi-scale Retinex with colour restoration (MSRCR) \citep{jobson1997msrcr},
+histogram equalisation (HE) and two filters, fuse it with an equalised main layer using weights found
+by an artificial bee colony (ABC) search \citep{karaboga2007abc}, and evaluate the result with three
+no-reference statistics (SD, IE, AG) on ten images.
+
+We reimplemented the pipeline from scratch, recovered the paper's test images and metric conventions,
+and evaluated it with full-reference metrics and paired tests on LOL \citep{wei2018lol}, LOL-v2
+\citep{yang2021lolv2} and SICE \citep{cai2018sice}. The contributions are:
+\begin{itemize}
+\item a scaling law for RTV that explains why a weight chosen for normally exposed images over-smooths
+  low-light inputs, and an exposure-normalised RTV that follows from it at no cost;
+\item a noise-aware RTV that scales the weight by a robust noise estimate, which keeps the gains of
+  exposure normalisation on real captures and removes its loss on clean inputs, tested on a dataset
+  that was used for no decision;
+\item a stage-by-stage analysis showing that the pipeline's first stage, MSRCR of the RTV output, is
+  closer to the reference than its final output, which the paper's statistics cannot show;
+\item a fusion ratio set from the same noise estimate that replaces the ABC search, 90\% of the run
+  time, and a command-line tool that runs every method.
+\end{itemize}
+
+\section{Related work}
+
+Retinex theory models an image as reflectance times illumination \citep{land1971retinex}; single- and
+multi-scale Retinex estimate the illumination with Gaussian surrounds \citep{jobson1997ssr,
+jobson1997msrcr}. Structure-preserving smoothers such as RTV \citep{xu2012rtv} and the refinement in
+LIME \citep{guo2017lime} replace the Gaussian to avoid halos. Learned methods trained on paired data
+\citep{wei2018lol, cai2023retinexformer} or without references \citep{guo2020zerodce} dominate recent
+benchmarks \citep{li2022survey}; we use Zero-DCE, trained on other data, as a learned reference. Noise
+is usually estimated from a high-pass response \citep{immerkaer1996noise} with a robust scale estimate
+\citep{donoho1994wavelet}.
+
+\section{Method}
+
+\subsection{The pipeline and its reproduction}
+
+\begin{figure}[tbp]
+\centering
+\input{diagrams/pipeline.tex}
+\caption{The pipeline of Sun et al.\ \citep{sun2022}. We replace the RTV step (highlighted) and study
+the stages after it and the fusion.}
+\label{fig:pipeline}
+\end{figure}
+
+Figure~\ref{fig:pipeline} shows the pipeline. The compensation layer $C$ is MSRCR of RTV's structure
+image, followed by HE, a bilateral gamma correction and a bilateral filter; the main layer $M$ is HE
+followed by a weighted guided filter \citep{li2015wgif}; the output is $(w_1 M + w_2 C)/(w_1 + w_2)$
+with $(w_1, w_2) \in [0, 1]^2$ chosen by ABC to maximise $(\mathrm{SD} + \mathrm{IE} + \mathrm{AG})/3$.
+The paper leaves several settings open; we chose the readings that reproduce its numbers. On its ten
+images (which we identified in LOL's training split) our implementation reproduces its SD, IE and AG
+within 5\%, 1\% and 12\%, and its SSR, MSR and MSRCR baselines in 85 of 90 table entries.
+
+\subsection{RTV and a scaling law}
+
+RTV computes a structure image
+\begin{equation}
+S = \arg\min_S \sum_p (S_p - I_p)^2 + \lambda \left( \frac{\mathcal{D}_x(p)}{\mathcal{L}_x(p) + \varepsilon}
+  + \frac{\mathcal{D}_y(p)}{\mathcal{L}_y(p) + \varepsilon} \right),
+\end{equation}
+with windowed total variation $\mathcal{D}$ and windowed inherent variation $\mathcal{L}$ at scale
+$\sigma$, solved by iteratively reweighted least squares with a gradient floor $\varepsilon_s$. The data
+term is quadratic in the image while $\mathcal{D}/\mathcal{L}$ is scale-free, which makes the following
+exact for the released iteration: for every $c > 0$,
+\begin{equation}
+\mathrm{RTV}(cI;\; c^2\lambda,\, \sigma,\, c\varepsilon,\, c\varepsilon_s) = c\, \mathrm{RTV}(I;\, \lambda,\,
+\sigma,\, \varepsilon,\, \varepsilon_s).
+\label{eq:law}
+\end{equation}
+Starting from $cI$, every iterate is $c$ times the iterate for $I$: differences and Gaussian smoothing
+are linear, the reweighting weights scale by $1/c$, and with $c^2\lambda$ the linear system is unchanged.
+Read the other way, RTV with a fixed $\lambda$ on a copy darkened by $c < 1$ acts like $\lambda/c^2$ on
+the original. LOL's inputs have a mean $\max(R, G, B)$ of about 0.06 against about 0.5 for normal
+exposures, so the default $\lambda = 0.01$ acts like $0.08$ to $0.6$ (Figure~\ref{fig:rtvexp}).
+
+\subsection{Exposure- and noise-normalised RTV}
+
+\textbf{E} runs RTV on the input scaled to a normal exposure and scales back:
+$E(I) = c\,\mathrm{RTV}(I/c;\, \lambda_0, \sigma_0)$ with $c = \max(m(I), 1/255)/0.5$ and $m(I)$ the mean
+of $\max(R, G, B)$. By Eq.~\eqref{eq:law} it is an ordinary RTV with exposure-dependent parameters,
+costs nothing extra, and satisfies $E(kI) = kE(I)$. It assumes that a darker input is noisier relative
+to its signal, which holds for real captures but not for images darkened after capture.
+
+\textbf{N} measures the noise instead. The $3 \times 3$ kernel $K$ of \citet{immerkaer1996noise}
+cancels locally linear content, and its response to independent noise of standard deviation $s$ has
+standard deviation $6s$. On the luminance $Y$ of the normalised input we take
+\begin{equation}
+\hat s(I) = \frac{1.4826}{6}\, \operatorname{median}\bigl|r - \operatorname{median}(r)\bigr|, \qquad
+r = K * Y(I/c),
+\end{equation}
+a median absolute deviation that edges barely affect \citep{donoho1994wavelet}, and scale the weight:
+\begin{equation}
+N(I) = c\, \mathrm{RTV}\!\left(I/c;\; \lambda_0 \operatorname{clip}\!\left((\hat s/s_{\mathrm{ref}})^{\gamma},
+\tfrac{1}{100}, 4\right),\ \sigma_0\right),
+\end{equation}
+with $s_{\mathrm{ref}}$ the median $\hat s$ of the tuning images, so N equals E on a typical tuning
+image and smooths a clean input far less.
+
+\subsection{The fusion ratio}
+
+With the paper's normalisation the output is $t\,M + (1 - t)\,C$ with $t = w_1/(w_1 + w_2)$, so ABC's
+two-dimensional search chooses a single ratio; every optimum we observed lies on the edge of the weight
+box, where each $t$ is one point. We compare ABC with one fixed $t$ chosen on the tuning images and with
+a noise-aware ratio $t(\hat s) = \operatorname{clip}(a + b \ln(\hat s/s_{\mathrm{ref}}), 0, 1)$, with $a$
+and $b$ chosen on the tuning images.
+
+\section{Experimental setup}
+
+\textbf{Data.} From LOL's 485 training pairs we draw, with a fixed seed, 40 tuning images and 100
+held-out test images; with the 15 official test pairs they give 115 test images. LOL-v2 adds 91 real
+pairs (nine that share a scene with our tuning images removed) and 100 synthetic pairs, darkened copies
+of clean photographs. SICE adds real exposure series: from its 47 Part~1 test scenes, area-downscaled
+to a 600-pixel long side, we keep the 115 shots whose mean $\max(R, G, B)$ is below half that of the
+scene's reference, a rule fixed before any method was run.
+
+\textbf{Tuning.} Every parameter is chosen on the 40 tuning images by mean SSIM, with the fusion
+weights of the paper's pipeline frozen: the fixed $(\lambda, \sigma)$ on a 54-point grid (selected:
+0.001, 0.5), E's $(\lambda_0, \sigma_0)$ (0.003, 3), N's $\gamma \in \{1, 2\}$ (2; $s_{\mathrm{ref}} =
+0.0308$), one $t$ per method and the noise-aware ratio's $(a, b)$ ($0.10, -0.15$ for N). N and the
+noise-aware ratio were added after we had seen E fail on synthetic LOL-v2, so on LOL and LOL-v2 they are
+not a blind test; nothing was chosen on SICE.
+
+\textbf{Evaluation.} Each method is run once on the test images with its own ABC search (seed 0). We
+report PSNR, SSIM \citep{wang2004ssim}, LPIPS \citep{zhang2018lpips}, NIQE \citep{mittal2013niqe} and
+the lightness-order error LOE \citep{wang2013npe}, and compare methods per image with the Wilcoxon
+signed-rank test, Holm's correction and the counts of images that got better and worse. The planned
+illumination- and texture-adaptive variants of the RTV weight and their multi-scale fusion (A to D)
+are described in the project report; only the equal-weight three-scale fusion C0 is kept here.
+
+\section{Results}
+
+\input{tables/paper_main.tex}
+
+\subsection{Smoothing strength and exposure}
+
+The fixed weight with the best tuning SSIM is ten times smaller than the paper's ($\lambda = 0.001$);
+it lowers LPIPS by 0.039 to 0.050 on the LOL test sets (better on 96 to 100\% of the images). E with
+RTV's original default and no tuning recovers almost all of this gain (LPIPS $-0.043$ to $-0.047$
+against the paper's setting), and tuned, E lowers LPIPS by a further 0.020 to 0.024 against the tuned
+fixed weight (better on 91 to 100\% of the images, Holm $p < 10^{-3}$). When the LOL test inputs are
+darkened four times before processing, LPIPS worsens by 0.044 to 0.048 with a fixed weight but by 0.020
+to 0.023 with E. Adapting the weight within an image (to brightness or texture) does not help; the
+equal-weight fusion of three scales (C0) helps slightly.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{\figdir/rtv_exposure.pdf}
+\caption{(a) Fraction of the input's variation kept by RTV when 40 images are scaled by $1/8$ to $8$:
+fixed weights smooth darker copies more, the normalised variants do not. (b) Exposure of the low-light
+inputs of each set; the dashed line is the median of the normal-light references.}
+\label{fig:rtvexp}
+\end{figure}
+
+\subsection{Noise-aware smoothing}
+
+Table~\ref{tab:paper_main} summarises the test results. On LOL, N behaves like E: against the tuned
+fixed weight it lowers LPIPS by 0.022 on \texttt{eval15} (15 of 15 images) and 0.024 on holdout (98 of
+100, Holm $p < 10^{-16}$). On synthetic LOL-v2, where E is worse than the tuned fixed weight (LPIPS
+$+0.010$, better on only 23 of 100 images), N is better ($-0.018$, 77 of 100, $p < 10^{-9}$), although
+switching RTV off is still better there (LPIPS 0.318). On LOL-v2 real, N lowers LPIPS by 0.015 against
+the tuned fixed weight (77 of 91) but is slightly worse than E ($+0.005$, $p = 0.008$): these images are
+noisier than the tuning set, so N smooths them more. On SICE, whose downscaled JPEG shots are about as
+clean as synthetic LOL-v2 (median $\hat s$ 0.0067 against 0.0055, LOL 0.031), N is the best version of
+the pipeline: LPIPS $-0.040$ against the tuned fixed weight (105 of 115 shots) and $-0.036$ against E.
+
+\subsection{Where the pipeline loses quality}
+
+Measuring every intermediate image shows that the best image the pipeline produces is its first one,
+MSRCR of the RTV output (Table~\ref{tab:paper_main}). With N it is better than the final output by
+SSIM and LPIPS on every test set (on SICE: SSIM $+0.052$, better on 91 of 115 shots); HE, the bilateral
+gamma and the fusion with the equalised main layer raise contrast and double SD, which the paper's
+statistics reward, but cost 0.03 to 0.24 SSIM. On the real LOL collections the first stage has the
+highest SSIM of every method we ran, including Zero-DCE; on the clean collections plain MSRCR without
+smoothing has a higher SSIM and Zero-DCE a lower LPIPS. The first stage looks washed out, and its LOE is
+high (330 to 660 against 150 to 210 for Zero-DCE), because MSRCR reorders local lightness.
+
+\subsection{Replacing the ABC search}
+
+ABC, which maximises SD, IE and AG, gives the equalised main layer about half of the weight
+($t = 0.50$ to 0.61 on average). On the tuning images the best fixed ratio is 0.05 to 0.15, mostly the
+compensation layer; it raises SSIM over ABC by 0.07 to 0.13 on the real low-light test sets, but on
+the clean sets the best ratio is the opposite (per-image optimum about 0.6 to 0.8) and the fixed ratio
+is worse than ABC. The per-image optimum follows the noise level (Spearman $\rho = -0.74$ over 461
+images, Figure~\ref{fig:noise}), mostly between datasets. The noise-aware ratio keeps the fixed ratio's
+gain on real images (SSIM $+0.09$ to $+0.13$ over ABC for N's layers) and recovers 83 to 84\% of its
+loss on the clean sets, staying 0.010 to 0.015 below ABC there, without the search.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{\figdir/noise.pdf}
+\caption{(a) Noise estimate $\hat s$ of the inputs of every set. (b) The per-image fusion ratio with
+the best SSIM against $\hat s$, with the noise-aware rule fitted on the tuning images.}
+\label{fig:noise}
+\end{figure}
+
+\subsection{Real exposures}
+
+SICE gives several real exposures of each scene (Figure~\ref{fig:sice}). From the brightest to the
+darkest kept shot of a scene (44 scenes, a median exposure ratio of 1.74), the RTV pipelines lose 0.060
+to 0.073 SSIM and the MSRCR-based outputs about 0.08, while Zero-DCE loses 0.208, LIME 0.137 and HE
+0.117; Zero-DCE loses more than the first stage with N in 43 of 44 scenes. On the darkest quarter of the
+shots, whose exposure is close to LOL's, the first stage with N has the lowest LPIPS of all methods
+(0.402) and Zero-DCE's SSIM falls to 0.364. Zero-DCE's SICE results are not held out: it was trained on
+2,422 of the 3,022 images of SICE Part~1, from which these scenes come \citep{guo2020zerodce}.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{\figdir/sice.pdf}
+\caption{SICE: mean SSIM and LPIPS by the exposure of the shot, in quarters of the 115 shots. Pipelines
+with ABC run per method.}
+\label{fig:sice}
+\end{figure}
+
+\subsection{Cost}
+
+On a $600 \times 400$ image and one core, RTV takes 1.8 to 1.9 s with any of the single-scale variants
+(E and N only rescale the input or the weight), the rest of the pipeline 0.8 s and ABC 23.8 s of the 26.0 s total.
+Without ABC, the pipeline with N and the noise-aware ratio takes 2.5 s and its first stage alone 2.2 s.
+Run through our command-line tool, the first stage reproduces the scores above exactly on all 421 test
+images.
+
+\section{Discussion and limitations}
+
+The scaling law turns the choice of RTV's weight into a statement about units: a weight is only
+meaningful together with the exposure of the image it is applied to, and the default is right once the
+input is brought to a normal exposure. Exposure is a proxy for the noise of real captures; measuring the
+noise directly carries the gain over to clean inputs. The same quantity partly predicts how much of
+the equalised layer the fusion should use, which the paper's contrast-based fitness cannot see: it rewards
+amplified noise as much as detail, and the later stages it favours are where the pipeline loses
+fidelity.
+
+The results have limits. Our readings of the paper's unreported settings reproduce its statistics
+closely but not exactly. LOL and LOL-v2 real show indoor scenes from a few cameras, and most LOL-v2 real
+scenes also appear in LOL. The SICE shots are downscaled JPEGs, so they test exposure more than noise, and they come from the
+part of SICE on which Zero-DCE was trained.
+The median-based noise estimate is zero when most of an image is black (two SICE shots), and N then does
+not smooth. N and the noise-aware ratio were designed after we had seen test results, although their
+parameters were chosen on the tuning images only. Finally, full-reference metrics favour the washed-out
+first stage; a perceptual study would be needed to settle the visual trade-off.
+
+\section{Conclusion}
+
+RTV's smoothing weight depends on the exposure of the image it is applied to, and on real low-light
+captures a weight chosen for normal images over-smooths. Normalising the exposure fixes this for
+real captures at no cost, and normalising the noise as well extends the gain to clean inputs. In the
+pipeline of Sun et al., the stages after the first Retinex step and the ABC-weighted fusion trade
+fidelity for contrast; a fusion ratio set from the noise level raises SSIM over the search on real
+images and comes within 0.015 of it on clean ones, without any search.
+
+\FloatBarrier
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+
+\end{document}
