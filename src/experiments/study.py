@@ -340,6 +340,10 @@ def run_runtime(workers):
         if exposure.exists():  # variant E, added after the proposal's study
             chosen.update(json.loads(exposure.read_text()))
             names += ["E0", "E", "EC0"]
+        noise = RESULTS / "tune_noise" / "selected.json"
+        if noise.exists():  # variant N, added after the LOL-v2 results
+            chosen.update({k: v for k, v in json.loads(noise.read_text()).items() if k in ("N", "NC0")})
+            names += ["N", "NC0"]
         images = splits()["eval15"][:5]
         print(f"runtime: {len(images)} eval15 images, one process, one BLAS thread")
         rows = []
@@ -372,6 +376,11 @@ def run_runtime(workers):
         t0 = time.perf_counter()
         all_metrics(fuse(main, comp, w, CFG.correction), low, high)
         stages["all metrics"] = time.perf_counter() - t0
+        from lowlight import api  # every method of the lowlight command, end to end
+        for name in api.METHODS:
+            t0 = time.perf_counter()
+            api.enhance(low, name)
+            stages[f"lowlight enhance --method {name}"] = time.perf_counter() - t0
         write_csv(d / "runtime.csv", rows)
         write_csv(d / "stages.csv", [{"stage": k, "seconds": v} for k, v in stages.items()])
         print(format_table(["method", "RTV step", "mean s", "sd s"],
