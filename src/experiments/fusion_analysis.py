@@ -21,19 +21,17 @@ from experiments.exposure import selected_methods
 from experiments.other_methods import test_sets
 from experiments.study import CACHE, CFG, _main, _tag
 from lowlight.data import load_pair, read_rgb, splits
-from lowlight.fusion import FusionObjective, fuse
+from lowlight.fusion import FusionObjective, fuse, noise_aware_ratio, ratio_weights
 from lowlight.metrics.fullref import psnr, ssim
 from lowlight.metrics.suite import METRICS, all_metrics
 from lowlight.pipeline import compensation_layer
 from lowlight.variants import structure
 
 T_GRID = tuple(round(0.05 * k, 2) for k in range(21))
-METHODS = ("default", "tuned", "C0", "E", "EC0")
+METHODS = ("default", "tuned", "C0", "E", "EC0", "N", "NC0")
 
 
-def edge_weights(t):
-    """the point of the weight box's edge with w1 / (w1 + w2) = t."""
-    return (1.0, (1.0 - t) / t) if t >= 0.5 else (t / (1.0 - t), 1.0)
+edge_weights = ratio_weights  # the point of the weight box's edge with w1 / (w1 + w2) = t
 
 
 def blend(main, comp, t):
@@ -74,7 +72,9 @@ def _abc_rows():
     for path in (RESULTS / "evaluate" / "rerun_eval15.csv", RESULTS / "evaluate" / "rerun_holdout.csv",
                  RESULTS / "evaluate_exposure" / "rerun_eval15.csv",
                  RESULTS / "evaluate_exposure" / "rerun_holdout.csv",
-                 RESULTS / "cross_dataset" / "rerun_per_image.csv"):
+                 RESULTS / "evaluate_noise" / "rerun_eval15.csv", RESULTS / "evaluate_noise" / "rerun_holdout.csv",
+                 RESULTS / "cross_dataset" / "rerun_per_image.csv",
+                 RESULTS / "cross_dataset_noise" / "rerun_per_image.csv"):
         if path.exists():
             rows += [r for r in read_csv(path) if r["seed"] == 0 and r["method"] in METHODS]
     for r in rows:
@@ -83,15 +83,23 @@ def _abc_rows():
     return rows
 
 
+def _sets():
+    """tune and test sets whose layers are ready: LOL-v2 once cross_dataset has run, SICE once sice has."""
+    sets = {"tune": splits()["tune"], **test_sets()}
+    if not (RESULTS / "cross_dataset" / "rerun_per_image.csv").exists():
+        sets = {k: v for k, v in sets.items() if not k.startswith("v2")}
+    if (RESULTS / "sice" / "shots.json").exists():
+        sets["sice"] = json.loads((RESULTS / "sice" / "shots.json").read_text())
+    return sets
+
+
 def run(workers):
-    """all sets whose layers are ready (LOL-v2 once cross_dataset has finished); rows computed by an
-    earlier run are reused, so the LOL-v1 part can run while cross_dataset is still busy."""
+    """all sets whose layers are ready; rows computed by an earlier run are reused, so the LOL-v1
+    part can run while cross_dataset is still busy."""
     d = out_dir("fusion_analysis")
     with Tee(d / "log.txt"):
         chosen = selected_methods()
-        sets = {"tune": splits()["tune"], **test_sets()}
-        if not (RESULTS / "cross_dataset" / "rerun_per_image.csv").exists():
-            sets = {k: v for k, v in sets.items() if not k.startswith("v2")}
+        sets = _sets()
         images = [i for v in sets.values() for i in v]
         split_of = {i: k for k, v in sets.items() for i in v}
         print(f"fusion_analysis: t in {T_GRID[0]}..{T_GRID[-1]} (step 0.05), methods {list(METHODS)}, "
@@ -115,7 +123,7 @@ def run(workers):
         print("fixed t per method (tune): " + ", ".join(f"{m} {t:.2f}" for m, t in fixed.items()))
 
         old = read_csv(d / "per_image.csv") if (d / "per_image.csv").exists() else []
-        kept = [r for r in old if r["rule"] != "ABC" and r["image"] in split_of
+        kept = [r for r in old if r["rule"] in ("fixed", "oracle", "noise") and r["image"] in split_of
                 and abs(r["t"] - (fixed[r["method"]] if r["rule"] == "fixed" else r["t"])) < 1e-9]
         done = {(r["image"], r["method"], r["rule"]) for r in kept}
         jobs = []
@@ -131,6 +139,7 @@ def run(workers):
         print(f"  metric evaluations to run: {len(jobs)} (reused {len(kept)})")
         rows = kept + parallel_map(_metrics_job, jobs, workers, "metrics")
         rows += [r for r in _abc_rows() if r["image"] in split_of]
+        rows += [r for r in _sice_abc_rows() if r["image"] in split_of]
         for r in rows:
             r["split"] = split_of[r["image"]]
         write_csv(d / "per_image.csv", [{k: r[k] for k in ("image", "split", "method", "rule", "t", *METRICS)}
@@ -138,8 +147,67 @@ def run(workers):
         table = []
         for name in [k for k in sets if k != "tune"]:
             for m in METHODS:
-                for rule in ("ABC", "fixed", "oracle"):
+                for rule in ("ABC", "fixed", "oracle", "noise"):
                     sel = [r for r in rows if r["split"] == name and r["method"] == m and r["rule"] == rule]
                     table.append([name, m, rule, len(sel)] +
                                  [float(np.mean([r[k] for r in sel])) for k in ("t", "PSNR", "SSIM", "LPIPS", "LOE")])
+        print(format_table(["set", "method", "rule", "n", "mean t", "PSNR", "SSIM", "LPIPS", "LOE"], table))
+
+
+def _sice_abc_rows():
+    path = RESULTS / "sice" / "per_image.csv"
+    rows = [dict(r) for r in read_csv(path) if r["output"] == "pipeline"] if path.exists() else []
+    for r in rows:
+        r["rule"] = "ABC"
+        r["t"] = r["w1"] / (r["w1"] + r["w2"])
+    return rows
+
+
+# ---------------------------------------------------------------- noise-aware ratio
+
+noise_rule_t = noise_aware_ratio  # t = clip(a + b ln(noise / s_ref), 0, 1) on the 0.05 grid of the curves
+
+
+def run_noise_rule(workers):
+    """fit a and b of the noise-aware ratio on the tune images (max mean SSIM over a grid, using the
+    per-image SSIM(t) curves), then measure every metric at the predicted t on the test sets."""
+    from experiments.noise import _noise_job
+    d = out_dir("fusion_analysis")
+    with Tee(d / "log_noise_rule.txt"):
+        chosen = selected_methods()
+        s_ref = json.loads((RESULTS / "tune_noise" / "selected.json").read_text())["sigma_ref"]
+        sets = _sets()
+        split_of = {i: k for k, v in sets.items() for i in v}
+        images = [i for v in sets.values() for i in v]
+        noise = dict(parallel_map(_noise_job, images, workers, "noise"))
+        write_csv(d / "noise.csv", [{"image": i, "split": split_of[i], "noise": v} for i, v in noise.items()])
+        ssim = {(r["image"], r["method"], r["t"]): r["SSIM"] for r in read_csv(d / "curves.csv")}
+        grid_a = [round(0.05 * k, 2) for k in range(21)]
+        grid_b = [round(-0.05 * k, 2) for k in range(13)]
+        rules = {}
+        for m in METHODS:
+            def tune_ssim(ab):
+                return np.mean([ssim[(i, m, noise_rule_t(noise[i], *ab, s_ref))] for i in sets["tune"]])
+            a, b = max(((a, b) for a in grid_a for b in grid_b), key=tune_ssim)
+            rules[m] = {"a": a, "b": b, "tune_SSIM": float(tune_ssim((a, b)))}
+            print(f"  {m:8s} t = clip({a:.2f} {b:+.2f} ln(noise / {s_ref:.4f}), 0, 1); tune SSIM "
+                  f"{rules[m]['tune_SSIM']:.4f}")
+        (d / "noise_rule.json").write_text(json.dumps({"s_ref": s_ref, "rules": rules}, indent=2) + "\n")
+        tests = [i for i in images if split_of[i] != "tune"]
+        jobs = [(i, m, chosen[m], noise_rule_t(noise[i], rules[m]["a"], rules[m]["b"], s_ref), "noise")
+                for m in METHODS for i in tests]
+        new = parallel_map(_metrics_job, jobs, workers, "metrics at the noise-aware t")
+        for r in new:
+            r["split"] = split_of[r["image"]]
+        keep = [r for r in read_csv(d / "per_image.csv") if r["rule"] != "noise"]
+        write_csv(d / "per_image.csv", keep + [{k: r[k] for k in ("image", "split", "method", "rule", "t", *METRICS)}
+                                               for r in new])
+        table = []
+        for name in [k for k in sets if k != "tune"]:
+            for m in METHODS:
+                for rule in ("ABC", "fixed", "noise", "oracle"):
+                    sel = [r for r in keep + new if r["split"] == name and r["method"] == m and r["rule"] == rule]
+                    if sel:
+                        table.append([name, m, rule, len(sel)] + [float(np.mean([r[k] for r in sel]))
+                                                                  for k in ("t", "PSNR", "SSIM", "LPIPS", "LOE")])
         print(format_table(["set", "method", "rule", "n", "mean t", "PSNR", "SSIM", "LPIPS", "LOE"], table))
