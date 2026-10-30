@@ -1,24 +1,24 @@
-stage_ablation on the tune set: ['default', 'tuned', 'E'], 40 images
-  tune stages 6/120 (33 s)
-  tune stages 12/120 (60 s)
-  tune stages 18/120 (84 s)
-  tune stages 24/120 (110 s)
-  tune stages 30/120 (135 s)
-  tune stages 36/120 (161 s)
-  tune stages 42/120 (187 s)
-  tune stages 48/120 (216 s)
-  tune stages 54/120 (243 s)
-  tune stages 60/120 (269 s)
-  tune stages 66/120 (296 s)
-  tune stages 72/120 (319 s)
-  tune stages 78/120 (343 s)
-  tune stages 84/120 (366 s)
-  tune stages 90/120 (388 s)
-  tune stages 96/120 (410 s)
-  tune stages 102/120 (433 s)
-  tune stages 108/120 (455 s)
-  tune stages 114/120 (478 s)
-  tune stages 120/120 (500 s)
+stage_ablation on the tune set: ['default', 'tuned', 'E', 'N'], 40 images; 40 jobs to run
+  tune stages 2/40 (11 s)
+  tune stages 4/40 (11 s)
+  tune stages 6/40 (11 s)
+  tune stages 8/40 (11 s)
+  tune stages 10/40 (11 s)
+  tune stages 12/40 (18 s)
+  tune stages 14/40 (18 s)
+  tune stages 16/40 (18 s)
+  tune stages 18/40 (18 s)
+  tune stages 20/40 (18 s)
+  tune stages 22/40 (19 s)
+  tune stages 24/40 (25 s)
+  tune stages 26/40 (25 s)
+  tune stages 28/40 (25 s)
+  tune stages 30/40 (25 s)
+  tune stages 32/40 (25 s)
+  tune stages 34/40 (29 s)
+  tune stages 36/40 (30 s)
+  tune stages 38/40 (30 s)
+  tune stages 40/40 (30 s)
  stage   RTV of     PSNR    SSIM   LPIPS    NIQE       LOE   LOE_ref       SD      IE       AG
 ------  -------  -------  ------  ------  ------  --------  --------  -------  ------  -------
  MSRCR  default  15.7619  0.5980  0.5934  8.5173  628.2138  564.1658  43.9945  6.9945   1.3372
@@ -34,3 +34,7 @@ stage_ablation on the tune set: ['default', 'tuned', 'E'], 40 images
    +HE        E  14.8195  0.6276  0.3980  6.1571  578.3751  530.4374  74.8765  7.9018   5.8059
 +gamma        E  15.0098  0.5898  0.3953  6.2722  578.0901  530.7311  69.9336  7.5409   5.3931
    +BF        E  15.0894  0.6248  0.4191  8.5423  584.1186  527.9794  69.3844  7.6189   4.6803
+ MSRCR        N  16.6375  0.7551  0.3142  6.7983  556.6353  504.6536  36.4775  6.5508   2.5124
+   +HE        N  14.8222  0.6342  0.3935  6.0887  582.0289  531.5151  74.8780  7.8947   5.6767
++gamma        N  15.0091  0.5946  0.3913  6.2395  581.8893  531.9161  69.9418  7.5341   5.2978
+   +BF        N  15.0788  0.6269  0.4179  8.5565  587.6997  530.5447  69.4315  7.6164   4.6197

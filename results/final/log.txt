@@ -1,0 +1,32 @@
+  pipeline-n tune SSIM 0.6445 (n = 40)
+  msrcr-n    tune SSIM 0.7551 (n = 40)
+selected: msrcr-n (max mean SSIM on tune); lowlight.presets.DEFAULT_METHOD = 'msrcr-n'
+  msrcr-n 21/421 (13 s)
+  msrcr-n 42/421 (22 s)
+  msrcr-n 63/421 (31 s)
+  msrcr-n 84/421 (40 s)
+  msrcr-n 105/421 (49 s)
+  msrcr-n 126/421 (58 s)
+  msrcr-n 147/421 (67 s)
+  msrcr-n 168/421 (76 s)
+  msrcr-n 189/421 (85 s)
+  msrcr-n 210/421 (90 s)
+  msrcr-n 231/421 (95 s)
+  msrcr-n 252/421 (101 s)
+  msrcr-n 273/421 (106 s)
+  msrcr-n 294/421 (111 s)
+  msrcr-n 315/421 (118 s)
+  msrcr-n 336/421 (127 s)
+  msrcr-n 357/421 (136 s)
+  msrcr-n 378/421 (144 s)
+  msrcr-n 399/421 (153 s)
+  msrcr-n 420/421 (161 s)
+  msrcr-n 421/421 (161 s)
+agreement with the experiment rows: 421 of 421 images have one; max |SSIM difference| 0.00e+00
+    set    n     PSNR    SSIM   LPIPS    NIQE       LOE   LOE_ref       SD      IE      AG
+-------  ---  -------  ------  ------  ------  --------  --------  -------  ------  ------
+ eval15   15  15.8011  0.7301  0.2966  6.1727  550.3645  560.7686  33.4969  6.5187  2.6374
+holdout  100  16.1477  0.7564  0.3278  6.4990  562.5242  535.0334  34.9449  6.5854  2.4062
+ v2real   91  17.6794  0.7195  0.3386  6.5990  604.0868  569.5058  30.3178  6.4522  2.6870
+  v2syn  100  14.7542  0.7548  0.2853  4.6418  326.4256  338.6511  36.5876  6.7108  4.6008
+   sice  115  16.6574  0.7178  0.2914  4.5710  663.5788  727.8029  40.0895  6.9546  4.2959

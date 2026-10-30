@@ -1,6 +1,14 @@
 stage,seconds
-main layer (HE + WGIF),0.11088583315722644
-MSRCR of the RTV output,0.4617903749458492
-compensation layer after RTV,0.664775500074029
-ABC (9048 fitness evaluations),24.00450758310035
-all metrics,1.031922500114888
+main layer (HE + WGIF),0.12183095794171095
+MSRCR of the RTV output,0.4767546660732478
+compensation layer after RTV,0.6813166670035571
+ABC (9048 fitness evaluations),23.762238709023222
+all metrics,1.061959666898474
+lowlight enhance --method msrcr-n,2.1531896668020636
+lowlight enhance --method pipeline-n,2.5399676670785993
+lowlight enhance --method sun2022,25.99589845794253
+lowlight enhance --method sun2022-tuned,25.90773891704157
+lowlight enhance --method he,0.002999417018145323
+lowlight enhance --method msrcr,0.39881854178383946
+lowlight enhance --method lime,0.4269478749483824
+lowlight enhance --method zero-dce,0.3720292500220239

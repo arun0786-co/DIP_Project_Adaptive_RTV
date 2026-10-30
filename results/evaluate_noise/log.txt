@@ -1,0 +1,132 @@
+evaluate_noise: ['N', 'NC0'] on eval15 + holdout (115) and LOL-v2 (191), 10 workers
+  N    N(lam=0.003, sigma=3, gamma=2, s_ref=0.0308)
+  NC0  N(lam=0.003, sigma=3, gamma=2, s_ref=0.0308, spread=3, equal)
+  LOL frozen 11/230 (13 s)
+  LOL frozen 22/230 (18 s)
+  LOL frozen 33/230 (23 s)
+  LOL frozen 44/230 (28 s)
+  LOL frozen 55/230 (33 s)
+  LOL frozen 66/230 (38 s)
+  LOL frozen 77/230 (43 s)
+  LOL frozen 88/230 (48 s)
+  LOL frozen 99/230 (53 s)
+  LOL frozen 110/230 (58 s)
+  LOL frozen 121/230 (74 s)
+  LOL frozen 132/230 (86 s)
+  LOL frozen 143/230 (99 s)
+  LOL frozen 154/230 (110 s)
+  LOL frozen 165/230 (123 s)
+  LOL frozen 176/230 (140 s)
+  LOL frozen 187/230 (152 s)
+  LOL frozen 198/230 (164 s)
+  LOL frozen 209/230 (176 s)
+  LOL frozen 220/230 (187 s)
+  LOL frozen 230/230 (196 s)
+  LOL rerun eval15 7/150 (49 s)
+  LOL rerun eval15 14/150 (95 s)
+  LOL rerun eval15 21/150 (140 s)
+  LOL rerun eval15 28/150 (141 s)
+  LOL rerun eval15 35/150 (189 s)
+  LOL rerun eval15 42/150 (236 s)
+  LOL rerun eval15 49/150 (238 s)
+  LOL rerun eval15 56/150 (285 s)
+  LOL rerun eval15 63/150 (329 s)
+  LOL rerun eval15 70/150 (332 s)
+  LOL rerun eval15 77/150 (377 s)
+  LOL rerun eval15 84/150 (418 s)
+  LOL rerun eval15 91/150 (463 s)
+  LOL rerun eval15 98/150 (471 s)
+  LOL rerun eval15 105/150 (513 s)
+  LOL rerun eval15 112/150 (558 s)
+  LOL rerun eval15 119/150 (569 s)
+  LOL rerun eval15 126/150 (612 s)
+  LOL rerun eval15 133/150 (658 s)
+  LOL rerun eval15 140/150 (669 s)
+  LOL rerun eval15 147/150 (709 s)
+  LOL rerun eval15 150/150 (712 s)
+  LOL rerun holdout 10/200 (48 s)
+  LOL rerun holdout 20/200 (94 s)
+  LOL rerun holdout 30/200 (138 s)
+  LOL rerun holdout 40/200 (183 s)
+  LOL rerun holdout 50/200 (229 s)
+  LOL rerun holdout 60/200 (273 s)
+  LOL rerun holdout 70/200 (319 s)
+  LOL rerun holdout 80/200 (363 s)
+  LOL rerun holdout 90/200 (407 s)
+  LOL rerun holdout 100/200 (451 s)
+  LOL rerun holdout 110/200 (494 s)
+  LOL rerun holdout 120/200 (537 s)
+  LOL rerun holdout 130/200 (581 s)
+  LOL rerun holdout 140/200 (624 s)
+  LOL rerun holdout 150/200 (670 s)
+  LOL rerun holdout 160/200 (717 s)
+  LOL rerun holdout 170/200 (768 s)
+  LOL rerun holdout 180/200 (820 s)
+  LOL rerun holdout 190/200 (867 s)
+  LOL rerun holdout 200/200 (902 s)
+  LOL-v2 frozen 19/382 (16 s)
+  LOL-v2 frozen 38/382 (27 s)
+  LOL-v2 frozen 57/382 (36 s)
+  LOL-v2 frozen 76/382 (48 s)
+  LOL-v2 frozen 95/382 (57 s)
+  LOL-v2 frozen 114/382 (63 s)
+  LOL-v2 frozen 133/382 (68 s)
+  LOL-v2 frozen 152/382 (73 s)
+  LOL-v2 frozen 171/382 (78 s)
+  LOL-v2 frozen 190/382 (83 s)
+  LOL-v2 frozen 209/382 (108 s)
+  LOL-v2 frozen 228/382 (131 s)
+  LOL-v2 frozen 247/382 (154 s)
+  LOL-v2 frozen 266/382 (178 s)
+  LOL-v2 frozen 285/382 (197 s)
+  LOL-v2 frozen 304/382 (208 s)
+  LOL-v2 frozen 323/382 (221 s)
+  LOL-v2 frozen 342/382 (234 s)
+  LOL-v2 frozen 361/382 (245 s)
+  LOL-v2 frozen 380/382 (257 s)
+  LOL-v2 frozen 382/382 (259 s)
+  LOL-v2 rerun 19/382 (103 s)
+  LOL-v2 rerun 38/382 (194 s)
+  LOL-v2 rerun 57/382 (281 s)
+  LOL-v2 rerun 76/382 (363 s)
+  LOL-v2 rerun 95/382 (432 s)
+  LOL-v2 rerun 114/382 (481 s)
+  LOL-v2 rerun 133/382 (533 s)
+  LOL-v2 rerun 152/382 (583 s)
+  LOL-v2 rerun 171/382 (629 s)
+  LOL-v2 rerun 190/382 (674 s)
+  LOL-v2 rerun 209/382 (760 s)
+  LOL-v2 rerun 228/382 (846 s)
+  LOL-v2 rerun 247/382 (933 s)
+  LOL-v2 rerun 266/382 (1014 s)
+  LOL-v2 rerun 285/382 (1084 s)
+  LOL-v2 rerun 304/382 (1133 s)
+  LOL-v2 rerun 323/382 (1176 s)
+  LOL-v2 rerun 342/382 (1220 s)
+  LOL-v2 rerun 361/382 (1268 s)
+  LOL-v2 rerun 380/382 (1309 s)
+  LOL-v2 rerun 382/382 (1311 s)
+
+LOL-v2 frozen, v2real
+method     PSNR    SSIM   LPIPS    NIQE       LOE   LOE_ref       SD      IE       AG   n
+------  -------  ------  ------  ------  --------  --------  -------  ------  -------  --
+     N  14.1104  0.4598  0.4365  8.0919  294.4673  381.0504  71.2930  7.8588  14.0612  91
+   NC0  14.0947  0.4581  0.4358  8.0420  287.6422  376.8216  71.4994  7.8617  14.1830  91
+
+LOL-v2 frozen, v2syn
+method     PSNR    SSIM   LPIPS    NIQE       LOE   LOE_ref       SD      IE      AG    n
+------  -------  ------  ------  ------  --------  --------  -------  ------  ------  ---
+     N  15.1142  0.7361  0.3187  5.0125  196.5697  232.6985  69.3572  7.7914  8.3206  100
+   NC0  15.1107  0.7371  0.3185  4.9820  196.2790  233.0356  69.3770  7.7916  8.1676  100
+
+LOL-v2 rerun, v2real
+method     PSNR    SSIM   LPIPS    NIQE       LOE   LOE_ref       SD      IE       AG   n
+------  -------  ------  ------  ------  --------  --------  -------  ------  -------  --
+     N  14.3640  0.4846  0.4285  7.8910  328.7633  396.6758  70.5317  7.8368  12.9641  91
+   NC0  14.3958  0.4852  0.4219  7.8028  319.1633  388.9066  70.6168  7.8374  12.9706  91
+
+LOL-v2 rerun, v2syn
+method     PSNR    SSIM   LPIPS    NIQE       LOE   LOE_ref       SD      IE      AG    n
+------  -------  ------  ------  ------  --------  --------  -------  ------  ------  ---
+     N  14.9983  0.7276  0.3335  5.1109  226.6171  258.8028  68.8644  7.7833  7.9361  100
+   NC0  14.9937  0.7298  0.3319  5.0567  225.9584  258.8576  68.8827  7.7841  7.7562  100
