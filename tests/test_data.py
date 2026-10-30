@@ -6,7 +6,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from lowlight.data import LOL_DIR, LOLV2_DIR, LOLV2_REAL_TUNE_SCENES, load_pair, lolv2_sets, splits
+from lowlight.data import (LOL_DIR, LOLV2_DIR, LOLV2_REAL_TUNE_SCENES, SICE_DIR, SICE_LONG_SIDE, load_pair,
+                           lolv2_sets, sice_images, splits)
 
 
 @unittest.skipUnless(LOL_DIR.exists(), "LOL not downloaded")
@@ -32,6 +33,19 @@ class LOLv2Tests(unittest.TestCase):
         self.assertFalse({f"v2real/{k}" for k in LOLV2_REAL_TUNE_SCENES} & set(s["v2real"]))
         low, high = load_pair(s["v2syn"][0])
         self.assertEqual(low.shape, high.shape)
+
+
+@unittest.skipUnless(SICE_DIR.exists(), "SICE not downloaded (tools/download_sice_test.py)")
+class SICETests(unittest.TestCase):
+    def test_shots(self):
+        ids = sice_images()
+        self.assertEqual((len(ids), len({i.split("/")[1] for i in ids})), (176, 47))
+        self.assertEqual(ids[:2], ["sice/sample_4/low1", "sice/sample_4/low2"])
+
+    def test_shots_are_downscaled_like_their_reference(self):
+        low, ref = load_pair(sice_images()[0])
+        self.assertEqual(max(low.shape[:2]), SICE_LONG_SIDE)
+        self.assertEqual(low.shape, ref.shape)
 
 
 if __name__ == "__main__":

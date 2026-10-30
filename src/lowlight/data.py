@@ -1,5 +1,5 @@
-"""LOL dataset access, the fixed image splits used in every experiment, and the
-LOL-v2 test sets used for the cross-dataset check."""
+"""LOL dataset access, the fixed image splits used in every experiment, the
+LOL-v2 test sets used for the cross-dataset check, and the SICE test shots."""
 
 from pathlib import Path
 
@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LOL_DIR = ROOT / "data" / "lol_dataset"
 LOLV2_DIR = ROOT / "data" / "lolv2"   # tools/download_lolv2_test.py
 LOLV2_SETS = {"v2real": "real", "v2syn": "synthetic"}
+SICE_DIR = ROOT / "data" / "sice"     # tools/download_sice_test.py
+SICE_LONG_SIDE = 600                  # SICE shots are up to 4000 x 3000; area-downscaled like LOL's size
 
 # 91 of the 100 LOL-v2 real test pairs share their normal-light image with a LOL-v1 pair
 # (40 are the same pair). These nine share it with an image of our tune split, so the
@@ -42,7 +44,19 @@ def image_ids(split):
     return [f"{split}/{f.stem}" for f in sorted(files, key=lambda f: int(f.stem))]
 
 
+def _sice_image(path):
+    img = Image.open(path).convert("RGB")
+    scale = SICE_LONG_SIDE / max(img.size)
+    size = (round(img.size[0] * scale), round(img.size[1] * scale))
+    return np.asarray(img.resize(size, Image.Resampling.BOX))
+
+
 def load_pair(image_id):
+    """(low, reference) as uint8 RGB. ids: 'our485/6', 'eval15/1', 'v2real/00690',
+    'v2syn/r00816405t', 'sice/sample_4/low1'."""
+    if image_id.startswith("sice/"):
+        _, scene, shot = image_id.split("/")
+        return _sice_image(SICE_DIR / scene / f"{shot}.jpg"), _sice_image(SICE_DIR / scene / "label.jpg")
     split, stem = image_id.split("/")
     if split in LOLV2_SETS:
         folder = LOLV2_DIR / LOLV2_SETS[split]
@@ -78,6 +92,14 @@ def lolv2_sets():
         stems = sorted(f.stem for f in (LOLV2_DIR / folder / "low").glob("*.png"))
         out[name] = [f"{name}/{s}" for s in stems if s not in LOLV2_REAL_TUNE_SCENES or name != "v2real"]
     return out
+
+
+def sice_images():
+    """every SICE test shot (low*.jpg), by scene and shot number. The numbers do not order the
+    exposures reliably; experiments.sice keeps the under-exposed shots by brightness."""
+    scenes = sorted((p for p in SICE_DIR.iterdir() if p.is_dir()), key=lambda p: int(p.name.split("_")[1]))
+    return [f"sice/{s.name}/{f.stem}" for s in scenes
+            for f in sorted(s.glob("low*.jpg"), key=lambda f: int(f.stem[3:]))]
 
 
 def _numeric(image_id):
