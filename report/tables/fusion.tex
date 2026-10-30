@@ -1,28 +1,31 @@
 \begin{table}[tbp]
-\centering\footnotesize
-\caption{Choosing the fusion ratio $t = w_1/(w_1 + w_2)$: ABC (re-run, seed 0), one fixed $t$ per method chosen on the tune set, and the per-image $t$ with the best SSIM (oracle). Bold: fixed $t$ differs from ABC with Holm $p < 0.05$; in brackets, images where fixed $t$ is better/worse than ABC.}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Choosing the fusion ratio $t = w_1/(w_1 + w_2)$: ABC (re-run, seed 0); one fixed $t$ per method chosen on the tune set; the noise-aware $t$ of Section~\ref{sec:noise}, fitted on the tune set; and the per-image $t$ with the best SSIM (oracle, an upper bound). Bold: differs from ABC with Holm $p < 0.05$ (over the four tests of a row); in brackets, images better/worse than with ABC.}
 \label{tab:fusion}
 \begin{tabular}{@{}llrrrrrrrr@{}}
 \toprule
-& & & \multicolumn{3}{c}{SSIM $\uparrow$} & \multicolumn{3}{c}{LPIPS $\downarrow$} & \\
-\cmidrule(lr){4-6} \cmidrule(lr){7-9}
-set & method & fixed $t$ & ABC & fixed & oracle & ABC & fixed & oracle & ABC's mean $t$ \\
+& & \multicolumn{4}{c}{SSIM $\uparrow$} & \multicolumn{4}{c}{LPIPS $\downarrow$} \\
+\cmidrule(lr){3-6} \cmidrule(lr){7-10}
+set & method & ABC & fixed $t$ & noise $t$ & oracle & ABC & fixed $t$ & noise $t$ & oracle \\
 \midrule
-eval15 & tuned fixed (0.001, 0.5) & 0.10 & 0.5168 & \textbf{0.6110} {\scriptsize(11/4)} & 0.6205 & 0.3985 & 0.4064 {\scriptsize(8/7)} & 0.3801 & 0.52 \\
-eval15 & E exposure-normalised & 0.05 & 0.5207 & \textbf{0.6173} {\scriptsize(12/3)} & 0.6271 & 0.3783 & 0.3841 {\scriptsize(4/11)} & 0.3565 & 0.50 \\
-eval15 & E + C0 & 0.05 & 0.5225 & \textbf{0.6286} {\scriptsize(12/3)} & 0.6360 & 0.3750 & 0.3634 {\scriptsize(5/10)} & 0.3458 & 0.50 \\
+eval15 & tuned fixed (0.001, 0.5) & 0.5168 & \textbf{0.6110} {\tiny(11/4)} & \textbf{0.6068} {\tiny(13/2)} & 0.6205 & 0.3985 & 0.4064 {\tiny(8/7)} & 0.3946 {\tiny(9/6)} & 0.3801 \\
+eval15 & N noise-aware & 0.5206 & \textbf{0.6152} {\tiny(12/3)} & \textbf{0.6149} {\tiny(13/2)} & 0.6248 & 0.3767 & 0.3858 {\tiny(4/11)} & 0.3710 {\tiny(7/8)} & 0.3598 \\
+eval15 & N + C0 & 0.5224 & \textbf{0.6271} {\tiny(13/2)} & \textbf{0.6257} {\tiny(14/1)} & 0.6342 & 0.3736 & 0.3660 {\tiny(5/10)} & 0.3533 {\tiny(9/6)} & 0.3485 \\
 \addlinespace
-holdout & tuned fixed (0.001, 0.5) & 0.10 & 0.5107 & \textbf{0.6293} {\scriptsize(77/23)} & 0.6537 & 0.4656 & 0.4280 {\scriptsize(50/50)} & 0.3999 & 0.56 \\
-holdout & E exposure-normalised & 0.05 & 0.5160 & \textbf{0.6408} {\scriptsize(73/27)} & 0.6615 & 0.4414 & 0.4012 {\scriptsize(50/50)} & 0.3686 & 0.53 \\
-holdout & E + C0 & 0.05 & 0.5162 & \textbf{0.6358} {\scriptsize(81/19)} & 0.6531 & 0.4411 & \textbf{0.3902} {\scriptsize(54/46)} & 0.3650 & 0.53 \\
+holdout & tuned fixed (0.001, 0.5) & 0.5107 & \textbf{0.6293} {\tiny(77/23)} & \textbf{0.6360} {\tiny(84/16)} & 0.6537 & 0.4656 & 0.4280 {\tiny(50/50)} & \textbf{0.4163} {\tiny(61/39)} & 0.3999 \\
+holdout & N noise-aware & 0.5148 & \textbf{0.6415} {\tiny(73/27)} & \textbf{0.6472} {\tiny(83/17)} & 0.6635 & 0.4416 & 0.4034 {\tiny(49/51)} & \textbf{0.3912} {\tiny(62/38)} & 0.3714 \\
+holdout & N + C0 & 0.5160 & \textbf{0.6488} {\tiny(80/20)} & \textbf{0.6545} {\tiny(83/17)} & 0.6655 & 0.4388 & \textbf{0.3845} {\tiny(55/45)} & \textbf{0.3726} {\tiny(67/33)} & 0.3611 \\
 \addlinespace
-LOL-v2 real & tuned fixed (0.001, 0.5) & 0.10 & 0.4792 & \textbf{0.5933} {\scriptsize(63/28)} & 0.6224 & 0.4433 & 0.4701 {\scriptsize(39/52)} & 0.4289 & 0.63 \\
-LOL-v2 real & E exposure-normalised & 0.05 & 0.4849 & \textbf{0.5958} {\scriptsize(59/32)} & 0.6213 & 0.4235 & 0.4354 {\scriptsize(38/53)} & 0.3930 & 0.57 \\
-LOL-v2 real & E + C0 & 0.05 & 0.4872 & \textbf{0.6038} {\scriptsize(66/25)} & 0.6187 & 0.4220 & 0.4027 {\scriptsize(40/51)} & 0.3757 & 0.55 \\
+LOL-v2 real & tuned fixed (0.001, 0.5) & 0.4792 & \textbf{0.5933} {\tiny(63/28)} & \textbf{0.5818} {\tiny(66/25)} & 0.6224 & 0.4433 & 0.4701 {\tiny(39/52)} & 0.4726 {\tiny(45/46)} & 0.4289 \\
+LOL-v2 real & N noise-aware & 0.4846 & \textbf{0.5870} {\tiny(55/36)} & \textbf{0.5820} {\tiny(61/30)} & 0.6269 & 0.4285 & 0.4648 {\tiny(37/54)} & 0.4603 {\tiny(41/50)} & 0.4080 \\
+LOL-v2 real & N + C0 & 0.4852 & \textbf{0.6095} {\tiny(67/24)} & \textbf{0.6076} {\tiny(68/23)} & 0.6289 & 0.4219 & 0.4157 {\tiny(40/51)} & 0.4106 {\tiny(44/47)} & 0.3828 \\
 \addlinespace
-LOL-v2 synth. & tuned fixed (0.001, 0.5) & 0.10 & 0.7220 & \textbf{0.6258} {\scriptsize(1/99)} & 0.7777 & 0.3515 & \textbf{0.4479} {\scriptsize(0/100)} & 0.2803 & 0.37 \\
-LOL-v2 synth. & E exposure-normalised & 0.05 & 0.7178 & \textbf{0.5856} {\scriptsize(1/99)} & 0.7783 & 0.3619 & \textbf{0.4937} {\scriptsize(0/100)} & 0.2808 & 0.37 \\
-LOL-v2 synth. & E + C0 & 0.05 & 0.7245 & \textbf{0.6036} {\scriptsize(1/99)} & 0.7783 & 0.3483 & \textbf{0.4699} {\scriptsize(0/100)} & 0.2796 & 0.38 \\
+LOL-v2 synth. & tuned fixed (0.001, 0.5) & 0.7220 & \textbf{0.6258} {\tiny(1/99)} & \textbf{0.7329} {\tiny(66/34)} & 0.7777 & 0.3515 & \textbf{0.4479} {\tiny(0/100)} & \textbf{0.3311} {\tiny(69/31)} & 0.2803 \\
+LOL-v2 synth. & N noise-aware & 0.7276 & \textbf{0.6423} {\tiny(1/99)} & \textbf{0.7131} {\tiny(44/56)} & 0.7739 & 0.3335 & \textbf{0.4057} {\tiny(0/100)} & \textbf{0.3439} {\tiny(47/53)} & 0.2794 \\
+LOL-v2 synth. & N + C0 & 0.7298 & \textbf{0.6458} {\tiny(1/99)} & \textbf{0.7171} {\tiny(44/56)} & 0.7746 & 0.3319 & \textbf{0.4065} {\tiny(0/100)} & \textbf{0.3418} {\tiny(47/53)} & 0.2795 \\
+\addlinespace
+SICE & tuned fixed (0.001, 0.5) & 0.6519 & \textbf{0.5754} {\tiny(7/108)} & \textbf{0.6588} {\tiny(82/33)} & 0.6975 & 0.4003 & \textbf{0.4845} {\tiny(7/108)} & \textbf{0.3814} {\tiny(88/27)} & 0.3363 \\
+SICE & N noise-aware & 0.6657 & \textbf{0.6019} {\tiny(8/107)} & \textbf{0.6552} {\tiny(42/73)} & 0.6968 & 0.3606 & \textbf{0.4133} {\tiny(8/107)} & \textbf{0.3654} {\tiny(42/73)} & 0.3207 \\
 \bottomrule
 \end{tabular}
 \end{table}

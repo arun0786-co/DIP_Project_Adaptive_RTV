@@ -1,19 +1,19 @@
 \begin{figure}[tbp]
 \centering
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_input.jpg}{input as captured}{\figdir/photos/qual_v2syn_r0150031ft_reference.jpg}{normal-light reference}\\[3pt]
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_default.jpg}{paper's RTV (0.01, 3): SSIM 0.7797, LPIPS 0.2794}{\figdir/photos/qual_v2syn_r0150031ft_tuned.jpg}{tuned fixed RTV (0.001, 0.5): SSIM 0.7827, LPIPS 0.2562}\\[3pt]
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_E.jpg}{E (exposure-normalised): SSIM 0.7793, LPIPS 0.2851}{\figdir/photos/qual_v2syn_r0150031ft_EC0.jpg}{E + C0: SSIM 0.7837, LPIPS 0.2572}\\[3pt]
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_LIME.jpg}{LIME: SSIM 0.8484, LPIPS 0.1289}{\figdir/photos/qual_v2syn_r0150031ft_Zero-DCE.jpg}{Zero-DCE: SSIM 0.9207, LPIPS 0.0957}
-\caption{\texttt{v2syn/r0150031ft} (full image). Selected as the image with the median SSIM difference between E and the tuned fixed RTV in its test set; pipeline outputs use ABC re-run with seed 0.}
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_input.jpg}{input as captured}{\figdir/photos/qual_v2syn_r1915909et_reference.jpg}{normal-light reference}\\[3pt]
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_default.jpg}{paper's RTV (0.01, 3): SSIM 0.8548, LPIPS 0.2771}{\figdir/photos/qual_v2syn_r1915909et_tuned.jpg}{tuned fixed RTV (0.001, 0.5): SSIM 0.7518, LPIPS 0.3922}\\[3pt]
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_E.jpg}{E (exposure-normalised): SSIM 0.7384, LPIPS 0.4005}{\figdir/photos/qual_v2syn_r1915909et_N.jpg}{N (noise-aware): SSIM 0.7538, LPIPS 0.3693}\\[3pt]
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_Zero-DCE.jpg}{Zero-DCE: SSIM 0.8122, LPIPS 0.2662}{\figdir/photos/qual_v2syn_r1915909et_msrcr_N.jpg}{first stage only: MSRCR of N's RTV output: SSIM 0.8018, LPIPS 0.3181}
+\caption{\texttt{v2syn/r1915909et} (full image). Selected as the image with the median SSIM difference between N and the tuned fixed RTV in its test set; pipeline outputs use ABC re-run with seed 0.}
 \label{fig:qual_v2syn}
 \end{figure}
 
 \begin{figure}[tbp]
 \centering
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_input_crop.jpg}{input as captured}{\figdir/photos/qual_v2syn_r0150031ft_reference_crop.jpg}{normal-light reference}\\[3pt]
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_default_crop.jpg}{paper's RTV (0.01, 3): SSIM 0.7797, LPIPS 0.2794}{\figdir/photos/qual_v2syn_r0150031ft_tuned_crop.jpg}{tuned fixed RTV (0.001, 0.5): SSIM 0.7827, LPIPS 0.2562}\\[3pt]
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_E_crop.jpg}{E (exposure-normalised): SSIM 0.7793, LPIPS 0.2851}{\figdir/photos/qual_v2syn_r0150031ft_EC0_crop.jpg}{E + C0: SSIM 0.7837, LPIPS 0.2572}\\[3pt]
-\photopair[0.25]{\figdir/photos/qual_v2syn_r0150031ft_LIME_crop.jpg}{LIME: SSIM 0.8484, LPIPS 0.1289}{\figdir/photos/qual_v2syn_r0150031ft_Zero-DCE_crop.jpg}{Zero-DCE: SSIM 0.9207, LPIPS 0.0957}
-\caption{\texttt{v2syn/r0150031ft} (crop where E and the tuned fixed RTV differ most, enlarged twice). Selected as the image with the median SSIM difference between E and the tuned fixed RTV in its test set; pipeline outputs use ABC re-run with seed 0.}
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_input_crop.jpg}{input as captured}{\figdir/photos/qual_v2syn_r1915909et_reference_crop.jpg}{normal-light reference}\\[3pt]
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_default_crop.jpg}{paper's RTV (0.01, 3): SSIM 0.8548, LPIPS 0.2771}{\figdir/photos/qual_v2syn_r1915909et_tuned_crop.jpg}{tuned fixed RTV (0.001, 0.5): SSIM 0.7518, LPIPS 0.3922}\\[3pt]
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_E_crop.jpg}{E (exposure-normalised): SSIM 0.7384, LPIPS 0.4005}{\figdir/photos/qual_v2syn_r1915909et_N_crop.jpg}{N (noise-aware): SSIM 0.7538, LPIPS 0.3693}\\[3pt]
+\photopair[0.25]{\figdir/photos/qual_v2syn_r1915909et_Zero-DCE_crop.jpg}{Zero-DCE: SSIM 0.8122, LPIPS 0.2662}{\figdir/photos/qual_v2syn_r1915909et_msrcr_N_crop.jpg}{first stage only: MSRCR of N's RTV output: SSIM 0.8018, LPIPS 0.3181}
+\caption{\texttt{v2syn/r1915909et} (crop where N and the tuned fixed RTV differ most, enlarged twice). Selected as the image with the median SSIM difference between N and the tuned fixed RTV in its test set; pipeline outputs use ABC re-run with seed 0.}
 \label{fig:qual_v2syn_crop}
 \end{figure}

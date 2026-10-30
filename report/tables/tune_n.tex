@@ -1,0 +1,15 @@
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Tuning variant N on the 40 tune images (frozen weights), at E's $(\lambda_0, \sigma_0) = (0.003, 3)$ with $s_{\mathrm{ref}} = 0.0308$, the median noise of the normalised tune inputs. $\gamma = 0$ is variant E. Bold: selected by mean SSIM.}
+\label{tab:tuneN}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+setting & PSNR & SSIM & LPIPS & NIQE & LOE \\
+\midrule
+E ($\gamma = 0$) & 16.22 & 0.4855 & 0.4544 & 7.89 & 304 \\
+N, $\gamma = 1$ & 16.23 & 0.4858 & 0.4531 & 7.89 & 303 \\
+\textbf{N, $\gamma = 2$} & \textbf{16.23} & \textbf{0.4859} & \textbf{0.4523} & \textbf{7.88} & \textbf{303} \\
+N + C0 & 16.23 & 0.4867 & 0.4515 & 7.82 & 298 \\
+\bottomrule
+\end{tabular}
+\end{table}
