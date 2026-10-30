@@ -54,9 +54,13 @@ def _summary(rows, key="method"):
 
 
 def selected_methods():
-    """every method of the main study plus E0, E and EC0, as specs."""
+    """every method of the main study plus E0, E and EC0 (and N, NC0 once tuned), as specs."""
     chosen = json.loads((RESULTS / "tune_variants" / "selected.json").read_text())
     chosen.update(json.loads((RESULTS / "tune_exposure" / "selected.json").read_text()))
+    noise = RESULTS / "tune_noise" / "selected.json"
+    if noise.exists():
+        n = json.loads(noise.read_text())
+        chosen.update({k: n[k] for k in ("N", "NC0")})
     return chosen
 
 
@@ -245,16 +249,22 @@ def run_exposure_sweep(workers):
     d = out_dir("exposure_sweep")
     with Tee(d / "log.txt"):
         chosen = selected_methods()
-        methods = ("default", "tuned", "C0", "E0", "E", "EC0")
+        methods = [m for m in ("default", "tuned", "C0", "E0", "E", "EC0", "N") if m in chosen]
         frozen = _frozen_weights()
         s = splits()
         images = s["eval15"] + s["holdout"]
-        items = [(i, g, m, chosen[m], frozen[i]) for m in methods for g in SWEEP_GAINS for i in images]
+        # keep the swept rows of an earlier run (fewer methods); compute only what is missing
+        old = read_csv(d / "per_image.csv") if (d / "per_image.csv").exists() else []
+        rows = [r for r in old if r["gain"] != 1.0]
+        done = {(r["image"], r["gain"], r["method"]) for r in rows}
+        items = [(i, g, m, chosen[m], frozen[i]) for m in methods for g in SWEEP_GAINS for i in images
+                 if (i, g, m) not in done]
         print(f"exposure_sweep: {len(images)} test images x gains {SWEEP_GAINS} x {list(methods)}, frozen weights "
-              f"(gain 1 rows come from evaluate and evaluate_exposure)")
-        rows = parallel_map(_sweep_job, items, workers, "sweep")
-        ref = read_csv(RESULTS / "evaluate" / "frozen_per_image.csv")
-        ref += read_csv(RESULTS / "evaluate_exposure" / "frozen_per_image.csv")
+              f"(gain 1 rows come from the evaluate stages); {len(items)} jobs to run")
+        rows += parallel_map(_sweep_job, items, workers, "sweep")
+        ref = [r for st in ("evaluate", "evaluate_exposure", "evaluate_noise")
+               if (RESULTS / st / "frozen_per_image.csv").exists()
+               for r in read_csv(RESULTS / st / "frozen_per_image.csv")]
         for r in ref:
             if r["method"] in methods:
                 low, _ = load_pair(r["image"])

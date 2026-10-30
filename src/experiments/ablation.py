@@ -27,7 +27,7 @@ from lowlight.pipeline import main_layer
 from lowlight.retinex import msrcr
 from lowlight.variants import structure
 
-METHODS = ("default", "tuned", "E")
+METHODS = ("default", "tuned", "E", "N")
 STAGES = ("MSRCR", "+HE", "+gamma", "+BF", "main")
 
 
@@ -56,9 +56,13 @@ def run(workers):
         chosen = selected_methods()
         sets = test_sets()
         split_of = {i: k for k, v in sets.items() for i in v}
-        items = [(i, m, chosen[m]) for m in METHODS for v in sets.values() for i in v]
-        print(f"stage_ablation: {list(METHODS)} on " + ", ".join(f"{k} ({len(v)})" for k, v in sets.items()))
-        rows = [r for res in parallel_map(_job, items, workers, "stages") for r in res]
+        # keep rows from an earlier run (fewer methods); compute only what is missing
+        rows = read_csv(d / "per_image.csv") if (d / "per_image.csv").exists() else []
+        done = {(r["image"], r["method"]) for r in rows}
+        items = [(i, m, chosen[m]) for m in METHODS for v in sets.values() for i in v if (i, m) not in done]
+        print(f"stage_ablation: {list(METHODS)} on " + ", ".join(f"{k} ({len(v)})" for k, v in sets.items())
+              + f"; {len(items)} jobs to run")
+        rows += [r for res in parallel_map(_job, items, workers, "stages") for r in res]
         for r in rows:
             r["split"] = split_of[r["image"]]
         write_csv(d / "per_image.csv", rows)
@@ -85,10 +89,13 @@ def run_tune(workers):
     with Tee(d / "log_tune.txt"):
         chosen = selected_methods()
         tune = splits()["tune"]
-        items = [(i, m, chosen[m]) for m in METHODS for i in tune]
-        print(f"stage_ablation on the tune set: {list(METHODS)}, {len(tune)} images")
-        rows = [r for res in parallel_map(_job, items, workers, "tune stages") for r in res]
-        write_csv(d / "tune_per_image.csv", rows)
+        path = d / "tune_per_image.csv"
+        rows = read_csv(path) if path.exists() else []
+        done = {(r["image"], r["method"]) for r in rows}
+        items = [(i, m, chosen[m]) for m in METHODS for i in tune if (i, m) not in done]
+        print(f"stage_ablation on the tune set: {list(METHODS)}, {len(tune)} images; {len(items)} jobs to run")
+        rows += [r for res in parallel_map(_job, items, workers, "tune stages") for r in res]
+        write_csv(path, rows)
         table = []
         for m in METHODS:
             for stage in STAGES:
