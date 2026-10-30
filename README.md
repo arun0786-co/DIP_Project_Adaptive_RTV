@@ -12,7 +12,8 @@ cross-dataset test on LOL-v2, a test on real exposures of the same scenes (SICE)
 sweep, reference methods (HE, MSRCR, LIME, Zero-DCE), a stage-by-stage ablation and a test of whether
 the ABC search is needed. The code is packaged as a command, `lowlight`, that runs every method on
 your own images. The full write-up is `report/report.pdf`; `report/walkthrough.pdf` explains every
-step in plain language.
+step in plain language; `report/paper.pdf` is an 8-page version of the main results, not yet in any
+venue's template.
 
 Every algorithm is implemented here with NumPy: RTV, histogram equalization, the bilateral
 filter, the guided and weighted guided filters, SSR/MSR/MSRCR, the bilateral gamma correction,
@@ -66,7 +67,8 @@ the 115 LOL test images and the 115 SICE shots (`report/tables/command.tex`, all
 - The default was chosen on the 40 LOL tune images, by a rule fixed beforehand (the higher mean SSIM
   of the two methods built on N). On real low-light captures (LOL, LOL-v2 real) it is the closest to
   the references by SSIM of all eight methods. It looks washed out and its lightness-order error is
-  high; on clean inputs (SICE, synthetic LOL-v2) plain `msrcr` and `zero-dce` do better.
+  high; on clean inputs (SICE, synthetic LOL-v2) plain `msrcr` and `zero-dce` do better. Zero-DCE was
+  trained on SICE Part 1, from which the SICE test scenes come, so its SICE scores are not held out.
 - Inputs larger than 600 px on the long side are area-downscaled first, because every setting was
   chosen at LOL's size and RTV's window is in pixels. `--max-side 0` keeps the full size (slow: RTV
   solves a sparse system per channel).
@@ -123,7 +125,7 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment stats_extension
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
-cd report && tectonic report.tex && tectonic walkthrough.tex               # the two PDFs
+cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex   # the three PDFs
 ```
 
 `--workers N` sets the number of processes (default: cores - 2). The stage ablation, exposure sweep
