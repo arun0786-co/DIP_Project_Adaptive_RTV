@@ -19,6 +19,8 @@ MAIN = ["PSNR", "SSIM", "LPIPS", "NIQE", "LOE"]
 COMPARISONS = [("E0", "default"), ("E0", "tuned"), ("E", "tuned"), ("EC0", "tuned"), ("EC0", "C0"),
                ("C0", "tuned"), ("tuned", "default")]
 V2_EXTRA = [("none", "tuned"), ("default", "tuned")]
+# variant N, added after the LOL-v2 results: a separate Holm family, so the tests above are unchanged
+NOISE_COMPARISONS = [("N", "tuned"), ("NC0", "tuned"), ("N", "E"), ("NC0", "EC0")]
 
 
 def per_image(rows):
@@ -32,14 +34,14 @@ def per_image(rows):
 
 def lol_rows(setting):
     """per-image rows of every method on eval15 + holdout for one ABC setting."""
+    stages = [st for st in ("evaluate", "evaluate_exposure", "evaluate_noise") if (RESULTS / st).exists()]
     if setting == "frozen":
-        rows = read_csv(RESULTS / "evaluate" / "frozen_per_image.csv")
-        rows += read_csv(RESULTS / "evaluate_exposure" / "frozen_per_image.csv")
+        rows = [r for st in stages for r in read_csv(RESULTS / st / "frozen_per_image.csv")]
     else:
         rows = []
-        for stage in ("evaluate", "evaluate_exposure"):
+        for st in stages:
             for split in ("eval15", "holdout"):
-                rows += read_csv(RESULTS / stage / f"rerun_{split}.csv")
+                rows += read_csv(RESULTS / st / f"rerun_{split}.csv")
     for r in rows:
         r["split"] = r["image"].split("/")[0].replace("our485", "holdout")
     return rows
@@ -47,7 +49,8 @@ def lol_rows(setting):
 
 def v2_rows(setting):
     name = "frozen_per_image.csv" if setting == "frozen" else "rerun_per_image.csv"
-    return read_csv(RESULTS / "cross_dataset" / name)
+    return [r for st in ("cross_dataset", "cross_dataset_noise") if (RESULTS / st / name).exists()
+            for r in read_csv(RESULTS / st / name)]
 
 
 def compare(data, images, pairs, metrics=MAIN):
@@ -86,13 +89,15 @@ def run(workers):
             images = sorted(data["tuned"])
             pairs = COMPARISONS + (V2_EXTRA if split.startswith("v2") else [])
             cmp = compare(data, images, pairs)
+            if "N" in data:
+                cmp += compare(data, images, NOISE_COMPARISONS + ([("N", "none")] if split.startswith("v2") else []))
             for c in cmp:
                 c.update(setting=setting, split=split, n=len(images))
             all_cmp += cmp
             ref = per_image([r for r in others if r["split"] == split])
             table = []
-            for m in list(ref) + [m for m in ("default", "tuned", "none", "A", "B", "C", "C0", "D", "E0", "E", "EC0")
-                                  if m in data]:
+            for m in list(ref) + [m for m in ("default", "tuned", "none", "A", "B", "C", "C0", "D", "E0", "E", "EC0",
+                                              "N", "NC0") if m in data]:
                 src = ref if m in ref else data
                 vals = [float(np.mean([src[m][i][k] for i in images])) for k in METRICS]
                 table.append([m] + vals)
@@ -113,8 +118,11 @@ def run(workers):
         for g in gains:
             data = per_image([r for r in sweep if r["gain"] == g])
             images = sorted(data["tuned"])
-            for c in compare(data, images, [("E", "tuned"), ("E0", "default"), ("EC0", "C0"), ("EC0", "tuned")],
-                             ["SSIM", "LPIPS"]):
+            cmp = compare(data, images, [("E", "tuned"), ("E0", "default"), ("EC0", "C0"), ("EC0", "tuned")],
+                          ["SSIM", "LPIPS"])
+            if "N" in data:  # separate family, as above
+                cmp += compare(data, images, [("N", "tuned"), ("N", "E")], ["SSIM", "LPIPS"])
+            for c in cmp:
                 c.update(gain=g, n=len(images))
                 sweep_cmp.append(c)
                 rows_txt.append([g, f"{c['method']} - {c['reference']}", c["metric"], cell(c)])
@@ -129,7 +137,7 @@ def run(workers):
                 data = per_image(rows)
                 images = sorted(data["tuned"])
                 bright = {i: float(max_channel(load_pair(i)[0] / 255.0).mean()) for i in images}
-                for m in ("E", "E0", "EC0"):
+                for m in [m for m in ("E", "E0", "EC0", "N", "NC0") if m in data]:
                     for metric in ("SSIM", "LPIPS"):
                         gain = [data[m][i][metric] - data["tuned"][i][metric] for i in images]
                         rho, p = st.spearmanr(gain, [bright[i] for i in images])
@@ -144,12 +152,16 @@ def run(workers):
         # post hoc: the pipeline stopped after MSRCR of the RTV output (stage_ablation; the tune set
         # ranks the stages the same way, results/stage_ablation/log_tune.txt)
         stages = read_csv(RESULTS / "stage_ablation" / "per_image.csv")
+        fused = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
         short_cmp, rows_txt = [], []
         for split in ("eval15", "holdout", "v2real", "v2syn"):
             data = {}
             for r in stages:
-                if r["split"] == split and r["stage"] == "MSRCR" and r["method"] in ("tuned", "E"):
+                if r["split"] == split and r["stage"] == "MSRCR" and r["method"] in ("tuned", "E", "N"):
                     data.setdefault(f"MSRCR({r['method']})", {})[r["image"]] = r
+            for r in fused:  # N with the noise-aware fusion ratio (lowlight enhance --method pipeline-n)
+                if r["split"] == split and r["method"] == "N" and r["rule"] == "noise":
+                    data.setdefault("pipeline-n", {})[r["image"]] = r
             for r in others:
                 if r["split"] == split:
                     data.setdefault(r["method"], {})[r["image"]] = r
@@ -158,30 +170,86 @@ def run(workers):
             data["pipeline(tuned)"] = pipe["tuned"]
             data["pipeline(EC0)"] = pipe["EC0"]
             images = sorted(data["MSRCR(E)"])
-            pairs = [("MSRCR(E)", ref) for ref in ("MSRCR(tuned)", "MSRCR", "Zero-DCE", "LIME", "pipeline(tuned)",
-                                                    "pipeline(EC0)")]
-            for c in compare(data, images, pairs):
-                c.update(split=split, n=len(images))
-                short_cmp.append(c)
-                if c["metric"] in ("SSIM", "LPIPS", "LOE"):
-                    rows_txt.append([split, f"{c['method']} - {c['reference']}", c["metric"], cell(c)])
+            families = [[("MSRCR(E)", ref) for ref in ("MSRCR(tuned)", "MSRCR", "Zero-DCE", "LIME", "pipeline(tuned)",
+                                                       "pipeline(EC0)")],
+                        # added with variant N, as a separate Holm family
+                        [("MSRCR(N)", ref) for ref in ("MSRCR(E)", "MSRCR(tuned)", "MSRCR", "Zero-DCE", "LIME",
+                                                       "pipeline(tuned)", "pipeline-n")]]
+            for pairs in families:
+                for c in compare(data, images, pairs):
+                    c.update(split=split, n=len(images))
+                    short_cmp.append(c)
+                    if c["metric"] in ("SSIM", "LPIPS", "LOE"):
+                        rows_txt.append([split, f"{c['method']} - {c['reference']}", c["metric"], cell(c)])
         write_csv(d / "short_pipeline_comparisons.csv", short_cmp)
         print("\npost hoc: MSRCR of the RTV output (the pipeline's first stage) against other outputs "
               "(pipelines: ABC re-run)")
         print(format_table(["set", "comparison", "metric", "result"], rows_txt))
 
+        # SICE: real exposure changes of the same scene (results/sice, nothing tuned there)
+        sice_path = RESULTS / "sice" / "per_image.csv"
+        if sice_path.exists():
+            sice = read_csv(sice_path)
+            pipe = {}
+            for r in sice:
+                key = r["method"] if r["output"] != "MSRCR stage" else f"MSRCR({r['method']})"
+                pipe.setdefault(key, {})[r["image"]] = r
+            images = sorted(pipe["tuned"])
+            cmp = compare(pipe, images, [("default", "tuned"), ("E", "tuned"), ("N", "tuned"), ("N", "E"),
+                                          ("MSRCR(N)", "Zero-DCE"), ("MSRCR(N)", "MSRCR"), ("MSRCR(N)", "N")])
+            for c in cmp:
+                c.update(split="sice", n=len(images))
+            write_csv(d / "sice_comparisons.csv", cmp)
+            print(f"\nSICE ({len(images)} under-exposed shots): paired, ABC run per method")
+            print(format_table(["comparison", "metric", "result"],
+                               [[f"{c['method']} - {c['reference']}", c["metric"], cell(c)] for c in cmp]))
+            # within each scene: how much worse is the darkest kept shot than the brightest?
+            scenes = {}
+            for i in images:
+                scenes.setdefault(i.split("/")[1], []).append(i)
+            scenes = {k: sorted(v, key=lambda i: pipe["tuned"][i]["brightness"]) for k, v in scenes.items()
+                      if len(v) >= 2}
+            drop_rows = []
+            # two families per metric, Holm within each: the pipeline variants against the tuned fixed RTV,
+            # and the reference methods against the first stage with N (the lowlight command's default)
+            families = [("tuned", ("default", "E", "N")), ("MSRCR(N)", ("MSRCR", "HE", "LIME", "Zero-DCE"))]
+            for metric in ("SSIM", "LPIPS"):
+                sign = 1.0 if HIGHER_IS_BETTER[metric] else -1.0
+                drop = {m: [sign * (pipe[m][v[-1]][metric] - pipe[m][v[0]][metric]) for v in scenes.values()]
+                        for m in {m for ref, ms in families for m in (ref, *ms)}}
+                for ref, methods in families:
+                    block = []
+                    for m in methods:
+                        c = paired(drop[m], drop[ref], False)  # a smaller drop is better
+                        block.append({"metric": metric, "method": m, "reference": ref, "n_scenes": len(scenes),
+                                      "mean_drop": float(np.mean(drop[m])),
+                                      "reference_mean_drop": float(np.mean(drop[ref])), **c})
+                    for row, p_ in zip(block, holm([r["p"] for r in block])):
+                        row["p_holm"] = float(p_)
+                    drop_rows += block
+            write_csv(d / "sice_exposure_drop.csv", drop_rows)
+            print(f"\nSICE, {len(scenes)} scenes with two or more shots: quality lost from the brightest to the "
+                  "darkest shot (positive = worse when darker), method against a reference method")
+            print(format_table(["metric", "method", "reference", "mean drop", "reference's mean drop",
+                                "difference [CI]", "Holm p", "scenes with a smaller/larger drop"],
+                               [[r["metric"], r["method"], r["reference"], r["mean_drop"], r["reference_mean_drop"],
+                                 f"{r['mean_diff']:+.4f} [{r['ci_low']:+.4f}, {r['ci_high']:+.4f}]",
+                                 f"{r['p_holm']:.2g}", f"{r['wins']}/{r['losses']}"] for r in drop_rows]))
+
         # fusion: fixed t and oracle t against ABC
         fa = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
         fixed_t = json.loads((RESULTS / "fusion_analysis" / "selected.json").read_text())["fixed_t"]
         fa_cmp, rows_txt = [], []
-        for split in ("eval15", "holdout", "v2real", "v2syn"):
+        for split in ("eval15", "holdout", "v2real", "v2syn", "sice"):
             for m in fixed_t:
                 sel = [r for r in fa if r["split"] == split and r["method"] == m]
                 data = {}
                 for r in sel:
                     data.setdefault(r["rule"], {})[r["image"]] = r
+                if "ABC" not in data:
+                    continue
                 images = sorted(data["ABC"])
-                for rule in ("fixed", "oracle"):
+                for rule in [r for r in ("fixed", "noise", "oracle") if r in data]:
                     block = []
                     for metric in MAIN:
                         a = [data[rule][i][metric] for i in images]
@@ -196,3 +264,37 @@ def run(workers):
         write_csv(d / "fusion_comparisons.csv", fa_cmp)
         print(f"\nfusion: fixed t (tune-selected: {fixed_t}) and per-image oracle t against ABC (re-run, seed 0)")
         print(format_table(["set", "method", "comparison", "metric", "result"], rows_txt))
+
+        # the noise level of the inputs, and the per-image best t against it (why t should follow the noise)
+        noise_path = RESULTS / "fusion_analysis" / "noise.csv"
+        if noise_path.exists():
+            noise = {r["image"]: r for r in read_csv(noise_path)}
+            groups = {"tune": ("tune",), "LOL-v1 test": ("eval15", "holdout"), "LOL-v2 real": ("v2real",),
+                      "LOL-v2 synthetic": ("v2syn",), "SICE": ("sice",)}
+            levels = []
+            for name, splits_ in groups.items():
+                v = [r["noise"] for r in noise.values() if r["split"] in splits_]
+                if v:
+                    levels.append({"sets": name, "n": len(v), "median": float(np.median(v)),
+                                   "q25": float(np.percentile(v, 25)), "q75": float(np.percentile(v, 75))})
+            write_csv(d / "noise_levels.csv", levels)
+            print("\nnoise of the exposure-normalised input (lowlight.noise), per set")
+            print(format_table(["sets", "n", "median", "q25", "q75"],
+                               [[r["sets"], r["n"], r["median"], r["q25"], r["q75"]] for r in levels]))
+            best = {}
+            for r in read_csv(RESULTS / "fusion_analysis" / "curves.csv"):
+                k = (r["image"], r["method"])
+                if k not in best or r["SSIM"] > best[k]["SSIM"]:
+                    best[k] = r
+            corr = []
+            for m in ("tuned", "N"):
+                for name, splits_ in [*groups.items(), ("all", tuple(s for v in groups.values() for s in v))]:
+                    images = [i for (i, mm) in best if mm == m and i in noise and noise[i]["split"] in splits_]
+                    if len(images) < 3:
+                        continue
+                    rho, p = st.spearmanr([noise[i]["noise"] for i in images], [best[(i, m)]["t"] for i in images])
+                    corr.append({"method": m, "sets": name, "rho": float(rho), "p": float(p), "n": len(images)})
+            write_csv(d / "noise_vs_oracle_t.csv", corr)
+            print("\nSpearman rho of the per-image best t (max SSIM) with the input's noise level")
+            print(format_table(["method", "sets", "rho", "p", "n"],
+                               [[r["method"], r["sets"], r["rho"], f"{r['p']:.2g}", r["n"]] for r in corr]))
