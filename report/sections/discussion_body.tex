@@ -19,7 +19,12 @@ $\lambda$, LPIPS degrades about twice as fast as with E when the input gets dark
 images, captured like LOL's, the gains carry over without re-tuning. On its synthetic images they do
 not: those inputs are darkened copies of clean photographs, so their noise does not grow as their
 exposure drops, and normalising the exposure makes RTV smooth detail that is not noise. Exposure is a
-good proxy for the signal-to-noise ratio of real captures, not of every low-light image.
+good proxy for the signal-to-noise ratio of real captures, not of every low-light image. Measuring
+the noise of the normalised input instead (N) works on both kinds of input: it keeps E's gains on the
+real captures, where the two estimates agree, and smooths clean inputs little, which turns E's loss on
+synthetic LOL-v2 and SICE into a gain. On the cleanest inputs it still smooths more than nothing at
+all, and switching RTV off remains slightly better there; its estimate also fails on images that are
+mostly black (Section~\ref{sec:limitations}).
 
 \paragraph{SSIM and LPIPS disagree about how much to smooth.} On the tune set the best LPIPS is
 reached with less smoothing than the best SSIM, for fixed RTV (Figure~\ref{fig:sensitivity}) and for
@@ -33,21 +38,24 @@ fixed RTV on SSIM and clearly better on LPIPS.
 real low-light images MSRCR of a well-smoothed input is the best image the pipeline ever produces.
 The stages after it (HE, the bilateral gamma, the bilateral filter and the fusion with an equalised
 main layer) were designed to raise contrast and entropy, and they do: SD doubles. But they move the
-image away from the normal-light reference, by about 0.25 SSIM in total. A shorter pipeline, RTV with
-exposure normalisation followed by MSRCR, scores better on SSIM, LPIPS and NIQE than the full pipeline
-on real low-light images, and better on SSIM than every reference method we ran (it ties Zero-DCE on
-LPIPS on two of three real test sets), at about a tenth of the cost (no ABC, no second layer). It is not a finished method: it looks washed out, its LOE is high because MSRCR's
-local contrast normalisation reorders lightness, and on the synthetic set smoothing a clean input
-only removes detail. What it shows is that the later stages, which a contrast-based criterion
-favours, are where the pipeline loses fidelity; a colour and contrast correction designed against a
-full-reference criterion would be the natural replacement.
+image away from the normal-light reference, by about 0.25 SSIM in total on real captures. A shorter
+pipeline, RTV with exposure normalisation followed by MSRCR, scores better on SSIM, LPIPS and NIQE
+than the full pipeline on real low-light images, and better on SSIM than every reference method we
+ran (it ties Zero-DCE on LPIPS on two of three real test sets), at about a tenth of the cost (no ABC,
+no second layer). With N's smoothing the shorter pipeline beats the full one on every test set,
+including the clean ones, and it is the default of our tool. It is not a finished method: it looks
+washed out, its LOE is high because MSRCR's local contrast normalisation reorders lightness, and on
+clean inputs plain MSRCR and Zero-DCE are better still. What it shows is that the later stages, which
+a contrast-based criterion favours, are where the pipeline loses fidelity; a colour and contrast
+correction designed against a full-reference criterion would be the natural replacement.
 
 \paragraph{What this means for the original study.} Sun et al.\ chose their fitness and their
 evaluation from the same three statistics, SD, IE and AG, so the method was optimised and judged by a
 criterion that rewards contrast and amplified noise. Under that criterion the later stages look
 useful; under full-reference metrics they are harmful. The same holds for the fusion: ABC, which
 maximises the same statistics, gives the equalised main layer about half of the weight, while the
-ratio with the best SSIM on the tune set gives it 5 to 15\%. Two things
+ratio with the best SSIM on the tune set gives it 5 to 15\% (more on clean inputs, which a noise
+estimate partly predicts). Two things
 in the original study would have shown this: a full-reference metric on LOL, whose reference images
 were available, and the simple baselines (MSRCR alone) evaluated with it. We also note that all ten
 reported images come from LOL's training split, while the official test split was not used.

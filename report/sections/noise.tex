@@ -1,0 +1,205 @@
+\FloatBarrier
+\section{Following the noise level}\label{sec:noise}
+
+Two results of Section~\ref{sec:results} point to the same missing quantity. On the synthetic LOL-v2
+images, exposure normalisation made RTV smooth inputs that are not noisy, and the fusion ratio with
+the best SSIM is the opposite of the one that is best on real captures. In both cases what matters is
+how noisy the input is relative to its signal, which the exposure approximates for real captures
+only. This section measures the noise directly, uses it to set RTV's strength (variant N) and the
+fusion ratio, and tests both on a third dataset with several real exposures of every scene. N and the
+noise-aware ratio were designed after we had seen these test results, so they are not a blind test of
+the idea; their parameters were chosen on the tune set only, and the new dataset was used for no
+decision (third amendment in \texttt{docs/variants\_and\_protocol.md}).
+
+\subsection{A noise estimate}
+
+The $3 \times 3$ kernel of \citet{immerkaer1996noise},
+\begin{equation}
+K = \begin{pmatrix} 1 & -2 & 1 \\ -2 & 4 & -2 \\ 1 & -2 & 1 \end{pmatrix},
+\end{equation}
+is the difference of two discrete Laplacians and cancels locally linear image content; for
+independent noise of standard deviation $s$, its response has standard deviation $6s$. Immerkær
+averages the absolute response, which edges and texture inflate. We use the median absolute
+deviation instead, scaled to be consistent for Gaussian noise as in the wavelet noise estimate of
+\citet{donoho1994wavelet}, so that the minority of pixels on structure is ignored. Measured on the
+luminance $Y$ of the exposure-normalised input $I/c$ of Eq.~\eqref{eq:E},
+\begin{equation}
+\hat s(I) = \frac{1.4826}{6}\, \operatorname{median}\bigl|r - \operatorname{median}(r)\bigr|,
+\qquad r = K * Y(I/c),
+\label{eq:noise}
+\end{equation}
+is the noise of the input relative to a normally exposed signal. The unit tests check that it
+recovers the standard deviation of Gaussian noise on a flat image, that it is zero on a noiseless
+linear ramp and that, unlike the mean absolute response, it is not inflated by a dense pattern of
+small squares (\texttt{tests/test\_noise.py}).
+
+\subsection{Variant N: noise-aware RTV}
+
+N is variant E with $\lambda_0$ scaled by the noise level:
+\begin{equation}
+N(I) = c\; \mathrm{RTV}\!\left(I/c;\; \lambda_0\, f(\hat s),\ \sigma_0\right), \qquad
+f(\hat s) = \operatorname{clip}\!\left((\hat s / s_{\mathrm{ref}})^{\gamma},\ 1/100,\ 4\right),
+\label{eq:N}
+\end{equation}
+with $c$ as in Eq.~\eqref{eq:E} and $s_{\mathrm{ref}}$ the median of $\hat s$ over the tune images,
+so that N equals E for a typical tune image. Because $\hat s$ is measured after normalisation,
+$N(kI) = k\,N(I)$ still holds. A darker real capture is noisier after normalisation and is smoothed
+more; a clean input is barely smoothed: with $\gamma = 2$, an image with a sixth of the reference noise
+gets $\lambda_0/36$. We keep E's tuned $(\lambda_0, \sigma_0) = (0.003, 3)$ and choose only $\gamma \in
+\{1, 2\}$ on the tune set (frozen weights, mean SSIM). \textbf{N+C0} runs N inside the equal-weight
+multi-scale fusion with E+C0's $\rho = 3$; nothing else is re-tuned. N costs the same as E: the noise
+estimate is one $3 \times 3$ filter and a median.
+
+\subsection{A noise-aware fusion ratio}
+
+Section~\ref{sec:fusion} showed that the output depends on the fusion weights only through
+$t = w_1/(w_1 + w_2)$. We set $t$ from the same noise estimate,
+\begin{equation}
+t(\hat s) = \operatorname{clip}\!\left(a + b \ln(\hat s / s_{\mathrm{ref}}),\ 0,\ 1\right),
+\label{eq:tnoise}
+\end{equation}
+rounded to the 0.05 grid of the $t$ sweeps. For each method, $a \in \{0, 0.05, \dots, 1\}$ and
+$b \in \{0, -0.05, \dots, -0.6\}$ maximise the mean SSIM on the tune images, read from their SSIM($t$)
+curves; $b \le 0$ gives noisier inputs more of the smoothed compensation layer. A fixed $t$ is the
+special case $b = 0$, so on the tune set the rule can only match or beat the fixed ratio.
+
+\subsection{N on LOL and LOL-v2}\label{sec:res-n}
+
+On the tune set, $\gamma = 2$ is selected, but by a small margin (Table~\ref{tab:tuneN}): mean SSIM
+0.4859 against 0.4858 for $\gamma = 1$ and 0.4855 for E. This is expected, since $s_{\mathrm{ref}}$ is
+the tune set's median noise level and N departs from E only for images far from it.
+
+\input{tables/tune_n.tex}
+
+\paragraph{LOL.} N behaves like E on the LOL test sets (Tables~\ref{tab:lol_means_rerun}
+and~\ref{tab:lol_paired_rerun}). With ABC re-run, N has SSIM 0.5206 and LPIPS 0.3767 on
+\texttt{eval15} (E: 0.5207 and 0.3783) and 0.5148 and 0.4416 on holdout (E: 0.5160 and 0.4414). N+C0 has
+the lowest LPIPS of every version of the pipeline, 0.3736 on \texttt{eval15} and 0.4388 on holdout.
+In the exposure sweep (Section~\ref{sec:res-sweep}) N also behaves like E: making the inputs four times
+darker (gain 2 to 0.5) worsens its LPIPS by 0.021, against 0.020 for E and 0.048 for the tuned fixed RTV.
+
+\paragraph{LOL-v2.} On the synthetic images, where E failed, N removes most of the loss
+(Tables~\ref{tab:v2_means_rerun} and~\ref{tab:v2_paired_rerun}). With ABC run per method, N's LPIPS is
+0.3335, against 0.3619 for E and 0.3515 for the tuned fixed RTV (N is better than the tuned fixed RTV on
+77 of 100 images, E on 23); N+C0 reaches 0.3319 (81 of 100). Switching RTV off is still best on LPIPS
+(0.3177): N closes about half of the gap between the tuned fixed RTV and no smoothing. Its SSIM is level
+with no RTV and higher than that of the tuned fixed RTV and E (N 0.7276, N+C0 0.7298, no RTV 0.7282,
+tuned 0.7220, E 0.7178). With the paper's weights frozen, N and N+C0 have the highest SSIM of all
+versions of the pipeline on this set (0.7361 and 0.7371, no RTV 0.7341). On the real images N keeps
+E's gains: LPIPS 0.4285 for N (better than the tuned fixed RTV on 77 of 91 images) and 0.4219 for N+C0
+(87 of 91), against 0.4235 for E (69 of 91).
+
+\subsection{SICE: real exposures of the same scenes}\label{sec:res-sice}
+
+LOL and LOL-v2 have one low-light shot per scene. SICE \citep{cai2018sice} has several real exposures
+of each scene and a reference fused from a well-exposed series, so it tests the exposure analysis
+without scaling stored 8-bit images. We use the 47 scenes of its Part~1 test split (from a pinned copy
+of the dataset, every file's hash checked), area-downscaled to a 600-pixel long side, LOL's size. The
+file names do not order the exposures reliably and some ``low'' shots are over-exposed, so before
+running any method we fixed a rule from brightness alone: a shot is kept when its mean
+$\max(R, G, B)$ is below half that of its scene's reference. This keeps 115 shots in 47 scenes (44 with
+two or more), with mean $\max(R, G, B)$ from 0.019 to 0.300 (median 0.140; LOL's inputs: 0.06 to
+0.07). No setting was tuned on SICE.
+
+Downscaling by a factor of 3 to 10 (median 9) averages out most of the sensor noise, and the shots are
+JPEG files, so they are much cleaner than LOL's: the median of $\hat s$ is 0.0067, close to the synthetic
+LOL-v2 images (0.0055) and a fifth of LOL's. N therefore smooths them much less than E (the median
+factor $f(\hat s)$ is 0.047).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{\figdir/sice.pdf}
+\caption{SICE: mean SSIM and LPIPS by the exposure of the shot, in quarters of the 115 shots (median
+mean $\max(R, G, B)$ 0.055 to 0.227). Pipelines with ABC run per method.}
+\label{fig:sice}
+\end{figure}
+
+\input{tables/sice.tex}
+
+Table~\ref{tab:sice} gives the means and Figure~\ref{fig:sice} splits them by the shots' exposure.
+Within the pipeline, N is the best version: against the tuned fixed RTV, SSIM rises by 0.014 (better on
+88 of 115 shots) and LPIPS falls by 0.040 (better on 105), while E does not differ significantly from
+the tuned fixed RTV (Holm $p = 0.58$ for SSIM, 0.19 for LPIPS). The pipeline's first stage with N is
+better than its full pipeline by SSIM (+0.052, 91 of 115), LPIPS (−0.069, 103 of 115) and NIQE (−0.46),
+but its LOE is higher by 181. Two reference methods do better on these clean inputs: MSRCR of the input
+without any smoothing has a higher SSIM than the first stage with N (0.735 against 0.718; the first
+stage is better on 46 shots, worse on 67) and a lower LPIPS (0.271 against 0.291), and Zero-DCE has the
+lowest LPIPS (0.245) and an LOE of 213 against 664. As on the synthetic LOL-v2 images, the less noisy
+the input, the less RTV has to contribute.
+
+\paragraph{Exposure.} Every method loses quality as the shot gets darker, but not equally
+(Figure~\ref{fig:sice}). In the darkest quarter of the shots, whose exposure is close to LOL's, the
+first stage with N has the lowest LPIPS of all methods (0.402; MSRCR 0.407, Zero-DCE 0.458) and
+Zero-DCE's SSIM drops to 0.364, against 0.611 for the first stage. Within a scene, from its brightest to
+its darkest kept shot (44 scenes, a median exposure ratio of 1.74), the RTV pipelines lose 0.060 to
+0.073 SSIM and MSRCR-based outputs about 0.08, while Zero-DCE loses 0.208, LIME 0.137 and HE 0.117
+(Table~\ref{tab:sice_drop}). Against the tuned fixed RTV, E has the smallest drop in LPIPS (0.051
+against 0.073), in line with the exposure sweep of Section~\ref{sec:res-sweep}; N's lies between the
+two (0.064).
+
+\input{tables/sice_drop.tex}
+\input{tables/sice_photos.tex}
+
+\FloatBarrier
+\subsection{The noise-aware fusion ratio}\label{sec:res-tnoise}
+
+Figure~\ref{fig:noise}a shows the noise estimate per set. The two groups found in
+Section~\ref{sec:res-v2} separate cleanly: LOL and LOL-v2 real have a median $\hat s$ of 0.031 to
+0.042, LOL-v2 synthetic and SICE 0.0055 and 0.0067. The per-image best $t$ follows the noise level
+across all 461 tune and test images (Spearman $\rho = -0.74$ for N's layers, Figure~\ref{fig:noise}b)
+and within LOL ($-0.70$ on the tune set, $-0.54$ on the test sets), but only weakly within the clean
+sets ($-0.21$ on LOL-v2 synthetic, $+0.03$ on SICE) and not within LOL-v2 real ($-0.09$). Much of the
+relation is between datasets.
+
+Fitted on the tune set, the rule for N's layers is $t = \operatorname{clip}(0.10 - 0.15
+\ln(\hat s/s_{\mathrm{ref}}), 0, 1)$, with tune SSIM 0.6445 against 0.6384 for the fixed ratio and 0.6555
+for the per-image oracle. Table~\ref{tab:fusion} gives its test results. On the real LOL-type images
+it keeps the fixed ratio's gain over ABC (SSIM +0.09 to +0.13) and on LOL lowers LPIPS further
+(holdout: 0.391 against 0.403 for the fixed ratio and 0.442 for ABC). On the clean sets it predicts
+$t \approx 0.35$ and recovers 83 to 84\% of the SSIM the fixed ratio loses against ABC (LOL-v2
+synthetic: 0.713 against 0.642 fixed and 0.728 with ABC; SICE: 0.655 against 0.602 and 0.666), but
+stays 0.01 to 0.015 below ABC there. The tune set's noise levels span 0.005 to 0.085, so the rule
+extrapolates to the clean sets, whose best $t$ is 0.6 to 0.8. For the tuned fixed RTV, whose fitted
+slope is steeper ($b = -0.20$), the rule beats ABC on both clean sets (SSIM 0.733 against 0.722 on
+LOL-v2 synthetic, 0.659 against 0.652 on SICE). A single noise-aware rule therefore comes close to the
+better of ABC and the fixed ratio on every test set, without ABC's search, but on clean inputs it does
+not reach the per-image oracle.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=0.95\linewidth]{\figdir/noise.pdf}
+\caption{(a) Noise estimate $\hat s$ (Eq.~\ref{eq:noise}) of the inputs of every set; the two SICE
+shots with $\hat s = 0$ (Section~\ref{sec:limitations}) are drawn at $10^{-4}$. (b) The per-image $t$
+with the best SSIM for N's layers against $\hat s$ (jittered vertically by up to 0.012), with the rule
+fitted on the tune set.}
+\label{fig:noise}
+\end{figure}
+
+\subsection{A command-line tool}\label{sec:tool}
+
+The code is packaged as an installable Python library with a command-line front end. The command
+\texttt{lowlight enhance photo.jpg -o out.png} runs one of eight methods (Table~\ref{tab:command}):
+the reproduced pipeline with the paper's and with the tuned RTV setting (ABC, seed 0), the pipeline
+with N and the noise-aware ratio, its first stage alone, and the four reference methods. Larger inputs
+are area-downscaled to a 600-pixel long side by default, the size at which every setting was chosen,
+since RTV's window is measured in pixels. \texttt{lowlight metrics} scores an output with the
+metrics of Section~\ref{sec:metrics}.
+
+The default method was chosen by a rule fixed before the results it depends on were computed: of
+the two methods built on N, the one with the higher mean SSIM on the tune images. The first stage
+alone (0.755) beat the full pipeline with the noise-aware ratio (0.645). The rule was set after the
+stage ablation had shown the first stage scoring well on the test sets, so the choice is not blind
+to test data. E's first stage, which was not a candidate, scores slightly higher on the tune images
+(0.759) and on the real test sets (Table~\ref{tab:ablation}), but much lower on the clean ones (SICE:
+0.626 against 0.718). Run through the installed package on all 421 test images, the default
+reproduces the experiments' outputs exactly (largest SSIM difference 0; \texttt{results/final}).
+
+\input{tables/command.tex}
+
+Table~\ref{tab:command} compares the eight methods on the four test collections. The default has the
+best SSIM, LPIPS and NIQE on the LOL test sets and the best SSIM on LOL-v2 real, and it costs 2.2 s per
+image against 26 s for the reproduced pipeline. It is not the best method everywhere. Zero-DCE has the
+best LPIPS on LOL-v2 real and on both clean collections; on the clean collections plain MSRCR, and on
+LOL-v2 synthetic also Zero-DCE and LIME, have a higher SSIM; and the default's LOE is high on every set
+(326 to 664, against 150 to 213 for Zero-DCE). On real low-light captures, the two LOL collections,
+it is the closest to the references by SSIM of all eight methods.

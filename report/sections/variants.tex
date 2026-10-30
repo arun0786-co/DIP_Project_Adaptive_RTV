@@ -11,8 +11,9 @@ fixed RTV; C, C0 and D need three RTV solves.
 \centering
 \input{diagrams/variants.tex}
 \caption{The RTV variants. A and B replace the constant $\lambda$ by a per-pixel map; C, C0 and D
-fuse three RTV outputs; E normalises the input's exposure (Section~\ref{sec:variantE}).
-Highlighted boxes are where each variant departs from fixed RTV.}
+fuse three RTV outputs; E normalises the input's exposure (Section~\ref{sec:variantE}); N also
+scales $\lambda_0$ by the input's noise level (Section~\ref{sec:noise}). Highlighted boxes are where
+each variant departs from fixed RTV.}
 \label{fig:variants}
 \end{figure}
 
@@ -42,3 +43,7 @@ not in the proposal: it follows from the parameter sweep and the analysis of
 Section~\ref{sec:exposure}, and it was added before any of its test-set results were computed.
 Where A redistributes $\lambda$ within an image and keeps its log-average, E sets the overall level
 of $\lambda$ per image.
+
+\paragraph{N: noise-aware E.} Defined in Section~\ref{sec:noise}. It was added last, after E's
+results on LOL-v2: it scales E's $\lambda_0$ by the noise level of the normalised input, so that a
+clean input is barely smoothed.

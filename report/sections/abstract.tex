@@ -4,18 +4,21 @@ variation (RTV) smoothing, multi-scale Retinex with colour restoration (MSRCR), 
 equalisation and edge-preserving filters, and fuses two layers with weights found by an artificial
 bee colony (ABC) search; it was evaluated with three no-reference statistics on ten images. We
 reimplement it from scratch, recover the paper's test images and metric conventions exactly, and
-reproduce its statistics within 5\% (SD), 1\% (IE) and 12\% (AG). Evaluated against the references of
-115 held-out LOL images and 191 LOL-v2 images with paired tests, the pipeline shows four things.
-First, RTV is not invariant to exposure: scaling an image by $c$ is equivalent to dividing $\lambda$ by
-$c^2$, so the default $\lambda = 0.01$ over-smooths low-light inputs, and a ten times smaller
-$\lambda$ improves LPIPS on 96 to 100\% of the LOL test images. Normalising the exposure before RTV, at
-no cost, recovers almost all of this gain without any tuning and, tuned, lowers LPIPS by a further
-0.020 to 0.025
-on LOL and on LOL-v2's real images; on its synthetic images, darkened copies of clean photographs, any
-smoothing hurts. Second, of the adaptive variants planned in our proposal, only equal-weight
-multi-scale fusion helps, and only slightly. Third, on real low-light images the pipeline's first
-stage, MSRCR of the RTV output, is closer to the reference than its final output by SSIM and LPIPS;
-the later stages, which the paper's statistics reward, cost about 0.25 SSIM. Fourth, on such images
-the ABC search, 90\% of the run time, can be replaced by one fusion ratio chosen on the tuning images,
-which raises SSIM by 0.07 to 0.13.
+reproduce its statistics within 5\% (SD), 1\% (IE) and 12\% (AG). Evaluated with paired tests against
+the references of 115 held-out LOL images, 191 LOL-v2 images and 115 real under-exposed shots of
+SICE, the pipeline shows four things. First, RTV is not invariant to exposure: scaling an image by $c$
+is equivalent to dividing $\lambda$ by $c^2$, so the default $\lambda = 0.01$ over-smooths low-light
+inputs. Normalising the exposure before RTV recovers the gain of tuning $\lambda$ without any tuning,
+but assumes that darker inputs are noisier. Scaling $\lambda$ also by a robust estimate of the
+normalised input's noise (variant N) keeps the LPIPS gain on real LOL images (−0.022 to −0.024 against
+a tuned fixed $\lambda$) and turns the loss on clean inputs into a gain (−0.018 on synthetic LOL-v2,
+−0.040 on SICE). Second, of the adaptive variants planned in our proposal, only equal-weight
+multi-scale fusion helps, and only slightly. Third, the pipeline's first stage, MSRCR of the RTV
+output, is closer to the reference than its final output; with N this holds by SSIM and LPIPS on every
+test set, and the later stages, which the paper's statistics reward, cost 0.03 to 0.24 SSIM. Fourth,
+the ABC search, 90\% of the run time, can be replaced by a fusion ratio set from the same noise
+estimate, which raises SSIM by 0.09 to 0.13 on real low-light images and stays within 0.015 of ABC on
+clean ones. We release the code as a command-line tool. Its default, the first stage with N, chosen
+on the tuning images, takes 2.2 s per image and has the highest SSIM of the eight methods it offers on
+real low-light captures, but a high lightness-order error and a washed-out look.
 \end{abstract}

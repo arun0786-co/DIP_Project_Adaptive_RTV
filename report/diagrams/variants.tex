@@ -31,5 +31,16 @@
   \node[io, right=of e_mul] (e_out) {$S$};
   \draw[arr] (e_in) -- (e_c); \draw[arr] (e_c) -- (e_div); \draw[arr] (e_div) -- (e_rtv);
   \draw[arr] (e_rtv) -- (e_mul); \draw[arr] (e_mul) -- (e_out);
-  \node[note, below=2mm of e_rtv] {equal to RTV$(c^2\lambda_0,\ \sigma_0)$ with $\varepsilon$ and $\varepsilon_s$ multiplied by $c$};
+  \node[note, below=2mm of e_rtv] (e_note) {equal to RTV$(c^2\lambda_0,\ \sigma_0)$ with $\varepsilon$ and $\varepsilon_s$ multiplied by $c$};
+  % N: noise-aware E
+  \node[note, anchor=west, font=\footnotesize] (ln) at ([yshift=-5mm]e_note.south -| la.west) {\textbf{N}: noise-aware E (added after the LOL-v2 results)};
+  \node[io, below=6mm of ln.south west, anchor=north west] (n_in) {$I$};
+  \node[blk, right=8mm of n_in] (n_div) {$I / c$, $c$ as in E};
+  \node[blk, right=of n_div] (n_s) {$\hat s$ = noise std of $I / c$};
+  \node[hot, right=of n_s] (n_rtv) {RTV$(\lambda_0 f(\hat s),\ \sigma_0)$ of $I / c$};
+  \node[blk, right=of n_rtv] (n_mul) {$\times\, c$};
+  \node[io, right=of n_mul] (n_out) {$S$};
+  \draw[arr] (n_in) -- (n_div); \draw[arr] (n_div) -- (n_s); \draw[arr] (n_s) -- (n_rtv);
+  \draw[arr] (n_rtv) -- (n_mul); \draw[arr] (n_mul) -- (n_out);
+  \node[note, below=2mm of n_rtv] {$f(\hat s) = \mathrm{clip}\big((\hat s / s_{\mathrm{ref}})^{\gamma},\ 1/100,\ 4\big)$, $s_{\mathrm{ref}}$ = median $\hat s$ of the tune images};
 \end{tikzpicture}

@@ -16,8 +16,8 @@ to 0.003 below that of the tuned fixed RTV at every gain.
 \centering
 \includegraphics[width=0.95\linewidth]{\figdir/exposure_sweep.pdf}
 \caption{The pipeline on the 115 LOL test inputs multiplied by a gain before processing (frozen
-fusion weights). Fixed-parameter RTV is tuned for gain 1; the exposure-normalised variants (blue)
-adapt to the gain. Exact values are in Table~\ref{tab:sweep}.}
+fusion weights). Fixed-parameter RTV is tuned for gain 1; the exposure-normalised variants and N
+(blue) adapt to the gain. Exact values are in Table~\ref{tab:sweep}.}
 \label{fig:sweep}
 \end{figure}
 
@@ -101,7 +101,7 @@ the paper's fitness and evaluation reward. The ranking of the stages is the same
 been made without test data; we noticed it on the test sets first and report it as a post-hoc
 finding. It has two weaknesses. Its LOE is high: MSRCR rearranges local lightness, and on the real
 images every MSRCR-based output has an LOE of about 500 to 650, against about 150 to 180 for
-Zero-DCE. And it looks washed out (Figure~\ref{fig:firststage}): MSRCR's colour restoration
+Zero-DCE. And it looks washed out (Figure~\ref{fig:qual_eval15}, last panel): MSRCR's colour restoration
 desaturates the image and RTV flattens fine texture, so the image is close to the reference in
 structure and noise level, which SSIM and LPIPS measure, but not in colour saturation or contrast.
 The later stages restore contrast and saturation and overshoot. The full-reference metrics favour the
@@ -114,15 +114,6 @@ smooth, is the pipeline's best image (0.757). Exposure normalisation assumes tha
 noisier relative to its signal, which holds for real captures but not for this synthetic set.
 
 \input{tables/ablation.tex}
-
-\begin{figure}[tbp]
-\photopair[0.42]{\figdir/photos/first_eval15_669_msrcr_E.jpg}{(a) the pipeline's first stage: MSRCR of E's RTV output (SSIM 0.808, LPIPS 0.273)}{\figdir/photos/first_eval15_669_final_E.jpg}{(b) the pipeline's final output with E (SSIM 0.556, LPIPS 0.375)}\\[3pt]
-\photopair[0.42]{\figdir/photos/qual_eval15_669_reference.jpg}{(c) normal-light reference}{\figdir/photos/qual_eval15_669_Zero-DCE.jpg}{(d) Zero-DCE (SSIM 0.567, LPIPS 0.376)}
-\caption{\texttt{eval15}/669, the image of Figure~\ref{fig:qual_eval15}. The first stage (a) matches
-the reference's structure and is nearly free of noise, which SSIM and LPIPS reward, but it is washed
-out; the later stages (b) restore contrast and saturation and overshoot.}
-\label{fig:firststage}
-\end{figure}
 
 \FloatBarrier
 \subsection{Is the ABC search needed?}\label{sec:fusion}
@@ -148,9 +139,10 @@ but not to the synthetic set. There the best ratio is the opposite one: the per-
 about 0.77 of the weight on the main layer (SSIM 0.78), because histogram equalisation without
 smoothing works well on clean inputs (Table~\ref{tab:ablation}), and the fixed ratio is 0.09 to 0.14
 SSIM worse than ABC, which itself lands between the two (mean $t$ 0.37 to 0.46) and 0.05 to 0.06
-below the oracle. On real low-light images the ABC search, which takes 24.0 of the 26.6 seconds the
+below the oracle. On real low-light images the ABC search, which takes 23.8 of the 26.0 seconds the
 pipeline spends on an image, can be replaced by a constant; across datasets the right ratio depends
 on how noisy the input is, which neither a constant nor the paper's fitness measures.
+Section~\ref{sec:noise} sets the ratio from an estimate of the noise level.
 
 \begin{figure}[tbp]
 \centering
@@ -176,12 +168,13 @@ line the single $t$ chosen on the tune set. (b) Per-image SSIM with the fixed $t
 \subsection{Cost}\label{sec:res-cost}
 
 Figure~\ref{fig:runtime} gives single-process timings on a $400 \times 600$ image. A per-pixel
-$\lambda$ (A, B) and the exposure normalisation (E0, E) cost the same as fixed RTV, 1.8 to 1.9 s,
-because they only rescale the edge weights or the input of the same sparse solve; the three-scale
-variants (C, C0, D, E+C0) need three solves and take 5.3 to 5.8 s. The rest of the pipeline takes
-0.8 s (main layer 0.11 s, compensation layer after RTV 0.66 s) and the ABC search 24.0 s for 9,048
-fitness evaluations, 90\% of the 26.6 s the pipeline spends on an image. With a fixed fusion ratio
-the pipeline takes about 2.6 s, and stopped after its MSRCR stage (0.46 s) about 2.3 s.
+$\lambda$ (A, B), the exposure normalisation (E0, E) and the noise-aware variant N (Section~\ref{sec:noise})
+cost the same as fixed RTV, 1.8 to 1.9 s, because they only rescale the edge weights or the input of
+the same sparse solve; the three-scale variants (C, C0, D, E+C0, N+C0) need three solves and take 5.3
+to 5.7 s. The rest of the pipeline takes 0.8 s (main layer 0.12 s, compensation layer after RTV
+0.68 s) and the ABC search 23.8 s for 9,048 fitness evaluations, about 90\% of the 26.0 s the pipeline
+spends on an image end to end. Without ABC, the pipeline with N and a fusion ratio set from the noise
+level takes 2.5 s, and its first stage alone (MSRCR takes 0.48 s) 2.2 s (Table~\ref{tab:command}).
 
 \begin{figure}[tbp]
 \centering
@@ -195,13 +188,14 @@ the pipeline takes about 2.6 s, and stopped after its MSRCR stage (0.46 s) about
 \subsection{Qualitative results}\label{sec:res-qual}
 
 Figures~\ref{fig:qual_eval15} and~\ref{fig:qual_eval15_crop} show one \texttt{eval15} image, chosen
-as the image with the median SSIM difference between E and the tuned fixed RTV, so that it is typical
+as the image with the median SSIM difference between N and the tuned fixed RTV, so that it is typical
 rather than favourable; Appendix~\ref{app:qual} shows one real and one synthetic LOL-v2 image chosen
-by the same rule. With the paper's setting the output carries washed-out colours and blotchy noise
-in the dark floor region. The tuned fixed RTV, E and E+C0 look alike at full size, in line with their
-small metric differences; in the crops E keeps slightly more texture on the lane. All pipeline
-variants leave the darkest region (the pins at the end of the lane) almost black and saturate the
-colours, the signature of MSRCR followed by HE. LIME and Zero-DCE recover the pins but amplify the
-noise there.
+by the same rule. With the paper's setting the output is over-smoothed: the drawing on the cabinet
+door fades and the books behind the glass merge into blotches. The tuned fixed RTV, E and N keep the
+drawing and look alike at full size, in line with their small metric differences; in the crops N
+keeps slightly more texture on the book spines, with some grain. All pipeline variants saturate the
+colours, with a blue cast behind the glass, the signature of MSRCR followed by HE. Zero-DCE keeps
+natural colours but stays dim and grainy. The pipeline's first stage alone is pale and flat but keeps
+the structure of the shelves; it has the highest SSIM on this image (0.765).
 
 \input{tables/qual_eval15.tex}
