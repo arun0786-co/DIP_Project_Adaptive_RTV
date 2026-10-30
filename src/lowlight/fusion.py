@@ -81,6 +81,19 @@ class FusionObjective:
         return float((sd + ie + ag) / 3.0)
 
 
+def ratio_weights(t):
+    """the point of the [0, 1]^2 weight box's edge with w1 / (w1 + w2) = t; with the
+    "normalize" correction the output is then t M + (1 - t) C."""
+    return (1.0, (1.0 - t) / t) if t >= 0.5 else (t / (1.0 - t), 1.0)
+
+
+def noise_aware_ratio(noise, a, b, s_ref):
+    """t = clip(a + b ln(noise / s_ref), 0, 1), rounded to the 0.05 grid it was fitted on
+    (experiments.fusion_analysis): noisier inputs take more of the smoother compensation layer."""
+    t = float(np.clip(a + b * np.log(max(noise, 1e-6) / s_ref), 0.0, 1.0))
+    return round(round(t / 0.05) * 0.05, 2)
+
+
 def fuse(main, comp, weights, correction="normalize"):
     """final output for weights (w1, w2).
 

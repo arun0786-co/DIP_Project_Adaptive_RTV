@@ -118,6 +118,12 @@ def exposure_normalised(img, lam, sigma, spread=None, stat="mean", ref=EXPOSURE_
     return c * rtv(img / c, lam, sigma)
 
 
+def normalised_noise_std(img):
+    """noise standard deviation of an h x w x 3 image in [0, 1] after exposure
+    normalisation: the level variant N and the noise-aware fusion ratio use."""
+    return noise_std(img / exposure_scale(img))
+
+
 def noise_lambda_scale(img, sigma_ref, gamma=2.0, clip=NOISE_CLIP):
     """variant N's multiplier of lambda for an (exposure-normalised) image."""
     return float(np.clip((max(noise_std(img), 1e-6) / sigma_ref) ** gamma, *clip))
