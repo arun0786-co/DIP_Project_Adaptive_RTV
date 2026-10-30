@@ -7,43 +7,98 @@ replace it with illumination-adaptive, texture-adaptive, multi-scale and combine
 evaluated on LOL against the paper's setting and a grid-tuned fixed setting.
 
 After the proposal's study we added an exposure-normalised RTV (variant E, from a scaling law of
-RTV), a cross-dataset test on LOL-v2, an input-exposure sweep, reference methods (HE, MSRCR, LIME,
-Zero-DCE), a stage-by-stage ablation and a test of whether the ABC search is needed. The full
-write-up is `report/report.pdf`; `report/walkthrough.pdf` explains every step in plain language.
+RTV), a noise-aware RTV (variant N) and a fusion ratio set from the same noise estimate, a
+cross-dataset test on LOL-v2, a test on real exposures of the same scenes (SICE), an input-exposure
+sweep, reference methods (HE, MSRCR, LIME, Zero-DCE), a stage-by-stage ablation and a test of whether
+the ABC search is needed. The code is packaged as a command, `lowlight`, that runs every method on
+your own images. The full write-up is `report/report.pdf`; `report/walkthrough.pdf` explains every
+step in plain language.
 
 Every algorithm is implemented here with NumPy: RTV, histogram equalization, the bilateral
 filter, the guided and weighted guided filters, SSR/MSR/MSRCR, the bilateral gamma correction,
-ABC, PSNR, SSIM, NIQE (port of the official release, with its pristine model), LOE and the
-paper's SD/IE/AG. Libraries are used for the sparse LU solve of RTV's linear system
+ABC, the noise estimate, PSNR, SSIM, NIQE (port of the official release, with its pristine model),
+LOE and the paper's SD/IE/AG. Libraries are used for the sparse LU solve of RTV's linear system
 (`scipy.sparse`), statistics tests (`scipy.stats`), image I/O (Pillow), plots (matplotlib), checks
-in the tests (`scipy.ndimage`, `skimage`), and LPIPS, a learned metric that needs the authors'
-`lpips` package and weights.
+in the tests (`scipy.ndimage`, `skimage`), Zero-DCE (PyTorch, the authors' weights) and LPIPS, a
+learned metric that needs the authors' `lpips` package and weights.
 
-## Setup
+## Using the `lowlight` command
+
+```text
+git clone https://github.com/arun0786-co/DIP_Project_Adaptive_RTV.git && cd DIP_Project_Adaptive_RTV
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -e .              # numpy, scipy, pillow
+uv pip install --python .venv/bin/python -e ".[learned]"   # optional: torch, for zero-dce and LPIPS
+sh tools/download_zero_dce.sh                               # optional: the Zero-DCE weights
+```
+
+```text
+.venv/bin/lowlight enhance photo.jpg -o photo_out.png            # the default method, msrcr-n
+.venv/bin/lowlight enhance photos/ -o out/ --method pipeline-n   # every image in a folder
+.venv/bin/lowlight methods                                       # list the methods
+.venv/bin/lowlight metrics out.png --reference normal.png --input photo.jpg
+```
+
+From Python, `lowlight.api.enhance` takes and returns an h x w x 3 uint8 RGB array:
+
+```python
+from lowlight.api import enhance
+from lowlight.cli import load
+
+out = enhance(load("photo.jpg"))                  # load() downscales to a 600 px long side
+out = enhance(load("photo.jpg"), method="sun2022")
+```
+
+The methods, with their time for one 600 x 400 image (one process, M4 Pro) and their mean scores on
+the 115 LOL test images and the 115 SICE shots (`report/tables/command.tex`, all four test sets):
+
+| method | what it runs | s / image | LOL SSIM | LOL LPIPS | SICE SSIM | SICE LPIPS |
+|---|---|---|---|---|---|---|
+| `msrcr-n` (default) | noise-aware RTV (N), then MSRCR: the pipeline's first stage | 2.2 | 0.753 | 0.324 | 0.718 | 0.291 |
+| `pipeline-n` | the full pipeline with N; fusion ratio from the noise level, no ABC | 2.5 | 0.643 | 0.389 | 0.655 | 0.365 |
+| `sun2022` | Sun et al. (2022) as reproduced: RTV (0.01, 3), ABC | 26.0 | 0.495 | 0.497 | 0.632 | 0.426 |
+| `sun2022-tuned` | the same with RTV (0.001, 0.5), tuned on LOL | 25.9 | 0.512 | 0.457 | 0.652 | 0.400 |
+| `he` | histogram equalization of each channel | < 0.1 | 0.383 | 0.555 | 0.647 | 0.361 |
+| `msrcr` | MSRCR (Jobson et al. 1997) of the input | 0.4 | 0.569 | 0.461 | 0.735 | 0.271 |
+| `lime` | LIME (Guo et al. 2017), without its denoising step | 0.4 | 0.402 | 0.490 | 0.644 | 0.273 |
+| `zero-dce` | Zero-DCE (Guo et al. 2020), the authors' weights | 0.4 | 0.508 | 0.418 | 0.645 | 0.245 |
+
+- The default was chosen on the 40 LOL tune images, by a rule fixed beforehand (the higher mean SSIM
+  of the two methods built on N). On real low-light captures (LOL, LOL-v2 real) it is the closest to
+  the references by SSIM of all eight methods. It looks washed out and its lightness-order error is
+  high; on clean inputs (SICE, synthetic LOL-v2) plain `msrcr` and `zero-dce` do better.
+- Inputs larger than 600 px on the long side are area-downscaled first, because every setting was
+  chosen at LOL's size and RTV's window is in pixels. `--max-side 0` keeps the full size (slow: RTV
+  solves a sparse system per channel).
+- Install in editable mode (`-e`) as above: the Zero-DCE weights (`data/weights/`) and the LPIPS cache
+  (`data/torch_cache/`) are looked up in the repository.
+- Run through the package, the default reproduces the scores of the study exactly on all 421 test
+  images (`results/final/log.txt`).
+
+## Reproducing the study
 
 ```text
 uv venv --python 3.11 .venv            # or python -m venv .venv
-uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python -r requirements.txt     # pinned versions
+uv pip install --python .venv/bin/python -e .
 sh tools/download_lol.sh               # LOL (347 MB) into data/lol_dataset, sha256 checked
 .venv/bin/python tools/download_lolv2_test.py   # LOL-v2 test folders only (117 MB) into data/lolv2
+.venv/bin/python tools/download_sice_test.py    # SICE Part 1 test scenes (244 MB) into data/sice, pinned, sha256 checked
 sh tools/download_zero_dce.sh          # Zero-DCE weights (320 kB) into data/weights, sha256 checked
 ```
 
 The first LPIPS call downloads AlexNet weights (233 MB) into `data/torch_cache/`.
 
-## Running
-
 All commands run from the repository root, in this order. Each writes tables, logs and figures
 to `results/<experiment>/`; times are for a 12-core M4 Pro.
 
 ```text
-.venv/bin/python -m unittest discover -s tests -v                           # 57 tests, ~3 s
+.venv/bin/python -m unittest discover -s tests -v                           # 79 tests, ~4 s
 .venv/bin/python src/run_experiments.py --experiment reproduce_paper10       # ~6 min
 .venv/bin/python src/run_experiments.py --experiment baseline                # ~33 min
 .venv/bin/python src/run_experiments.py --experiment grid                    # ~50 min, lambda x sigma
 .venv/bin/python src/run_experiments.py --experiment tune_variants           # ~13 min
 .venv/bin/python src/run_experiments.py --experiment evaluate                # ~50 min, frozen + eval15 re-run
-.venv/bin/python src/run_experiments.py --experiment runtime                 # ~3 min, single process
 .venv/bin/python src/run_experiments.py --experiment rerun_holdout           # ~57 min
 .venv/bin/python src/run_experiments.py --experiment explore_reverse_A       # post-hoc, ~9 min (5 workers)
 .venv/bin/python src/run_experiments.py --experiment stats
@@ -52,39 +107,51 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment tune_exposure           # ~13 min, variant E grid
 .venv/bin/python src/run_experiments.py --experiment rtv_exposure            # ~6 min, RTV alone under gains (+ facts.txt)
 .venv/bin/python src/run_experiments.py --experiment evaluate_exposure       # ~48 min, E0/E/EC0 on the test sets
-.venv/bin/python src/run_experiments.py --experiment exposure_sweep          # ~38 min, inputs x 0.5 ... 2
 .venv/bin/python src/run_experiments.py --experiment cross_dataset           # ~96 min, LOL-v2
 .venv/bin/python src/run_experiments.py --experiment other_methods           # ~12 min with 2 workers; HE, MSRCR, LIME, Zero-DCE
-.venv/bin/python src/run_experiments.py --experiment stage_ablation          # ~40 min with 2 workers; metrics after each stage
-.venv/bin/python src/run_experiments.py --experiment stage_ablation_tune     # ~8 min with 2 workers; same on the tune set
-.venv/bin/python src/run_experiments.py --experiment fusion_analysis         # ran as 51 min on 2 workers (LOL-v1) + 6 min (LOL-v2); fixed t vs ABC
-.venv/bin/python src/run_experiments.py --experiment runtime                 # ~3 min, run on an idle machine
+# added after the LOL-v2 results: noise-aware RTV, SICE
+.venv/bin/python src/run_experiments.py --experiment tune_noise              # ~2 min, variant N
+.venv/bin/python src/run_experiments.py --experiment evaluate_noise          # ~56 min, N and NC0 on LOL and LOL-v2
+.venv/bin/python src/run_experiments.py --experiment sice                    # ~36 min, every method on 115 SICE shots
+.venv/bin/python src/run_experiments.py --experiment stage_ablation          # metrics after each stage (test sets)
+.venv/bin/python src/run_experiments.py --experiment stage_ablation_tune     # the same on the tune set
+.venv/bin/python src/run_experiments.py --experiment exposure_sweep          # inputs x 0.5 ... 2
+.venv/bin/python src/run_experiments.py --experiment fusion_analysis         # fixed fusion ratio t against ABC
+.venv/bin/python src/run_experiments.py --experiment fusion_noise_rule       # ~8 min, t from the noise level
+.venv/bin/python src/run_experiments.py --experiment final                   # ~3 min, the command's default on every test set
+.venv/bin/python src/run_experiments.py --experiment runtime                 # ~5 min, run on an idle machine
 .venv/bin/python src/run_experiments.py --experiment stats_extension
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
 cd report && tectonic report.tex && tectonic walkthrough.tex               # the two PDFs
 ```
 
-`--workers N` sets the number of processes (default: cores - 2).
+`--workers N` sets the number of processes (default: cores - 2). The stage ablation, exposure sweep
+and fusion analysis reuse the rows of an earlier run and compute only what is missing; the appendix of
+the report lists the time of every run as we made it.
 
 ## Layout
 
 ```text
-src/lowlight/            the methods: filters, rtv, variants, retinex, guided, enhance_ops
-                         (HE, bilateral filter, bilateral gamma), abc, fusion, pipeline, data
+src/lowlight/            the methods: filters, rtv, variants (A to E, N), noise, retinex, guided,
+                         enhance_ops (HE, bilateral filter, bilateral gamma), abc, fusion, pipeline,
+                         lime, zero_dce, data
 src/lowlight/metrics/    paper (SD/IE/AG), fullref (PSNR/SSIM), niqe, loe, perceptual (LPIPS)
+src/lowlight/            the command: api (enhance), cli (lowlight), presets (selected settings)
 src/experiments/         reproduce (paper's ten images), study (baseline, grid, tune_variants,
                          evaluate, runtime), stats_tables, figures
-src/experiments/         (added) exposure (variant E, LOL-v2, sweeps), other_methods, ablation,
-                         fusion_analysis, stats_extension, report_figures, report_tables
+src/experiments/         (added) exposure (variant E, LOL-v2, sweeps), noise (variant N), sice,
+                         other_methods, ablation, fusion_analysis, final, stats_extension,
+                         report_figures, report_tables
 src/run_experiments.py   entry point
+pyproject.toml           package metadata and the lowlight script
 tests/                   unittest checks against analytic cases, brute force and library references
 notes/                   reading notes on the papers
-docs/                    reproduction decisions, variant design and protocol
+docs/                    reproduction decisions, variant design and protocol, results
 report/                  LaTeX sources and PDFs of the report and the walkthrough
 papers/                  downloaded PDFs (not in git)
 results/                 tables (.csv/.txt), logs and figures
-tools/                   dataset download
+tools/                   dataset and weight downloads
 ```
 
 ## Results
@@ -103,7 +170,7 @@ Full write-up with tables and figures: `docs/results.md`. In short:
   at three times the RTV cost. Illumination- and texture-adaptive lambda maps (A, B), the
   confidence-weighted fusion (C) and their combination (D) do not beat the tuned fixed lambda.
 
-Added after the proposal's study (`docs/results.md` sections 11 to 16, `report/report.pdf`):
+Added after the proposal's study (`docs/results.md` sections 11 to 17):
 
 - RTV obeys `rtv(c I, c^2 lam, c eps, c eps_s) = c rtv(I, lam, eps, eps_s)` (tested), which explains
   the over-smoothing. Exposure-normalised RTV (E) runs RTV on the input scaled to mean
@@ -125,3 +192,19 @@ Added after the proposal's study (`docs/results.md` sections 11 to 16, `report/r
   0.46) and on SSIM than HE, MSRCR, LIME and Zero-DCE (on LPIPS it ties Zero-DCE on eval15 and LOL-v2
   real); it looks washed out and has a high LOE, and on the synthetic LOL-v2 images RTV smoothing
   hurts.
+
+Added after the LOL-v2 results (`docs/results.md` sections 18 to 21):
+
+- Variant N scales E's lambda by (noise / typical noise)^2, the noise measured robustly (Immerkaer
+  kernel, median absolute deviation) on the exposure-normalised input. On LOL it matches E (LPIPS
+  -0.022 to -0.024 against the tuned fixed lambda); on synthetic LOL-v2, where E lost, it wins (LPIPS
+  0.334 against 0.352, better on 77 of 100 images; no RTV 0.318).
+- SICE (115 real under-exposed shots of 47 scenes, nothing tuned): N is the best version of the
+  pipeline (LPIPS -0.040 against the tuned fixed lambda, better on 105 of 115 shots), and its first
+  stage beats the full pipeline again, but these downscaled JPEG shots are clean and plain MSRCR
+  (SSIM) and Zero-DCE (LPIPS) do better still. From the brightest to the darkest shot of a scene,
+  Zero-DCE loses about three times as much SSIM as the RTV methods.
+- A fusion ratio set from the same noise estimate keeps the fixed ratio's SSIM gain over ABC on real
+  low-light images (+0.09 to +0.13) and comes within 0.015 of ABC on the clean sets, without the search.
+- The noise estimate fails on mostly black images (two SICE shots, none in LOL or LOL-v2): the median
+  is then zero and N does not smooth.
