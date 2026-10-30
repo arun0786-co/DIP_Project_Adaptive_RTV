@@ -87,7 +87,9 @@ with no RTV and higher than that of the tuned fixed RTV and E (N 0.7276, N+C0 0.
 tuned 0.7220, E 0.7178). With the paper's weights frozen, N and N+C0 have the highest SSIM of all
 versions of the pipeline on this set (0.7361 and 0.7371, no RTV 0.7341). On the real images N keeps
 E's gains: LPIPS 0.4285 for N (better than the tuned fixed RTV on 77 of 91 images) and 0.4219 for N+C0
-(87 of 91), against 0.4235 for E (69 of 91).
+(87 of 91), against 0.4235 for E (69 of 91). N's LPIPS is still slightly higher than E's (+0.005, Holm
+$p = 0.008$, E better on 57 of 91 images): these images are noisier than the tune set (median $\hat s$
+0.042 against 0.031), so N smooths them more.
 
 \subsection{SICE: real exposures of the same scenes}\label{sec:res-sice}
 
@@ -124,8 +126,10 @@ better than its full pipeline by SSIM (+0.052, 91 of 115), LPIPS (−0.069, 103 
 but its LOE is higher by 181. Two reference methods do better on these clean inputs: MSRCR of the input
 without any smoothing has a higher SSIM than the first stage with N (0.735 against 0.718; the first
 stage is better on 46 shots, worse on 67) and a lower LPIPS (0.271 against 0.291), and Zero-DCE has the
-lowest LPIPS (0.245) and an LOE of 213 against 664. As on the synthetic LOL-v2 images, the less noisy
-the input, the less RTV has to contribute.
+lowest LPIPS (0.245) and an LOE of 213 against 664. Zero-DCE's SICE results are not held out, however: its authors trained it on 2,422 of the 3,022
+images of SICE Part~1, the part our scenes come from, and validated it on the rest
+\citep{guo2020zerodce}. As on the synthetic
+LOL-v2 images, the less noisy the input, the less RTV has to contribute.
 
 \paragraph{Exposure.} Every method loses quality as the shot gets darker, but not equally
 (Figure~\ref{fig:sice}). In the darkest quarter of the shots, whose exposure is close to LOL's, the
@@ -199,7 +203,8 @@ reproduces the experiments' outputs exactly (largest SSIM difference 0; \texttt{
 Table~\ref{tab:command} compares the eight methods on the four test collections. The default has the
 best SSIM, LPIPS and NIQE on the LOL test sets and the best SSIM on LOL-v2 real, and it costs 2.2 s per
 image against 26 s for the reproduced pipeline. It is not the best method everywhere. Zero-DCE has the
-best LPIPS on LOL-v2 real and on both clean collections; on the clean collections plain MSRCR, and on
+best LPIPS on LOL-v2 real and on both clean collections (on SICE, images it was trained on); on the
+clean collections plain MSRCR, and on
 LOL-v2 synthetic also Zero-DCE and LIME, have a higher SSIM; and the default's LOE is high on every set
 (326 to 664, against 150 to 213 for Zero-DCE). On real low-light captures, the two LOL collections,
 it is the closest to the references by SSIM of all eight methods.

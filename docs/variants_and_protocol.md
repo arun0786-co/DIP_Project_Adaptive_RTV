@@ -181,7 +181,8 @@ Zero-DCE. Tests: paired comparisons against the tuned fixed RTV (Wilcoxon, Holm)
 within-scene exposure test, for each scene the metric on its darkest kept shot minus that on its
 brightest, compared between each method and the tuned fixed RTV. Added after seeing the SICE means:
 the same within-scene test for the reference methods against the first stage with N (a second Holm
-family).
+family). Noticed after the run: Zero-DCE was trained on SICE Part 1 (Guo et al. 2020), from which these
+scenes come, so its SICE results are not held out.
 
 ### default method of the `lowlight` command
 

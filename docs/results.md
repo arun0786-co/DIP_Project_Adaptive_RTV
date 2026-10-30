@@ -587,7 +587,9 @@ five seeds per image:
   is better than tuned on 77 (0.3335). No RTV is still best on LPIPS (0.3177); N closes about half of
   the tuned-to-no-RTV gap. SSIM: N 0.7276, N + C0 0.7298, no RTV 0.7282, tuned 0.7220, E 0.7178. With
   frozen weights N and N + C0 have the highest SSIM of all pipeline versions (0.7361, 0.7371).
-- LOL-v2 real: N LPIPS 0.4285, N + C0 0.4219, E 0.4235, tuned 0.4433.
+- LOL-v2 real: N LPIPS 0.4285, N + C0 0.4219, E 0.4235, tuned 0.4433. N is slightly worse than E there
+  (+0.0050, Holm p 0.008, E better on 57 of 91): LOL-v2 real is noisier than the tune set (median noise
+  0.042), so N smooths more.
 
 ## 19. noise level and a noise-aware fusion ratio
 
@@ -650,6 +652,9 @@ Means (pipelines: ABC run per method, seed 0):
 | reference | LIME | 15.91 | 0.644 | 0.273 | 5.01 | 356 |
 | reference | Zero-DCE | 15.15 | 0.645 | 0.245 | 4.50 | 213 |
 
+- Zero-DCE is not held out on SICE: its authors trained it on 2,422 of the 3,022 images of SICE Part 1
+  (the rest for validation), and this copy's test scenes come from Part 1 (dataset card: "derived from
+  the original SICE Dataset Part1"). Noticed after the run; every other method saw no SICE image.
 - Paired (Holm over seven comparisons per metric): N - tuned SSIM +0.0138 (88/27), LPIPS -0.0396
   (105/10); N - E SSIM +0.0116 (86/29), LPIPS -0.0357 (105/10); E - tuned not significant (SSIM p 0.58,
   LPIPS p 0.19). First stage with N - pipeline N: SSIM +0.052 (91/24), LPIPS -0.069 (103/12), NIQE

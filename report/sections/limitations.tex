@@ -11,6 +11,8 @@
   versions of normally exposed photographs, whose noise differs from that of real low-light
   captures. The SICE shots are real exposures, but JPEG files downscaled by a factor of about nine, so
   they are much less noisy than full-resolution low-light captures; they test exposure, not noise.
+  They come from SICE Part~1, on which Zero-DCE was trained, so Zero-DCE's SICE results are not held
+  out (ours are: nothing was tuned on SICE).
 \item \textbf{Noise estimate.} The median-based estimate is zero when more than half of the
   kernel responses are exactly zero. This happens for two SICE shots of one scene in which 74 and 87\%
   of the pixels are black, and for no LOL or LOL-v2 image; N then does not smooth. In the median SICE

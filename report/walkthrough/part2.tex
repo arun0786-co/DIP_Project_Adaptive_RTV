@@ -183,7 +183,8 @@ computer-darkened LOL-v2 photos. What we found:
   these clean shots like noisy ones.
 \item The first stage with N beats N's full pipeline again (SSIM 0.718 against 0.666). But on these clean
   shots plain MSRCR without any smoothing is a little better still (0.735), and Zero-DCE has the best
-  LPIPS (0.245 against 0.291).
+  LPIPS (0.245 against 0.291). That comparison is not quite fair to us: Zero-DCE's authors trained it
+  on the same part of SICE, so it has seen these scenes; we tuned nothing on SICE.
 \item Darker shots are harder for every method, but much harder for some: from the brightest to the
   darkest shot of a scene, Zero-DCE loses 0.21 SSIM, the RTV pipelines 0.06 to 0.07. On the darkest
   quarter of the shots, which are about as dark as LOL, Zero-DCE's SSIM drops to 0.36 while the first
