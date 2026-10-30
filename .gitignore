@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .venv/
+*.egg-info/
 
 # dataset, model weights and downloaded papers stay out of git
 /data/
