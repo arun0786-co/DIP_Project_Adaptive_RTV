@@ -1,0 +1,77 @@
+"""Every method of the project behind one call, for Python and for the command
+line (lowlight.cli).
+
+    from lowlight.api import enhance
+    out = enhance(low)                     # h x w x 3 uint8 RGB in and out
+    out = enhance(low, method="sun2022")   # the paper's pipeline as reproduced
+
+The settings are in lowlight.presets. They were selected on 600 x 400 LOL
+images, and RTV's window is in pixels, so large photos are best downscaled to
+about that size first (the command line does this by default). The methods
+that run the ABC search take about 25 s for a 600 x 400 image; the others take
+a few seconds."""
+
+import numpy as np
+
+from lowlight import presets
+from lowlight.color import to_uint8
+from lowlight.enhance_ops import equalize_rgb
+from lowlight.fusion import fuse, noise_aware_ratio, ratio_weights
+from lowlight.lime import lime
+from lowlight.pipeline import SunConfig, compensation_layer, main_layer, optimise_weights
+from lowlight.retinex import msrcr
+from lowlight.variants import normalised_noise_std, structure
+
+CFG = SunConfig()
+
+
+def _abc_pipeline(spec):
+    def run(low, seed):
+        main = main_layer(low, CFG)
+        comp = compensation_layer(low, structure(low, spec), CFG)
+        weights, _, _ = optimise_weights(main, comp, CFG, seed)
+        return fuse(main, comp, weights, CFG.correction)
+    return run
+
+
+def _noise_pipeline(low, seed):
+    main = main_layer(low, CFG)
+    comp = compensation_layer(low, structure(low, presets.N_RTV), CFG)
+    t = noise_aware_ratio(normalised_noise_std(low / 255.0), **presets.N_RATIO)
+    return fuse(main, comp, ratio_weights(t), CFG.correction)
+
+
+def _first_stage(low, seed):
+    return msrcr(to_uint8(255.0 * structure(low, presets.N_RTV)))
+
+
+def _zero_dce(low, seed):
+    from lowlight.zero_dce import zero_dce  # needs torch and the authors' weights
+    return zero_dce(low)
+
+
+# name: (function of (low, seed), description)
+METHODS = {
+    "msrcr-n": (_first_stage, "MSRCR of the noise-aware RTV structure image (the pipeline's first stage)"),
+    "pipeline-n": (_noise_pipeline, "the full pipeline with noise-aware RTV; fusion ratio from the noise "
+                                    "level instead of ABC"),
+    "sun2022": (_abc_pipeline(presets.PAPER_RTV), "Sun et al. (2022) as reproduced: RTV lambda 0.01, sigma 3, "
+                                                  "fusion weights by ABC"),
+    "sun2022-tuned": (_abc_pipeline(presets.TUNED_RTV), "the same with RTV lambda 0.001, sigma 0.5 (grid-tuned)"),
+    "he": (lambda low, seed: equalize_rgb(low), "histogram equalization of each channel"),
+    "msrcr": (lambda low, seed: msrcr(low), "MSRCR (Jobson et al. 1997) of the input"),
+    "lime": (lambda low, seed: lime(low), "LIME (Guo et al. 2017) without denoising"),
+    "zero-dce": (_zero_dce, "Zero-DCE (Guo et al. 2020); needs torch and the authors' weights"),
+}
+DEFAULT = presets.DEFAULT_METHOD
+
+
+def enhance(low, method=DEFAULT, seed=0):
+    """enhanced copy of an h x w x 3 uint8 RGB image; seed is the ABC seed of the
+    sun2022 methods."""
+    low = np.asarray(low)
+    if low.dtype != np.uint8 or low.ndim != 3 or low.shape[2] != 3:
+        raise ValueError(f"expected an h x w x 3 uint8 RGB image, got {low.dtype} {low.shape}")
+    if method not in METHODS:
+        raise ValueError(f"unknown method {method!r}; choose from {', '.join(METHODS)}")
+    return METHODS[method][0](low, seed)

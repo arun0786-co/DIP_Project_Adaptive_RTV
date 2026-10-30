@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adaptive-rtv"
+version = "0.1.0"
+description = "Low-light image enhancement: Sun et al. (2022) reproduced, with exposure-normalised and noise-aware RTV"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Adeeb Mohammed"}, {name = "Arun K"}, {name = "Daniel Ashish Abraham"}]
+dependencies = ["numpy>=1.26", "scipy>=1.11", "pillow>=10"]
+
+[project.optional-dependencies]
+# Zero-DCE and LPIPS
+learned = ["torch>=2.2", "torchvision>=0.17", "lpips>=0.1.4"]
+# everything src/run_experiments.py needs (requirements.txt pins the versions used)
+experiments = ["torch>=2.2", "torchvision>=0.17", "lpips>=0.1.4", "matplotlib>=3.8", "scikit-image>=0.22"]
+
+[project.scripts]
+lowlight = "lowlight.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["lowlight*"]
+
+[tool.setuptools.package-data]
+"lowlight.metrics" = ["data/*.npz"]
