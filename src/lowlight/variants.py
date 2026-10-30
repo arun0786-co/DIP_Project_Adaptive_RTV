@@ -25,6 +25,12 @@ E     : exposure-normalised RTV (added after the study above): the input is
         every input is smoothed as if it were normally exposed and
         E(k I) = k E(I). With "spread", the equal-weight multi-scale fusion
         (C0) runs on the normalised input.
+N     : noise-aware E (added after E failed on clean synthetic inputs): lambda
+        is also scaled by (s / s_ref)^gamma, s the noise standard deviation of
+        the normalised input (lowlight.noise) and s_ref its median over the tune
+        set, clipped to [1/100, 4]. A darker real capture is noisier after
+        normalisation and is smoothed more; a clean image is barely smoothed.
+        N(k I) = k N(I) still holds.
 none  : no RTV; the compensation layer is built from the input (ablation).
 
 Every per-pixel lambda keeps the RTV system sparse and symmetric positive
@@ -34,12 +40,14 @@ import numpy as np
 
 from lowlight.color import max_channel
 from lowlight.filters import forward_diff
+from lowlight.noise import noise_std
 from lowlight.rtv import blur, rtv, variation_ratio
 
 CLIP = 4.0          # lambda(p) stays within [lambda / 4, 4 lambda]
 FLOOR = 1.0 / 255   # brightness floor for variants A and E
 LOG_EPS = 1.0 / 255
 EXPOSURE_REF = 0.5  # mean max(R, G, B) that variant E maps every input to
+NOISE_CLIP = (0.01, 4.0)  # variant N: lambda stays within [lambda / 100, 4 lambda]
 
 
 def _geometric_mean(x):
@@ -110,6 +118,21 @@ def exposure_normalised(img, lam, sigma, spread=None, stat="mean", ref=EXPOSURE_
     return c * rtv(img / c, lam, sigma)
 
 
+def noise_lambda_scale(img, sigma_ref, gamma=2.0, clip=NOISE_CLIP):
+    """variant N's multiplier of lambda for an (exposure-normalised) image."""
+    return float(np.clip((max(noise_std(img), 1e-6) / sigma_ref) ** gamma, *clip))
+
+
+def noise_normalised(img, lam, sigma, sigma_ref, gamma=2.0, spread=None):
+    """variant N on an h x w x 3 image in [0, 1]."""
+    c = exposure_scale(img)
+    x = img / c
+    lam = lam * noise_lambda_scale(x, sigma_ref, gamma)
+    if spread:
+        return c * multiscale(x, lam, sigma, spread, "equal")
+    return c * rtv(x, lam, sigma)
+
+
 def multiscale_pair(low, lam, sigma, spread):
     """C and its equal-weight ablation C0 from one set of three RTV runs."""
     img = np.asarray(low, dtype=np.float64) / 255.0
@@ -139,6 +162,8 @@ def structure(low, spec):
     if kind == "E":
         return exposure_normalised(img, lam, sigma, spec.get("spread"), spec.get("stat", "mean"),
                                    spec.get("ref", EXPOSURE_REF))
+    if kind == "N":
+        return noise_normalised(img, lam, sigma, spec["sigma_ref"], spec.get("gamma", 2.0), spec.get("spread"))
     raise ValueError(f"unknown method kind {kind!r}")
 
 
@@ -154,6 +179,9 @@ def label(spec):
         return f"{kind}({core}, kappa={spec['kappa']:g})"
     if kind == "E":
         return f"E({core}" + (f", spread={spec['spread']:g}, equal)" if spec.get("spread") else ")")
+    if kind == "N":
+        extra = f", spread={spec['spread']:g}, equal" if spec.get("spread") else ""
+        return f"N({core}, gamma={spec.get('gamma', 2.0):g}, s_ref={spec['sigma_ref']:.4f}{extra})"
     extra = f", spread={spec['spread']:g}"
     if kind == "C":
         return f"C({core}{extra}, {spec.get('weights', 'confidence')})"
