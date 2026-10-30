@@ -133,3 +133,60 @@ the first sweep is kept in `results/tune_exposure/log_first_sweep.txt`.
 - stage ablation: metrics after every stage of the compensation layer and of the main layer.
 - statistics as before (paired Wilcoxon, Holm over the comparisons of one metric, setting and
   split; bootstrap intervals; win/tie/loss).
+
+## added after the LOL-v2 results (noise-aware RTV, noise-aware fusion ratio, SICE)
+
+Planned after E's results on LOL-v2 synthetic, where every RTV smoothing hurt, and after the fusion
+analysis had shown that the best fusion ratio per image follows the input's noise level. The design
+of N and of the noise-aware ratio was therefore motivated by test results; their parameters were
+chosen on the tune set only. SICE was added as a test set no setting has seen.
+Code: `src/lowlight/noise.py`, `src/experiments/noise.py`, `sice.py`, `fusion_analysis.py`
+(`run_noise_rule`), `final.py`.
+
+### noise estimate
+
+`lowlight.noise.noise_std`: the response of Immerkaer's (1996) 3 x 3 kernel on the luminance, whose
+standard deviation is 6 s for i.i.d. noise of standard deviation s, estimated robustly as
+1.4826 x MAD / 6 so that edges and texture do not inflate it. It is measured on the
+exposure-normalised input (`variants.normalised_noise_std`), so it is the noise relative to the
+signal. Medians: tune 0.0308, eval15 0.0318, holdout 0.0345, LOL-v2 real 0.0417, LOL-v2 synthetic
+0.0055, SICE 0.0067.
+
+### variant N (noise-aware E)
+
+E with lambda_0 multiplied by `clip((s / s_ref)^gamma, 1/100, 4)`, s the noise estimate above and
+s_ref its median over the tune images (0.0308). lambda_0 and sigma_0 stay at E's tuned (0.003, 3);
+gamma in {1, 2} was chosen by max mean SSIM on the tune set with frozen weights (gamma 2). N(k I) =
+k N(I) still holds. NC0: N inside the equal-weight multi-scale fusion with E+C0's rho (3), nothing
+re-tuned. Test sets and settings as for E: eval15 and holdout (frozen and re-run), LOL-v2 (ABC per
+method and the default's weights frozen).
+
+### noise-aware fusion ratio
+
+`t = clip(a + b ln(s / s_ref), 0, 1)`, rounded to the 0.05 grid of the t sweeps. Per method, a in
+{0, 0.05, ..., 1} and b in {0, -0.05, ..., -0.6} maximise the mean SSIM on the tune set, read from
+the tune images' SSIM(t) curves. It is compared with ABC, the fixed t and the per-image oracle on
+every test set.
+
+### SICE
+
+Part 1 test scenes of SICE (Cai et al. 2018) from the Hugging Face copy okhater/SICE, revision pinned
+in `tools/download_sice_test.py` (47 scenes, every file's SHA-256 checked). Shots are area-downscaled
+to a 600 px long side. File names do not order the exposures reliably and some "low" shots are
+over-exposed, so the keep rule was fixed after looking only at the shots' brightness, before any
+method was run: a shot is kept when its mean max(R, G, B) is below half that of the scene's
+reference. This keeps 115 shots in 47 scenes (44 scenes with at least two). Methods: default,
+tuned, E and N in the pipeline (ABC per method, seed 0), the MSRCR stage of each, HE, MSRCR, LIME and
+Zero-DCE. Tests: paired comparisons against the tuned fixed RTV (Wilcoxon, Holm), and a
+within-scene exposure test, for each scene the metric on its darkest kept shot minus that on its
+brightest, compared between each method and the tuned fixed RTV. Added after seeing the SICE means:
+the same within-scene test for the reference methods against the first stage with N (a second Holm
+family).
+
+### default method of the `lowlight` command
+
+Candidates: the full pipeline with N and the noise-aware ratio (`pipeline-n`), and its first stage,
+MSRCR of N's structure image (`msrcr-n`). Rule: max mean SSIM on the tune set. This rule was set
+after the stage ablation had shown on the test sets that the first stage scores well, so the choice
+is not blind to test results. The selected method is run through `lowlight.api` on every test set
+and checked against the experiment rows (`results/final`).
