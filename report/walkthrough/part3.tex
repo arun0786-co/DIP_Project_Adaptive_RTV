@@ -29,7 +29,9 @@
   \texttt{docs/variants\_and\_protocol.md}.
 \item SICE's shots are shrunk about nine times and stored as JPEG, so they are much cleaner than
   real full-size dark photos; they test exposure more than noise.
-\item The noise measure reads zero on photos that are mostly pure black (two SICE shots).
+\item The noise measure first read zero on photos that are mostly pure black (two SICE shots). We fixed
+  that by ignoring pure black and pure white patches, after seeing the failure; on average the fix
+  helps a few broken photos a lot and costs the others a little.
 \item The differences between the variants are small, often a few thousandths of SSIM. They are
   statistically clear because they are consistent across photos, but they are not visible at a
   glance.
@@ -43,11 +45,12 @@ uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 sh tools/download_lol.sh                       # LOL, 347 MB, hash checked
 .venv/bin/python tools/download_lolv2_test.py  # LOL-v2 test folders only, 117 MB
-.venv/bin/python tools/download_sice_test.py   # SICE test scenes, 244 MB
+.venv/bin/python tools/download_sice_test.py   # SICE part 1 test scenes, 244 MB
+.venv/bin/python -I tools/download_sice_part2.py  # SICE part 2, 4.9 GB archive
 sh tools/download_zero_dce.sh                  # Zero-DCE weights, 320 kB
 uv pip install --python .venv/bin/python -e .  # the lowlight program
 
-# tests (4 s)
+# tests (85, about 6 s)
 .venv/bin/python -m unittest discover -s tests
 
 # experiments, in this order; each writes results/<stage>/
@@ -55,17 +58,18 @@ for s in reproduce_paper10 baseline grid tune_variants evaluate rerun_holdout \
          explore_reverse_A tune_exposure rtv_exposure evaluate_exposure \
          exposure_sweep cross_dataset other_methods stage_ablation \
          stage_ablation_tune fusion_analysis tune_noise evaluate_noise sice \
-         fusion_noise_rule final runtime stats stats_extension figures \
-         report_figures report_tables; do
+         fusion_noise_rule final noise_fix_compare sice2 sice2_abc runtime stats \
+         stats_extension figures report_figures report_tables; do
   .venv/bin/python src/run_experiments.py --experiment $s
 done
 
-# the two PDFs
-cd report && tectonic report.tex && tectonic walkthrough.tex
+# check the numbers quoted in the text, then build the three PDFs
+.venv/bin/python tools/check_claims.py
+cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex
 \end{verbatim}
 
-The whole sequence took about eleven and a half hours on a 12-core laptop as we ran it, most of it spent in the
-ABC search. To brighten your own photos, only the setup lines for the program are needed:
+The whole sequence takes about seventeen and a half hours on a 12-core laptop (five of them for SICE's
+second part), most of it spent in the ABC search. To brighten your own photos, only the setup lines for the program are needed:
 \texttt{lowlight enhance photo.jpg -o out.png}.
 
 \section{Where things are}\label{wt:map}
@@ -81,7 +85,7 @@ folder & contents \\
   \texttt{zero\_dce.py}, \texttt{data.py}, \texttt{metrics/}; the program: \texttt{api.py},
   \texttt{cli.py}, \texttt{presets.py} \\
 \texttt{src/experiments/} & one module per group of experiments; \texttt{run\_experiments.py} runs them \\
-\texttt{tests/} & 79 automated checks \\
+\texttt{tests/} & 85 automated checks \\
 \texttt{results/} & every table (\texttt{.csv}), log and figure the experiments produce \\
 \texttt{docs/} & how we filled the paper's gaps, the protocol, and the full results write-up \\
 \texttt{notes/} & reading notes on the 13 papers \\

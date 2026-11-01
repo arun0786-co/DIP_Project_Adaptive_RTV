@@ -178,21 +178,50 @@ Shrinking a photo of up to 24 megapixels to 600 pixels averages away most of the
 are JPEGs, so these shots are clean: their noise level is about a fifth of LOL's, close to the
 computer-darkened LOL-v2 photos. What we found:
 \begin{itemize}
-\item N is the best version of the full pipeline: better than the tuned $\lambda$ on 105 of 115 shots
+\item N is the best version of the full pipeline: better than the tuned $\lambda$ on 106 of 115 shots
   by LPIPS (0.361 against 0.400). E is not better than the tuned $\lambda$ here, because it smooths
   these clean shots like noisy ones.
-\item The first stage with N beats N's full pipeline again (SSIM 0.718 against 0.666). But on these clean
+\item The first stage with N beats N's full pipeline again (SSIM 0.719 against 0.666). But on these clean
   shots plain MSRCR without any smoothing is a little better still (0.735), and Zero-DCE has the best
   LPIPS (0.245 against 0.291). That comparison is not quite fair to us: Zero-DCE's authors trained it
   on the same part of SICE, so it has seen these scenes; we tuned nothing on SICE.
 \item Darker shots are harder for every method, but much harder for some: from the brightest to the
   darkest shot of a scene, Zero-DCE loses 0.21 SSIM, the RTV pipelines 0.06 to 0.07. On the darkest
   quarter of the shots, which are about as dark as LOL, Zero-DCE's SSIM drops to 0.36 while the first
-  stage with N keeps 0.61 and has the best LPIPS of all methods.
+  stage with N keeps 0.62 and has the best LPIPS of all methods.
 \item One weakness showed up: in two shots of one scene more than half of the photo is pure black, so
-  our noise measure, which takes a median, reads zero noise. N then does not smooth at all. It did not
-  hurt much there (every method fails on those shots), but it is a flaw a better noise measure would fix.
+  our noise measure, which takes a median, read zero noise and N did not smooth at all. We fixed it by
+  ignoring patches that are pure black or pure white, and re-ran everything that uses N. The fix helps
+  the broken photos a lot (one nearly black shot: SSIM 0.38 to 0.50) but costs the other partly black
+  photos a little, so on average it is a wash; the second part of SICE, below, tests it fairly.
 \end{itemize}
+
+\subsection{A fair test for Zero-DCE: the second part of SICE}
+
+After the SICE results we found that Zero-DCE was trained on SICE's first part, the part our 115 shots
+come from, so it had seen those photos. Its authors tested it on the second part (229 scenes), so we
+did the same: we downloaded the original archive (4.9 GB, the original links no longer work, so we used
+a copy shared by another research group and recorded its checksum), took the same 767 photos Zero-DCE's
+authors took (the ones darker than the middle exposure of each scene), turned seven references that
+were stored sideways, and wrote down the whole plan before running anything. Nothing was tuned on it,
+and no method had seen it.
+
+The result is clear, and not in our favour. Zero-DCE is the best method on these photos (SSIM 0.640,
+LPIPS 0.189), LIME is second, and our default (0.605, 0.339) is worse than both: than Zero-DCE on about
+70\% of the photos by SSIM and on almost all of them by LPIPS. Plain MSRCR, without any smoothing, scores the same
+SSIM as our default and a better LPIPS. These photos are clean after shrinking, so smoothing removes
+detail; N smooths much less than E (whose first stage scores only 0.557), but not smoothing at all is
+better still. So the first stage's lead on LOL holds for noisy dark photos, not for clean ones, and on
+clean photos a method trained on other data does better than every classical method we tried.
+
+Two things did hold up. Among the full pipelines with the bee colony, N is again the best of the four
+smoothing settings: its LPIPS is 0.021 better than with the tuned $\lambda$ and 0.031 better than
+with E, on 80 to 85\% of the photos, which is the test we had planned for N. And within a scene, the
+darker photo is harder for Zero-DCE (it loses 0.076 SSIM from the brightest to the darkest) but not for
+the two MSRCR outputs. One result changed: here, for the first time, the full pipeline with N edges out
+its first stage on LPIPS (0.337 against 0.339), although the first stage still has the better SSIM
+(0.605 against 0.578). The fix to the noise measure, tested here on photos it was not designed on,
+changes almost nothing: LPIPS gets worse by 0.0005 on average.
 
 \subsection{Choosing the mix from the noise}
 
@@ -221,8 +250,10 @@ scores a result against a reference. The default method, picked on the tuning ph
 wrote down beforehand, is the first stage with N (\texttt{msrcr-n}): 2.2 seconds per photo instead of
 26 for the paper's method. On the real dark photos of LOL and LOL-v2 it has the highest SSIM of all
 eight methods. It still looks washed out and has a high lightness-order error, and on clean photos
-plain MSRCR or Zero-DCE do better, so the program offers those too. As a final check we ran the
-default through the installed program on all 421 test photos: it gives exactly the images we scored.
+plain MSRCR, LIME or Zero-DCE do better, so the program offers those too. As a final check we ran
+every method through the installed program and compared it with our results (the default on all 421
+test photos of LOL, LOL-v2 and SICE's first part, the others on samples): it gives exactly the images
+we scored.
 
 \section{The numbers to remember}\label{wt:numbers}
 
@@ -252,17 +283,22 @@ Does it carry over to LOL-v2? & On the real photos, yes (E: LPIPS −0.020 again
 Is the bee colony needed? & Not for real dark photos: one fixed mixing ratio chosen on the tuning
   photos gives 0.07 to 0.13 higher SSIM on LOL and LOL-v2 real and saves 24 s per photo (PSNR and LOE
   get worse). On the synthetic photos the fixed ratio is worse. \\
-What does it cost? & RTV 1.8 s per photo (three-scale versions 5.3 to 5.7 s); the bee colony 23.8 s
-  of the 26.0 s total. \\
+What does it cost? & RTV 1.8 s per photo (three-scale versions 5.3 to 5.7 s); the bee colony 23.6 s
+  of the 26 s total. \\
 Does measuring the noise fix that (N)? & Mostly: on the synthetic photos N is better than the tuned
   $\lambda$ on 77 of 100 (LPIPS 0.334 against 0.352; E 0.362; no smoothing 0.318), and it keeps E's
   gains on LOL and on the real LOL-v2 photos. \\
-What happens on real exposures (SICE)? & N is the best full pipeline (LPIPS better than the tuned
-  $\lambda$ on 105 of 115 shots). The first stage with N beats the full pipeline; plain MSRCR and
-  Zero-DCE are better still on these clean shots. Zero-DCE loses three times as much SSIM as the RTV
-  methods when a shot gets darker. \\
+What happens on real exposures (SICE)? & On the first part, N is the best full pipeline (LPIPS
+  better than the tuned $\lambda$ on 106 of 115 shots). The first stage with N beats the full
+  pipeline; plain MSRCR and Zero-DCE are better still on these clean shots. Zero-DCE loses three times
+  as much SSIM as the RTV methods when a shot gets darker. \\
+Is our default better than Zero-DCE on a fair test? & No. On SICE's second part, which no method had
+  seen, Zero-DCE is best (SSIM 0.640, LPIPS 0.189), LIME second, our default 0.605 and 0.339. Our
+  default's lead holds on noisy dark photos (LOL), not on clean ones. N is still the best smoothing
+  for the full pipeline there. \\
 Can the noise choose the mix? & Partly: as good as the fixed mix on dark photos, within 0.015 SSIM of
-  the bee colony on clean ones, no search needed. \\
+  the bee colony on clean ones, no search needed; on SICE's second part its LPIPS is 0.023 worse than
+  the bee colony's. \\
 What does the program use by default? & The first stage with N (\texttt{msrcr-n}): 2.2 s per photo,
   SSIM 0.753 on the LOL test photos and 0.720 on LOL-v2 real. \\
 \bottomrule

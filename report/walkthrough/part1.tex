@@ -14,7 +14,7 @@ correctly exposed photo, and try four smarter versions of its RTV step (called A
 \textbf{What we did.}
 \begin{enumerate}
 \item Read the paper and the papers it builds on, and listed everything it leaves unspecified.
-\item Wrote every algorithm ourselves in Python and NumPy, with 79 automated tests.
+\item Wrote every algorithm ourselves in Python and NumPy, with 85 automated tests.
 \item Worked out exactly which ten photos and which formulas the paper used, and matched its
   published tables (29 of 30 input numbers exactly, 85 of 90 baseline numbers, the full method
   within 5\%, 1\% and 12\%).
@@ -25,7 +25,8 @@ correctly exposed photo, and try four smarter versions of its RTV step (called A
   and 191 LOL-v2 photos, with proper statistics.
 \item Took the pipeline apart stage by stage, and tested whether its expensive ABC search is needed.
 \item Replaced ``how dark is the photo'' by ``how noisy is the photo'' (variant N, and a mixing ratio
-  set from the noise), and tested everything on a third dataset with real exposures, SICE.
+  set from the noise), and tested everything on a third dataset with real exposures, SICE, including
+  its second part, which no method had seen.
 \item Packaged the code as a program, \texttt{lowlight}, that anyone can install and run on their own
   photos.
 \end{enumerate}
@@ -144,7 +145,7 @@ bilateral gamma, ABC, and all metrics: PSNR, SSIM, NIQE (with the original model
 IE and AG. Libraries are used only for solving the sparse linear system, statistics, reading
 images, plotting, and LPIPS (a trained network).
 
-Each piece has automated tests (\texttt{tests/}, 79 tests, about 4 seconds). They check things we
+Each piece has automated tests (\texttt{tests/}, 85 tests, about 6 seconds). They check things we
 know must be true: RTV leaves a constant image unchanged and removes a checkerboard while keeping a
 step edge; the sparse solver agrees with a dense solver; our SSIM agrees with scikit-image to 12
 digits; our NIQE agrees with a MATLAB-checked value to 7 digits; ABC finds the peak of known test
