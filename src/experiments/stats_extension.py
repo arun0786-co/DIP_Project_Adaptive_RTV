@@ -236,6 +236,58 @@ def run(workers):
                                  f"{r['mean_diff']:+.4f} [{r['ci_low']:+.4f}, {r['ci_high']:+.4f}]",
                                  f"{r['p_holm']:.2g}", f"{r['wins']}/{r['losses']}"] for r in drop_rows]))
 
+        # SICE Part 2: the held-out multi-exposure test (fourth amendment; families fixed beforehand)
+        sice2_path = RESULTS / "sice2" / "per_image.csv"
+        if sice2_path.exists():
+            s2 = {}
+            for r in read_csv(sice2_path):
+                s2.setdefault(r["method"], {})[r["image"]] = r
+            images = sorted(s2["msrcr-n"])
+            families = [("default against the references", [("msrcr-n", ref) for ref in ("zero-dce", "msrcr", "lime",
+                                                                                          "he")]),
+                        ("pipelines with ABC", [("pipeline N (ABC)", "sun2022-tuned"),
+                                                ("pipeline N (ABC)", "pipeline E (ABC)")]),
+                        ("noise estimate fix", [("msrcr-n", "msrcr-n, previous estimate")])]
+            cmp2, rows_txt = [], []
+            for family, pairs in families:
+                for c in compare(s2, images, pairs):
+                    c.update(family=family, split="sice2", n=len(images))
+                    cmp2.append(c)
+                    if c["metric"] in ("SSIM", "LPIPS", "LOE"):
+                        rows_txt.append([family, f"{c['method']} - {c['reference']}", c["metric"], cell(c)])
+            write_csv(d / "sice2_comparisons.csv", cmp2)
+            print(f"\nSICE Part 2 ({len(images)} shots, Zero-DCE's test rule): paired, Holm within each family")
+            print(format_table(["family", "comparison", "metric", "result"], rows_txt))
+            sequences = {}
+            for i in images:
+                sequences.setdefault(s2["msrcr-n"][i]["sequence"], []).append(i)
+            sequences = {k: sorted(v, key=lambda i: s2["msrcr-n"][i]["brightness"]) for k, v in sequences.items()}
+            ratio = [s2["msrcr-n"][v[-1]]["brightness"] / max(s2["msrcr-n"][v[0]]["brightness"], 1e-9)
+                     for v in sequences.values()]
+            drop_rows = []
+            for metric in ("SSIM", "LPIPS"):
+                sign = 1.0 if HIGHER_IS_BETTER[metric] else -1.0
+                for ref, methods in (("sun2022-tuned", ("sun2022", "pipeline E (ABC)", "pipeline N (ABC)")),
+                                     ("msrcr-n", ("msrcr", "he", "lime", "zero-dce"))):
+                    if any(m not in s2 for m in (ref, *methods)):  # the ABC outputs are a later stage
+                        continue
+                    drop = {m: [sign * (s2[m][v[-1]][metric] - s2[m][v[0]][metric]) for v in sequences.values()]
+                            for m in (ref, *methods)}
+                    block = [{"metric": metric, "method": m, "reference": ref, "n_scenes": len(sequences),
+                              "median_exposure_ratio": float(np.median(ratio)), "mean_drop": float(np.mean(drop[m])),
+                              "reference_mean_drop": float(np.mean(drop[ref])), **paired(drop[m], drop[ref], False)}
+                             for m in methods]
+                    for row, p_ in zip(block, holm([r["p"] for r in block])):
+                        row["p_holm"] = float(p_)
+                    drop_rows += block
+            write_csv(d / "sice2_exposure_drop.csv", drop_rows)
+            print(f"\nSICE Part 2, {len(sequences)} sequences: quality lost from the brightest to the darkest selected "
+                  f"shot (median exposure ratio {np.median(ratio):.2f})")
+            print(format_table(["metric", "method", "reference", "mean drop", "reference's mean drop", "Holm p",
+                                "smaller/larger drop"],
+                               [[r["metric"], r["method"], r["reference"], r["mean_drop"], r["reference_mean_drop"],
+                                 f"{r['p_holm']:.2g}", f"{r['wins']}/{r['losses']}"] for r in drop_rows]))
+
         # fusion: fixed t and oracle t against ABC
         fa = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
         fixed_t = json.loads((RESULTS / "fusion_analysis" / "selected.json").read_text())["fixed_t"]
