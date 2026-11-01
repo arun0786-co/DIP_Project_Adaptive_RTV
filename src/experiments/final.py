@@ -9,7 +9,9 @@ their settings (fusion_analysis curves at the noise-aware t; stage_ablation_tune
 The selected method is then run through lowlight.api on every test set
 (eval15, holdout, LOL-v2 real and synthetic, the SICE shots), and each image's
 SSIM is compared with the experiment's row for it: the code paths are shared,
-so the outputs should agree exactly."""
+so the outputs should agree exactly. Every other method of the command is
+checked the same way on a sample of each test set (five images; two for the
+methods that run ABC), against the experiment that scored it."""
 
 import json
 
@@ -49,6 +51,46 @@ def _reference_rows():
     return ssim
 
 
+# per test set, the experiment rows each command method is checked against: (file, filter) pairs
+AGREEMENT = {
+    "sun2022": [("evaluate/rerun_eval15.csv", {"method": "default", "seed": 0}),
+                ("evaluate/rerun_holdout.csv", {"method": "default"}),
+                ("cross_dataset/rerun_per_image.csv", {"method": "default"}),
+                ("sice/per_image.csv", {"method": "default", "output": "pipeline"})],
+    "sun2022-tuned": [("evaluate/rerun_eval15.csv", {"method": "tuned", "seed": 0}),
+                      ("evaluate/rerun_holdout.csv", {"method": "tuned"}),
+                      ("cross_dataset/rerun_per_image.csv", {"method": "tuned"}),
+                      ("sice/per_image.csv", {"method": "tuned", "output": "pipeline"})],
+    "pipeline-n": [("fusion_analysis/per_image.csv", {"method": "N", "rule": "noise"})],
+    **{name: [("other_methods/per_image.csv", {"method": ref}), ("sice/per_image.csv", {"method": ref,
+                                                                                        "output": "reference"})]
+       for name, ref in (("he", "HE"), ("msrcr", "MSRCR"), ("lime", "LIME"), ("zero-dce", "Zero-DCE"))},
+}
+ABC_METHODS = ("sun2022", "sun2022-tuned")
+
+
+def _agreement_job(item):
+    image_id, method, expected = item
+    low, high = load_pair(image_id)
+    return {"image": image_id, "method": method, "expected_SSIM": expected,
+            "SSIM": float(all_metrics(api.enhance(low, method), low, high)["SSIM"])}
+
+
+def _agreement_items(sets):
+    """(image, method, expected SSIM): a fixed sample of every test set for every method but the default."""
+    items = []
+    for method, sources in AGREEMENT.items():
+        expected = {}
+        for path, match in sources:
+            for r in read_csv(RESULTS / path):
+                if all(r.get(k) == v for k, v in match.items()):
+                    expected[r["image"]] = r["SSIM"]
+        per_set = 2 if method in ABC_METHODS else 5
+        for images in sets.values():
+            items += [(i, method, expected[i]) for i in [i for i in images if i in expected][:per_set]]
+    return items
+
+
 def _job(item):
     image_id, split, method = item
     low, high = load_pair(image_id)
@@ -80,3 +122,10 @@ def run(workers):
         table = [[k, len(v)] + [float(np.mean([r[m] for r in rows if r["split"] == k])) for m in METRICS]
                  for k, v in sets.items()]
         print(format_table(["set", "n"] + list(METRICS), table))
+        checks = parallel_map(_agreement_job, _agreement_items(sets), workers, "other methods")
+        write_csv(d / "agreement.csv", checks)
+        print("\nthe other methods of the command against the experiments' rows (SSIM)")
+        print(format_table(["method", "images", "max |difference|"],
+                           [[m, sum(c["method"] == m for c in checks),
+                             f"{max(abs(c['SSIM'] - c['expected_SSIM']) for c in checks if c['method'] == m):.2e}"]
+                            for m in AGREEMENT]))
