@@ -1,30 +1,30 @@
 runtime: 5 eval15 images, one process, one BLAS thread
  method                                                       RTV step  mean s  sd s
 -------  -------------------------------------------------------------  ------  ----
-default                                       fixed(lam=0.01, sigma=3)    1.80  0.01
-  tuned                                    fixed(lam=0.001, sigma=0.5)    1.77  0.01
+default                                       fixed(lam=0.01, sigma=3)    1.81  0.01
+  tuned                                    fixed(lam=0.001, sigma=0.5)    1.78  0.01
       A                             A(lam=0.001, sigma=0.5, kappa=0.5)    1.78  0.01
-      B                             B(lam=0.001, sigma=0.5, kappa=0.5)    1.88  0.01
-      C                  C(lam=0.001, sigma=0.5, spread=3, confidence)    5.34  0.03
-     C0                       C(lam=0.001, sigma=0.5, spread=3, equal)    5.31  0.01
-      D                 D(lam=0.001, sigma=0.5, spread=3, B kappa=0.5)    5.75  0.03
-     E0                                           E(lam=0.01, sigma=3)    1.80  0.01
-      E                                          E(lam=0.003, sigma=3)    1.80  0.00
-    EC0                         E(lam=0.003, sigma=3, spread=3, equal)    5.46  0.01
-      N                   N(lam=0.003, sigma=3, gamma=2, s_ref=0.0308)    1.83  0.03
-    NC0  N(lam=0.003, sigma=3, gamma=2, s_ref=0.0308, spread=3, equal)    5.46  0.02
+      B                             B(lam=0.001, sigma=0.5, kappa=0.5)    1.89  0.02
+      C                  C(lam=0.001, sigma=0.5, spread=3, confidence)    5.31  0.02
+     C0                       C(lam=0.001, sigma=0.5, spread=3, equal)    5.28  0.01
+      D                 D(lam=0.001, sigma=0.5, spread=3, B kappa=0.5)    5.66  0.02
+     E0                                           E(lam=0.01, sigma=3)    1.78  0.00
+      E                                          E(lam=0.003, sigma=3)    1.78  0.01
+    EC0                         E(lam=0.003, sigma=3, spread=3, equal)    5.44  0.04
+      N                   N(lam=0.003, sigma=3, gamma=2, s_ref=0.0308)    1.79  0.00
+    NC0  N(lam=0.003, sigma=3, gamma=2, s_ref=0.0308, spread=3, equal)    5.41  0.01
                 other stage (one image)  seconds
 ---------------------------------------  -------
                  main layer (HE + WGIF)     0.12
-                MSRCR of the RTV output     0.48
-           compensation layer after RTV     0.68
-         ABC (9048 fitness evaluations)    23.76
-                            all metrics     1.06
-      lowlight enhance --method msrcr-n     2.15
-   lowlight enhance --method pipeline-n     2.54
-      lowlight enhance --method sun2022    26.00
-lowlight enhance --method sun2022-tuned    25.91
+                MSRCR of the RTV output     0.35
+           compensation layer after RTV     0.58
+         ABC (9048 fitness evaluations)    23.56
+                            all metrics     1.05
+      lowlight enhance --method msrcr-n     2.17
+   lowlight enhance --method pipeline-n     2.47
+      lowlight enhance --method sun2022    25.92
+lowlight enhance --method sun2022-tuned    26.06
            lowlight enhance --method he     0.00
         lowlight enhance --method msrcr     0.40
          lowlight enhance --method lime     0.43
-     lowlight enhance --method zero-dce     0.37
+     lowlight enhance --method zero-dce     0.36
