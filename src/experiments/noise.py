@@ -107,3 +107,115 @@ def run_evaluate_noise(workers):
                 print(f"\n{name}, {split}")
                 print(format_table(["method"] + list(METRICS) + ["n"],
                                    [[r["method"]] + [r[m] for m in METRICS] + [r["n"]] for r in summary]))
+
+
+# ---------------------------------------------------------------- the clipped-window fix (fourth amendment)
+
+FIX_OUTPUTS = ("pipeline N (ABC)", "first stage N", "pipeline N, noise-aware t")
+
+
+def noise_fix_rows():
+    """per-image scores of the outputs that depend on N's noise estimate, read from the current results
+    (ABC seed 0)."""
+    rows = []
+
+    def add(output, src):
+        rows.extend({"image": r["image"], "set": r["image"].split("/")[0].replace("our485", "holdout"),
+                     "output": output, **{k: r[k] for k in ("PSNR", "SSIM", "LPIPS", "NIQE", "LOE")}} for r in src)
+
+    rerun = [r for split in ("eval15", "holdout") for r in read_csv(RESULTS / "evaluate_noise" / f"rerun_{split}.csv")
+             if r["method"] == "N" and r["seed"] == 0]
+    rerun += [r for r in read_csv(RESULTS / "cross_dataset_noise" / "rerun_per_image.csv") if r["method"] == "N"]
+    sice = read_csv(RESULTS / "sice" / "per_image.csv")
+    add(FIX_OUTPUTS[0], rerun + [r for r in sice if r["method"] == "N" and r["output"] == "pipeline"])
+    add(FIX_OUTPUTS[1], [r for r in read_csv(RESULTS / "stage_ablation" / "per_image.csv")
+                         if r["method"] == "N" and r["stage"] == "MSRCR"]
+        + [r for r in sice if r["method"] == "N" and r["output"] == "MSRCR stage"])
+    add(FIX_OUTPUTS[2], [r for r in read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
+                         if r["method"] == "N" and r["rule"] == "noise"])
+    noise = {r["image"]: r["noise"] for r in read_csv(RESULTS / "fusion_analysis" / "noise.csv")}
+    for r in rows:
+        r["noise"] = noise[r["image"]]
+    return rows
+
+
+def run_noise_fix_snapshot(workers):
+    """keep the N results computed with the estimate before the fix (results/noise_fix/before_*)."""
+    d = out_dir("noise_fix")
+    with Tee(d / "log_snapshot.txt"):
+        rows = noise_fix_rows()
+        write_csv(d / "before_per_image.csv", rows)
+        for name, path in (("tune_noise", RESULTS / "tune_noise" / "selected.json"),
+                           ("noise_rule", RESULTS / "fusion_analysis" / "noise_rule.json"),
+                           ("final", RESULTS / "final" / "selected.json")):
+            (d / f"before_{name}.json").write_text(path.read_text())
+        print(f"noise_fix snapshot: {len(rows)} rows, outputs {sorted({r['output'] for r in rows})}")
+
+
+def run_noise_fix_compare(workers):
+    """N's outputs before and after the fix, per set; paired tests on the images whose estimate moved by
+    more than 1%."""
+    from experiments.stats_tables import holm, paired
+    from lowlight.metrics.suite import HIGHER_IS_BETTER
+    d = out_dir("noise_fix")
+    with Tee(d / "log.txt"):
+        before = {(r["image"], r["output"]): r for r in read_csv(d / "before_per_image.csv")}
+        after = noise_fix_rows()
+        write_csv(d / "after_per_image.csv", after)
+        rows, table = [], []
+        for output in FIX_OUTPUTS:
+            for split in ("tune", "eval15", "holdout", "v2real", "v2syn", "sice"):
+                pairs = [(before[(r["image"], output)], r) for r in after
+                         if r["output"] == output and r["set"] == split and (r["image"], output) in before]
+                if not pairs:
+                    continue
+                moved = [(b, a) for b, a in pairs if abs(a["noise"] - b["noise"]) > 0.01 * max(b["noise"], 1e-9)]
+                block = []
+                for metric in ("SSIM", "LPIPS"):
+                    row = {"output": output, "set": split, "metric": metric, "n": len(pairs), "n_moved": len(moved),
+                           "before": float(np.mean([b[metric] for b, _ in pairs])),
+                           "after": float(np.mean([a[metric] for _, a in pairs]))}
+                    if len(moved) >= 5:
+                        row.update({f"moved_{k}": v for k, v in paired([a[metric] for _, a in moved],
+                                                                       [b[metric] for b, _ in moved],
+                                                                       HIGHER_IS_BETTER[metric]).items()})
+                    block.append(row)
+                ps = [r["moved_p"] for r in block if "moved_p" in r]
+                for r, p in zip([r for r in block if "moved_p" in r], holm(ps)):
+                    r["moved_p_holm"] = float(p)
+                rows += block
+                for r in block:
+                    table.append([output, split, r["metric"], r["n"], r["n_moved"], r["before"], r["after"],
+                                  f"{r['moved_mean_diff']:+.4f} ({int(r['moved_wins'])}/{int(r['moved_losses'])}), "
+                                  f"Holm p {r['moved_p_holm']:.2g}" if "moved_p_holm" in r else "--"])
+        write_csv(d / "compare.csv", rows)
+        print("N's outputs before and after the clipped-window fix (ABC seed 0); paired test on the images whose "
+              "noise estimate moved by more than 1%")
+        print(format_table(["output", "set", "metric", "n", "moved", "mean before", "mean after",
+                            "moved: after - before (better/worse)"], table))
+
+
+def run_noise_fix_invalidate(workers):
+    """drop every result row and cached layer that depends on N's noise estimate, so that the stages
+    which reuse earlier rows (stage ablation, exposure sweep, fusion analysis) recompute them; the
+    snapshot keeps the old values."""
+    import shutil
+    from experiments.study import CACHE
+    d = out_dir("noise_fix")
+    if not (d / "before_per_image.csv").exists():
+        raise RuntimeError("run noise_fix_snapshot first")
+    with Tee(d / "log_invalidate.txt"):
+        for path in (RESULTS / "stage_ablation" / "per_image.csv", RESULTS / "stage_ablation" / "tune_per_image.csv",
+                     RESULTS / "exposure_sweep" / "per_image.csv", RESULTS / "fusion_analysis" / "curves.csv",
+                     RESULTS / "fusion_analysis" / "per_image.csv"):
+            rows = read_csv(path)
+            keep = [r for r in rows if r["method"] not in NOISE_METHODS]
+            write_csv(path, keep)
+            print(f"  {path.relative_to(RESULTS)}: dropped {len(rows) - len(keep)} rows of {list(NOISE_METHODS)}")
+        for kind in ("structure", "comp"):
+            for m in NOISE_METHODS:
+                folder = CACHE / kind / m
+                if folder.exists():
+                    n = sum(1 for _ in folder.iterdir())
+                    shutil.rmtree(folder)
+                    print(f"  removed {n} cached {kind} layers of {m}")

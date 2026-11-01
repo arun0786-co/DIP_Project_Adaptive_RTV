@@ -15,19 +15,19 @@ import json
 
 import numpy as np
 
-from experiments.common import RESULTS, Tee, format_table, out_dir, parallel_map, write_csv
+from experiments.common import RESULTS, Tee, format_table, out_dir, parallel_map, read_csv, write_csv
 from experiments.exposure import selected_methods
 from experiments.noise import normalised_noise
 from experiments.study import CACHE, CFG, _tag
 from lowlight.color import max_channel, to_uint8
-from lowlight.data import load_pair, sice_images, write_rgb
+from lowlight.data import load_pair, read_rgb, sice_images, write_rgb
 from lowlight.enhance_ops import equalize_rgb
 from lowlight.fusion import fuse
 from lowlight.lime import lime
 from lowlight.metrics.suite import METRICS, all_metrics
 from lowlight.pipeline import compensation_layer, main_layer, optimise_weights
 from lowlight.retinex import msrcr
-from lowlight.variants import structure
+from lowlight.variants import label, structure
 from lowlight.zero_dce import zero_dce
 
 SICE_METHODS = ("default", "tuned", "E", "N")
@@ -100,3 +100,46 @@ def run(workers):
                 if sel:
                     table.append([out_kind, m] + [float(np.mean([r[k] for r in sel])) for k in METRICS])
         print(format_table(["output", "method"] + list(METRICS), table))
+
+
+def _n_job(item):
+    image_id, spec = item
+    low, high = load_pair(image_id)
+    tag = _tag(image_id)
+    main = read_rgb(CACHE / "main" / f"{tag}.png")  # written by run()
+    s = structure(low, spec)
+    comp = compensation_layer(low, s, CFG)
+    write_rgb(CACHE / "comp" / "N" / f"{tag}.png", comp)
+    w, _, _ = optimise_weights(main, comp, CFG, seed=0)
+    out = fuse(main, comp, w, CFG.correction)
+    write_rgb(RESULTS / "sice" / "images" / "N" / f"{tag}.png", out)
+    first = msrcr(to_uint8(255.0 * s))
+    write_rgb(RESULTS / "sice" / "images" / "msrcr_N" / f"{tag}.png", first)
+    return (image_id, normalised_noise(image_id), {"w1": float(w[0]), "w2": float(w[1]), **all_metrics(out, low, high)},
+            all_metrics(first, low, high))
+
+
+def run_update_n(workers):
+    """recompute variant N's rows of an earlier run (after a change to N) and every row's noise
+    column, keeping the other methods' rows: the same code path as run() for N."""
+    d = out_dir("sice")
+    with Tee(d / "log_update_n.txt"):
+        rows = read_csv(d / "per_image.csv")
+        shots = json.loads((d / "shots.json").read_text())
+        spec = selected_methods()["N"]
+        print(f"sice: re-running N on {len(shots)} shots ({label(spec)}), {workers} workers")
+        res = {i: (noise, pipe, first)
+               for i, noise, pipe, first in parallel_map(_n_job, [(i, spec) for i in shots], workers, "sice N")}
+        for r in rows:
+            noise, pipe, first = res[r["image"]]
+            r["noise"] = noise
+            if r["method"] == "N" and r["output"] == "pipeline":
+                r.update(pipe)
+            elif r["method"] == "N" and r["output"] == "MSRCR stage":
+                r.update(first)
+        write_csv(d / "per_image.csv", rows)
+        table = []
+        for kind in ("pipeline", "MSRCR stage"):
+            sel = [r for r in rows if r["method"] == "N" and r["output"] == kind]
+            table.append([kind] + [float(np.mean([r[k] for r in sel])) for k in ("SSIM", "LPIPS")])
+        print(format_table(["N output", "SSIM", "LPIPS"], table))
