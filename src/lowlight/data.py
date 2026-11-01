@@ -12,6 +12,13 @@ LOLV2_DIR = ROOT / "data" / "lolv2"   # tools/download_lolv2_test.py
 LOLV2_SETS = {"v2real": "real", "v2syn": "synthetic"}
 SICE_DIR = ROOT / "data" / "sice"     # tools/download_sice_test.py
 SICE_LONG_SIDE = 600                  # SICE shots are up to 4000 x 3000; area-downscaled like LOL's size
+SICE2_DIR = ROOT / "data" / "sice2"   # tools/download_sice_part2.py: SICE Part 2, Zero-DCE's test shots
+# SICE Part 2 references stored rotated by 90 degrees relative to their shots, and the turn that aligns
+# them (each unambiguous; tests/test_data.py checks the alignment)
+SICE2_LABEL_TURN = {"127": Image.Transpose.ROTATE_90, "169": Image.Transpose.ROTATE_90,
+                    "193": Image.Transpose.ROTATE_90, "194": Image.Transpose.ROTATE_90,
+                    "195": Image.Transpose.ROTATE_90, "208": Image.Transpose.ROTATE_90,
+                    "212": Image.Transpose.ROTATE_270}
 
 # 91 of the 100 LOL-v2 real test pairs share their normal-light image with a LOL-v1 pair
 # (40 are the same pair). These nine share it with an image of our tune split, so the
@@ -44,8 +51,10 @@ def image_ids(split):
     return [f"{split}/{f.stem}" for f in sorted(files, key=lambda f: int(f.stem))]
 
 
-def _sice_image(path):
+def _sice_image(path, turn=None):
     img = Image.open(path).convert("RGB")
+    if turn is not None:
+        img = img.transpose(turn)
     scale = SICE_LONG_SIDE / max(img.size)
     size = (round(img.size[0] * scale), round(img.size[1] * scale))
     return np.asarray(img.resize(size, Image.Resampling.BOX))
@@ -57,6 +66,10 @@ def load_pair(image_id):
     if image_id.startswith("sice/"):
         _, scene, shot = image_id.split("/")
         return _sice_image(SICE_DIR / scene / f"{shot}.jpg"), _sice_image(SICE_DIR / scene / "label.jpg")
+    if image_id.startswith("sice2/"):
+        _, sequence, shot = image_id.split("/")
+        label = next((SICE2_DIR / "Label").glob(f"{sequence}.*"))  # .JPG, .jpg or .PNG
+        return _sice_image(SICE2_DIR / sequence / f"{shot}.JPG"), _sice_image(label, SICE2_LABEL_TURN.get(sequence))
     split, stem = image_id.split("/")
     if split in LOLV2_SETS:
         folder = LOLV2_DIR / LOLV2_SETS[split]
@@ -100,6 +113,13 @@ def sice_images():
     scenes = sorted((p for p in SICE_DIR.iterdir() if p.is_dir()), key=lambda p: int(p.name.split("_")[1]))
     return [f"sice/{s.name}/{f.stem}" for s in scenes
             for f in sorted(s.glob("low*.jpg"), key=lambda f: int(f.stem[3:]))]
+
+
+def sice2_images():
+    """the SICE Part 2 shots Zero-DCE was tested on, by sequence and shot number (1 is the darkest)."""
+    sequences = sorted((p for p in SICE2_DIR.iterdir() if p.is_dir() and p.name != "Label"),
+                       key=lambda p: int(p.name))
+    return [f"sice2/{s.name}/{f.stem}" for s in sequences for f in sorted(s.glob("*.JPG"), key=lambda f: int(f.stem))]
 
 
 def _numeric(image_id):
