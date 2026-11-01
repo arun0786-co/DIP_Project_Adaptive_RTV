@@ -679,6 +679,74 @@ def photos_sice():
     print(f"  wrote report/tables/sice_photos.tex ({scene_name})")
 
 
+SICE2_SERIES = [("sun2022", "paper's pipeline (ABC)", "#9a9a9a", "--", "s"),
+                ("pipeline N (ABC)", "pipeline with N (ABC)", ACCENT, "-", "o"),
+                ("msrcr-n", "first stage with N (default)", "#0d3a6e", "-.", "v"),
+                ("msrcr", "MSRCR", INK, "-", "D"),
+                ("lime", "LIME", "#5e5e5e", "--", "x"),
+                ("zero-dce", "Zero-DCE", "#5e5e5e", ":", "^")]
+
+
+def fig_sice2():
+    rows = read_csv(RESULTS / "sice2" / "per_image.csv")
+    bright = {r["image"]: r["brightness"] for r in rows}
+    shots = sorted(bright, key=bright.get)
+    groups = [list(g) for g in np.array_split(shots, 4)]
+    x = [float(np.median([bright[i] for i in g])) for g in groups]
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.2), gridspec_kw={"wspace": 0.32})
+    for ax, metric, tag in zip(axes, ("SSIM", "LPIPS"), ("(a)", "(b)")):
+        for m, name, colour, ls, marker in SICE2_SERIES:
+            val = {r["image"]: r[metric] for r in rows if r["method"] == m}
+            if not val:  # the ABC outputs are a later stage
+                continue
+            ax.plot(x, [np.mean([val[i] for i in g]) for g in groups], color=colour, ls=ls, marker=marker, ms=3.5,
+                    lw=1.5, label=name)
+        ax.set_xscale("log")
+        ax.set_xticks(x, [f"{v:.2f}" for v in x])
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set_xlabel(f"mean max(R, G, B) of the shot (quarters of the {len(shots)} shots)")
+        ax.set_ylabel(f"mean {metric} ({'higher' if HIGHER_IS_BETTER[metric] else 'lower'} is better)")
+        ax.set_title(f"{tag} {metric}", loc="left")
+        ax.grid(True)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.02))
+    _save(fig, "sice2.pdf")
+
+
+def photos_sice2():
+    """the SICE Part 2 shot with the median SSIM difference between the command's default and Zero-DCE, so the
+    panels are typical: input, reference, the default, Zero-DCE, the pipeline with N and the paper's pipeline."""
+    rows = read_csv(RESULTS / "sice2" / "per_image.csv")
+    by = {(r["image"], r["method"]): r for r in rows}
+    images = sorted({r["image"] for r in rows})
+    diff = {i: by[(i, "msrcr-n")]["SSIM"] - by[(i, "zero-dce")]["SSIM"] for i in images}
+    pick = sorted(images, key=diff.get)[len(images) // 2]
+    tag = pick.replace("/", "_")
+    low, high = load_pair(pick)
+    _photo(low, f"sice2_{tag}_input.jpg")
+    _photo(high, f"sice2_{tag}_reference.jpg")
+    for m in ("msrcr-n", "zero-dce", "pipeline-n", "sun2022"):
+        _photo(read_rgb(RESULTS / "sice2" / "images" / m / f"{tag}.png"), f"sice2_{tag}_{m}.jpg")
+
+    def lab(m, text):
+        return f"{text}: SSIM {by[(pick, m)]['SSIM']:.3f}, LPIPS {by[(pick, m)]['LPIPS']:.3f}"
+
+    pairs = [(f"sice2_{tag}_input.jpg", f"input (mean {by[(pick, 'msrcr-n')]['brightness']:.3f})",
+              f"sice2_{tag}_reference.jpg", "reference"),
+             (f"sice2_{tag}_msrcr-n.jpg", lab("msrcr-n", "first stage with N (default)"),
+              f"sice2_{tag}_zero-dce.jpg", lab("zero-dce", "Zero-DCE")),
+             (f"sice2_{tag}_pipeline-n.jpg", lab("pipeline-n", "pipeline with N, noise-aware $t$"),
+              f"sice2_{tag}_sun2022.jpg", lab("sun2022", "paper's pipeline (ABC)"))]
+    body = "\\\\[3pt]\n".join(f"\\photopair[0.40]{{\\figdir/photos/{a}}}{{{la}}}{{\\figdir/photos/{b}}}{{{lb}}}"
+                                for a, la, b, lb in pairs)
+    name = pick.replace("_", "\\_")
+    tex = (f"\\begin{{figure}}[tbp]\n\\centering\n{body}\n\\caption{{SICE Part 2, shot \\texttt{{{name}}}: the "
+           f"shot with the median SSIM difference between the command's default and Zero-DCE "
+           f"({diff[pick]:+.3f}), so the panels are typical.}}\n\\label{{fig:sice2_photos}}\n\\end{{figure}}\n")
+    (ROOT / "report" / "tables" / "sice2_photos.tex").write_text(tex)
+    print(f"  wrote report/tables/sice2_photos.tex ({pick})")
+
+
 # ---------------------------------------------------------------- noise level
 
 NOISE_FLOOR = 1e-4
@@ -786,3 +854,7 @@ def run(workers):
         photos_sice()
     if (RESULTS / "fusion_analysis" / "noise_rule.json").exists():
         fig_noise()
+    if (RESULTS / "sice2" / "per_image.csv").exists():
+        fig_sice2()
+        if (RESULTS / "sice2" / "per_image_abc.csv").exists():
+            photos_sice2()

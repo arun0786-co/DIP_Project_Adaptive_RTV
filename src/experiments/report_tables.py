@@ -350,7 +350,7 @@ def sice_table():
 
 COMMAND = ["sun2022", "sun2022-tuned", "pipeline-n", "msrcr-n", "he", "msrcr", "lime", "zero-dce"]
 COMMAND_SETS = [("LOL-v1 test", ("eval15", "holdout")), ("LOL-v2 real", ("v2real",)),
-                ("LOL-v2 synth.", ("v2syn",)), ("SICE", ("sice",))]
+                ("LOL-v2 synth.", ("v2syn",)), ("SICE Part 1", ("sice",)), ("SICE Part 2", ("sice2",))]
 
 
 def command_rows():
@@ -377,43 +377,50 @@ def command_rows():
     for name, m in (("he", "HE"), ("msrcr", "MSRCR"), ("lime", "LIME"), ("zero-dce", "Zero-DCE")):
         add(name, [r for r in others if r["method"] == m])
         add(name, [r for r in sice if r["method"] == m and r["output"] == "reference"], "sice")
+    path2 = RESULTS / "sice2" / "per_image.csv"
+    if path2.exists():  # run through lowlight.api, method names as in the command
+        rows2 = read_csv(path2)
+        for name in COMMAND:
+            add(name, [r for r in rows2 if r["method"] == name], "sice2")
     return out
 
 
 def command_table(default):
     rows = command_rows()
-    metrics = ["SSIM", "LPIPS", "NIQE", "LOE"]
+    metrics = ["SSIM", "LPIPS", "LOE"]
+    sets = [(t, sp) for t, sp in COMMAND_SETS  # only collections on which every method has been run
+            if all(any(r["split"] in sp and r["method"] == m for r in rows) for m in COMMAND)]
     arrows = {"SSIM": "$\\uparrow$", "LPIPS": "$\\downarrow$", "NIQE": "$\\downarrow$", "LOE": "$\\downarrow$"}
     mean = {}
     for name in COMMAND:
-        for title, splits_ in COMMAND_SETS:
+        for title, splits_ in sets:
             sel = [r for r in rows if r["method"] == name and r["split"] in splits_]
             mean[(name, title)] = {k: float(np.mean([r[k] for r in sel])) for k in metrics}
             mean[(name, title)]["n"] = len(sel)
     seconds = {r["stage"].split()[-1]: r["seconds"] for r in read_csv(RESULTS / "runtime" / "stages.csv")
                if r["stage"].startswith("lowlight enhance")}
-    sizes = {title: {mean[(name, title)]["n"] for name in COMMAND} for title, _ in COMMAND_SETS}
+    sizes = {title: {mean[(name, title)]["n"] for name in COMMAND} for title, _ in sets}
     if any(len(v) != 1 for v in sizes.values()):
         raise RuntimeError(f"methods were scored on different images: {sizes}")
-    head1 = " & ".join(f"\\multicolumn{{{len(metrics)}}}{{c}}{{{t} (n = {sizes[t].pop()})}}" for t, _ in COMMAND_SETS)
+    head1 = " & ".join(f"\\multicolumn{{{len(metrics)}}}{{c}}{{{t} (n = {sizes[t].pop()})}}" for t, _ in sets)
     rules = " ".join(f"\\cmidrule(lr){{{3 + k * len(metrics)}-{2 + (k + 1) * len(metrics)}}}"
-                     for k in range(len(COMMAND_SETS)))
+                     for k in range(len(sets)))
     lines = ["\\begin{table}[tbp]\n\\centering\\scriptsize\\setlength{\\tabcolsep}{2pt}",
              "\\caption{Every method of the \\texttt{lowlight} command on every test set (means; ABC with seed 0, as "
              f"the command runs it): \\texttt{{sun2022}}, the reproduced pipeline with the paper's RTV; "
              "\\texttt{sun2022-tuned}, with the tuned fixed RTV; \\texttt{pipeline-n}, with N and the noise-aware "
              "fusion ratio; \\texttt{msrcr-n}, its first stage alone; and the four reference methods. The default, "
              f"\\texttt{{{default}}}, was selected on the LOL tune images. Zero-DCE was trained on SICE Part~1, "
-             "from which our SICE scenes come. Time: seconds for one $600 \\times 400$ image, one process. Bold: "
+             "from which our Part 1 shots come; Part 2 is held out for every method. Time: seconds for one $600 \\times 400$ image, one process. Bold: "
              "best in the column.}",
              "\\label{tab:command}",
-             "\\begin{tabular}{@{}lr" + "r" * len(metrics) * len(COMMAND_SETS) + "@{}}\n\\toprule",
+             "\\begin{tabular}{@{}lr" + "r" * len(metrics) * len(sets) + "@{}}\n\\toprule",
              f"& & {head1} \\\\", rules,
-             "method & time & " + " & ".join(f"{m}{arrows[m]}" for _ in COMMAND_SETS for m in metrics) + " \\\\",
+             "method & time & " + " & ".join(f"{m}{arrows[m]}" for _ in sets for m in metrics) + " \\\\",
              "\\midrule"]
     for name in COMMAND:
         cells = []
-        for title, _ in COMMAND_SETS:
+        for title, _ in sets:
             for k in metrics:
                 v = mean[(name, title)][k]
                 s_ = FMT[k].format(v)
@@ -426,7 +433,11 @@ def command_table(default):
 
 
 PAPER_SETS = [("LOL-v1 test", ("eval15", "our485")), ("LOL-v2 real", ("v2real",)),
-              ("LOL-v2 synth.", ("v2syn",)), ("SICE", ("sice",))]
+              ("LOL-v2 synth.", ("v2syn",)), ("SICE Part 1", ("sice",)), ("SICE Part 2", ("sice2",))]
+# SICE Part 2 rows (experiments.sice2) for the paper table's method keys
+PAPER_SICE2 = {"default": "sun2022", "tuned": "sun2022-tuned", "E": "pipeline E (ABC)", "N": "pipeline N (ABC)",
+               "pipeline-n": "pipeline-n", "msrcr-n": "msrcr-n", "MSRCR": "msrcr", "LIME": "lime",
+               "Zero-DCE": "zero-dce"}
 
 
 def paper_rows():
@@ -453,11 +464,17 @@ def paper_rows():
     for m in ("MSRCR", "LIME", "Zero-DCE"):
         add(m, [r for r in read_csv(RESULTS / "other_methods" / "per_image.csv") if r["method"] == m])
         add(m, [r for r in sice if r["method"] == m and r["output"] == "reference"])
+    path2 = RESULTS / "sice2" / "per_image.csv"
+    if path2.exists():
+        rows2 = read_csv(path2)
+        for key, name in PAPER_SICE2.items():
+            add(key, [r for r in rows2 if r["method"] == name])
     return out
 
 
 def paper_table():
     rows = paper_rows()
+    sets = [(t, sp) for t, sp in PAPER_SETS if any(r["set"] in sp for r in rows)]
     groups = [("pipeline, ABC run per method", ["default", "tuned", "C0", "E", "N", "NC0"]),
               ("pipeline with N, fusion ratio from the noise level", ["pipeline-n"]),
               ("first stage only: MSRCR of N's RTV output", ["msrcr-n"]),
@@ -466,28 +483,29 @@ def paper_table():
     mean, size = {}, {}
     for _, names in groups:
         for m in names:
-            for title, sets in PAPER_SETS:
-                sel = [r for r in rows if r["name"] == m and r["set"] in sets]
+            for title, splits_ in sets:
+                sel = [r for r in rows if r["name"] == m and r["set"] in splits_]
                 if sel:
                     mean[(m, title)] = {k: float(np.mean([r[k] for r in sel])) for k in ("SSIM", "LPIPS")}
                     size.setdefault(title, set()).add(len(sel))
     if any(len(v) != 1 for v in size.values()):
         raise RuntimeError(f"methods were scored on different images: {size}")
     lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
-             "\\caption{Mean SSIM and LPIPS on the four test collections; every setting chosen on the 40 LOL tune "
+             "\\caption{Mean SSIM and LPIPS on the test collections; every setting chosen on the 40 LOL tune "
              "images. Pipelines: ABC with seed 0; C0 and N+C0 were not run on SICE. Zero-DCE was trained on SICE "
-             "Part~1, from which our SICE scenes come. Bold: best in the column.}",
+             "Part~1, from which our Part 1 shots come; Part 2 is held out for every method. Bold: best in the "
+             "column.}",
              "\\label{tab:paper_main}",
-             "\\begin{tabular}{@{}l" + "rr" * len(PAPER_SETS) + "@{}}\n\\toprule",
-             "& " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{t} ({size[t].pop()})}}" for t, _ in PAPER_SETS) + " \\\\",
-             " ".join(f"\\cmidrule(lr){{{2 + 2 * k}-{3 + 2 * k}}}" for k in range(len(PAPER_SETS))),
-             "method & " + " & ".join("SSIM$\\uparrow$ & LPIPS$\\downarrow$" for _ in PAPER_SETS) + " \\\\",
+             "\\begin{tabular}{@{}l" + "rr" * len(sets) + "@{}}\n\\toprule",
+             "& " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{t} ({size[t].pop()})}}" for t, _ in sets) + " \\\\",
+             " ".join(f"\\cmidrule(lr){{{2 + 2 * k}-{3 + 2 * k}}}" for k in range(len(sets))),
+             "method & " + " & ".join("SSIM$\\uparrow$ & LPIPS$\\downarrow$" for _ in sets) + " \\\\",
              "\\midrule"]
     for title, names in groups:
-        lines.append(f"\\multicolumn{{{1 + 2 * len(PAPER_SETS)}}}{{@{{}}l}}{{\\textit{{{title}}}}} \\\\")
+        lines.append(f"\\multicolumn{{{1 + 2 * len(sets)}}}{{@{{}}l}}{{\\textit{{{title}}}}} \\\\")
         for m in names:
             cells = []
-            for t, _ in PAPER_SETS:
+            for t, _ in sets:
                 for k in ("SSIM", "LPIPS"):
                     if (m, t) not in mean:
                         cells.append("--")
@@ -501,24 +519,19 @@ def paper_table():
     return "\n".join(lines)
 
 
-def sice_drop_table():
-    rows = read_csv(RESULTS / "stats_extension" / "sice_exposure_drop.csv")
+def drop_table(csv_name, families, names, caption, label):
+    """quality lost from the brightest to the darkest shot of a scene or sequence (stats_extension)."""
+    rows = read_csv(RESULTS / "stats_extension" / csv_name)
     by = {(r["metric"], r["method"]): r for r in rows}
-    names = {"default": LABEL["default"], "tuned": LABEL["tuned"], "E": LABEL["E"], "N": LABEL["N"],
-             "MSRCR(N)": "first stage: MSRCR of N", "MSRCR": "MSRCR of the input", "HE": "HE", "LIME": "LIME",
-             "Zero-DCE": "Zero-DCE"}
-    n = int(rows[0]["n_scenes"])
-    lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
-             f"\\caption{{SICE, {n} scenes with two or more kept shots: quality lost from the brightest to the darkest "
-             "kept shot of a scene (mean over scenes; positive is worse when darker). Differences are against the "
-             "first row of each block; bold: Holm $p < 0.05$ within the block; in brackets, scenes with a smaller/larger "
-             "drop.}", "\\label{tab:sice_drop}", "\\begin{tabular}{@{}lrrrr@{}}\n\\toprule",
+    lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize", f"\\caption{{{caption}}}", f"\\label{{{label}}}",
+             "\\begin{tabular}{@{}lrrrr@{}}\n\\toprule",
              "& \\multicolumn{2}{c}{SSIM} & \\multicolumn{2}{c}{LPIPS} \\\\",
              "\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}",
              "method & drop & difference & drop & difference \\\\", "\\midrule"]
-    for ref, methods in (("tuned", ("default", "E", "N")), ("MSRCR(N)", ("MSRCR", "HE", "LIME", "Zero-DCE"))):
-        first = by[("SSIM", methods[0])]
-        lines.append(f"{names[ref]} & {first['reference_mean_drop']:.4f} & & "
+    for ref, methods in families:
+        if ("SSIM", methods[0]) not in by:
+            continue
+        lines.append(f"{names[ref]} & {by[('SSIM', methods[0])]['reference_mean_drop']:.4f} & & "
                      f"{by[('LPIPS', methods[0])]['reference_mean_drop']:.4f} & \\\\")
         for m in methods:
             cells = []
@@ -528,6 +541,108 @@ def sice_drop_table():
                 d = f"\\textbf{{{d}}}" if r["p_holm"] < 0.05 else d
                 cells += [f"{r['mean_drop']:.4f}", f"{d} {{\\scriptsize({int(r['wins'])}/{int(r['losses'])})}}"]
             lines.append(f"\\quad {names[m]} & " + " & ".join(cells) + " \\\\")
+        lines.append("\\addlinespace")
+    lines[-1] = "\\bottomrule\n\\end{tabular}\n\\end{table}\n"
+    return "\n".join(lines)
+
+
+DROP_NOTE = ("(mean over {what}; positive is worse when darker). Differences are against the first row of each "
+             "block; bold: Holm $p < 0.05$ within the block; in brackets, {what} with a smaller/larger drop.")
+
+
+def sice_drop_table():
+    n = int(read_csv(RESULTS / "stats_extension" / "sice_exposure_drop.csv")[0]["n_scenes"])
+    names = {"default": LABEL["default"], "tuned": LABEL["tuned"], "E": LABEL["E"], "N": LABEL["N"],
+             "MSRCR(N)": "first stage: MSRCR of N", "MSRCR": "MSRCR of the input", "HE": "HE", "LIME": "LIME",
+             "Zero-DCE": "Zero-DCE"}
+    return drop_table("sice_exposure_drop.csv", (("tuned", ("default", "E", "N")),
+                                                 ("MSRCR(N)", ("MSRCR", "HE", "LIME", "Zero-DCE"))), names,
+                      f"SICE Part 1, {n} scenes with two or more kept shots: quality lost from the brightest to the "
+                      "darkest kept shot of a scene " + DROP_NOTE.format(what="scenes"), "tab:sice_drop")
+
+
+def sice2_drop_table():
+    rows = read_csv(RESULTS / "stats_extension" / "sice2_exposure_drop.csv")
+    names = {"sun2022": LABEL["default"], "sun2022-tuned": LABEL["tuned"], "pipeline E (ABC)": LABEL["E"],
+             "pipeline N (ABC)": LABEL["N"], "msrcr-n": "first stage: MSRCR of N", "msrcr": "MSRCR of the input",
+             "he": "HE", "lime": "LIME", "zero-dce": "Zero-DCE"}
+    return drop_table("sice2_exposure_drop.csv", (("sun2022-tuned", ("sun2022", "pipeline E (ABC)", "pipeline N (ABC)")),
+                                                  ("msrcr-n", ("msrcr", "he", "lime", "zero-dce"))), names,
+                      f"SICE Part 2, {int(rows[0]['n_scenes'])} sequences: quality lost from the brightest to the "
+                      f"darkest selected shot (median exposure ratio {rows[0]['median_exposure_ratio']:.2f}) "
+                      + DROP_NOTE.format(what="sequences"), "tab:sice2_drop")
+
+
+SICE2_GROUPS = [("pipelines with ABC (seed 0)", [("sun2022", LABEL["default"]), ("sun2022-tuned", LABEL["tuned"]),
+                                                 ("pipeline E (ABC)", LABEL["E"]), ("pipeline N (ABC)", LABEL["N"])]),
+                ("pipeline with N, fusion ratio from the noise level", [("pipeline-n", "N, noise-aware $t$")]),
+                ("first stage only: MSRCR of the RTV output", [("first stage tuned", LABEL["tuned"]),
+                                                               ("first stage E", LABEL["E"]),
+                                                               ("msrcr-n", "N (the command's default)"),
+                                                               ("msrcr-n, previous estimate", "N, estimate before the fix")]),
+                ("reference methods", [("he", "HE"), ("msrcr", "MSRCR"), ("lime", "LIME"), ("zero-dce", "Zero-DCE")])]
+
+
+def sice2_table():
+    rows = read_csv(RESULTS / "sice2" / "per_image.csv")
+    n = len({r["image"] for r in rows})
+    lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
+             f"\\caption{{SICE Part 2, the held-out multi-exposure test: {n} shots of "
+             f"{len({r['sequence'] for r in rows})} sequences selected by Zero-DCE's test rule, area-downscaled to a "
+             "600-pixel long side. Nothing was tuned on SICE, and neither our methods nor Zero-DCE were trained on "
+             "Part 2. Bold: best in the column.}", "\\label{tab:sice2}",
+             "\\begin{tabular}{@{}l" + "r" * len(MAIN) + "@{}}\n\\toprule",
+             "method & " + " & ".join(MAIN) + " \\\\", "\\midrule"]
+    values = []
+    for title, methods in SICE2_GROUPS:
+        for m, name in methods:
+            sel = [r for r in rows if r["method"] == m]
+            if sel:
+                values.append((title, name, [float(np.mean([r[k] for r in sel])) for k in MAIN]))
+    cols = list(zip(*[v for _, _, v in values]))
+    current = None
+    for title, name, vals in values:
+        if title != current:
+            lines.append(f"\\multicolumn{{{1 + len(MAIN)}}}{{@{{}}l}}{{\\textit{{{title}}}}} \\\\")
+            current = title
+        cells = []
+        for j, v in enumerate(vals):
+            s_ = FMT[MAIN[j]].format(v)
+            cells.append(f"\\textbf{{{s_}}}" if v == _best(cols[j], MAIN[j]) else s_)
+        lines.append(f"\\quad {name} & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule\n\\end{tabular}\n\\end{table}\n"]
+    return "\n".join(lines)
+
+
+def noise_fix_table():
+    rows = read_csv(RESULTS / "noise_fix" / "compare.csv")
+    names = {"tune": "tune", "eval15": "eval15", "holdout": "holdout", "v2real": "LOL-v2 real",
+             "v2syn": "LOL-v2 synth.", "sice": "SICE Part 1"}
+    lines = ["\\begin{table}[tbp]\n\\centering\\scriptsize\\setlength{\\tabcolsep}{3pt}",
+             "\\caption{N's outputs before and after the noise estimate left out fully clipped windows (fourth "
+             "amendment): mean over each set, and the paired difference after minus before on the images whose estimate "
+             "moved by more than 1\\% (bold: Holm $p < 0.05$; in brackets, images better/worse).}",
+             "\\label{tab:noise_fix}", "\\begin{tabular}{@{}llrrrrrrr@{}}\n\\toprule",
+             "& & & \\multicolumn{3}{c}{SSIM} & \\multicolumn{3}{c}{LPIPS} \\\\",
+             "\\cmidrule(lr){4-6} \\cmidrule(lr){7-9}",
+             "output & set & moved & before & after & moved: after $-$ before & before & after & moved: after $-$ before "
+             "\\\\", "\\midrule"]
+    by = {(r["output"], r["set"], r["metric"]): r for r in rows}
+    for output in ("first stage N", "pipeline N (ABC)", "pipeline N, noise-aware t"):
+        for key, name in names.items():
+            if (output, key, "SSIM") not in by:
+                continue
+            cells = []
+            for metric in ("SSIM", "LPIPS"):
+                r = by[(output, key, metric)]
+                diff = "--"
+                if r.get("moved_p_holm", "") != "":
+                    d = f"{r['moved_mean_diff']:+.4f}".replace("-", "\u2212")
+                    d = f"\\textbf{{{d}}}" if r["moved_p_holm"] < 0.05 else d
+                    diff = f"{d} {{\\tiny({int(r['moved_wins'])}/{int(r['moved_losses'])})}}"
+                cells += [FMT[metric].format(r["before"]), FMT[metric].format(r["after"]), diff]
+            lines.append(f"{output.replace(', noise-aware t', ', noise-aware $t$')} & {name} & "
+                         f"{int(by[(output, key, 'SSIM')]['n_moved'])} & " + " & ".join(cells) + " \\\\")
         lines.append("\\addlinespace")
     lines[-1] = "\\bottomrule\n\\end{tabular}\n\\end{table}\n"
     return "\n".join(lines)
@@ -563,6 +678,12 @@ def run(workers):
         _write("sice.tex", sice_table())
     if (RESULTS / "stats_extension" / "sice_exposure_drop.csv").exists():
         _write("sice_drop.tex", sice_drop_table())
+    if (RESULTS / "sice2" / "per_image.csv").exists():
+        _write("sice2.tex", sice2_table())
+    if (RESULTS / "stats_extension" / "sice2_exposure_drop.csv").exists():
+        _write("sice2_drop.tex", sice2_drop_table())
+    if (RESULTS / "noise_fix" / "compare.csv").exists():
+        _write("noise_fix.tex", noise_fix_table())
     if (RESULTS / "tune_noise" / "summary.csv").exists():
         _write("tune_n.tex", tune_noise_table())
     if (RESULTS / "final" / "selected.json").exists():
