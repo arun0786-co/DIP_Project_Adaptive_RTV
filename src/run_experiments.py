@@ -16,7 +16,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECL
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from experiments import (ablation, exposure, figures, final, fusion_analysis, noise, other_methods,  # noqa: E402
-                         report_figures, report_tables, reproduce, sice, stats_extension, stats_tables, study)
+                         report_figures, report_tables, reproduce, sice, sice2, stats_extension, stats_tables, study)
 
 # in running order
 EXPERIMENTS = {
@@ -52,6 +52,14 @@ EXPERIMENTS = {
     "fusion_noise_rule": fusion_analysis.run_noise_rule,
     # the default method of the lowlight command, checked through lowlight.api on every test set
     "final": final.run,
+    # fourth amendment: clipped windows in the noise estimate (snapshot before the re-run, compare after)
+    "noise_fix_snapshot": noise.run_noise_fix_snapshot,
+    "noise_fix_invalidate": noise.run_noise_fix_invalidate,
+    "sice_update_n": sice.run_update_n,
+    "noise_fix_compare": noise.run_noise_fix_compare,
+    # fourth amendment: SICE Part 2, the held-out multi-exposure test (Zero-DCE's own test shots)
+    "sice2": sice2.run,
+    "sice2_abc": sice2.run_abc,
 }
 
 
