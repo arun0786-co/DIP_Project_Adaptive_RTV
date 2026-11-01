@@ -6,8 +6,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from lowlight.noise import kernel_response, noise_std
-from lowlight.variants import exposure_normalised, noise_lambda_scale, noise_normalised
+from lowlight.fusion import noise_aware_ratio
+from lowlight.noise import clipped_windows, kernel_response, noise_std
+from lowlight.variants import exposure_normalised, noise_lambda_scale, noise_normalised, normalised_noise_std
 
 
 class NoiseTests(unittest.TestCase):
@@ -38,6 +39,34 @@ class NoiseTests(unittest.TestCase):
         self.assertAlmostEqual(noise_std(img), 0.02, delta=0.0015)
 
 
+class ClippedWindowTests(unittest.TestCase):
+    def test_windows_inside_a_black_or_white_block(self):
+        img = np.full((10, 12, 3), 0.5)
+        img[:5, :6] = 0.0
+        img[6:, 7:] = 1.0
+        mask = clipped_windows(img)
+        self.assertEqual(mask.shape, (8, 10))
+        self.assertTrue(mask[:3, :4].all())     # windows wholly in the black block
+        self.assertFalse(mask[3, :4].any())     # windows that reach row 5
+        self.assertTrue(mask[6:, 7:].all())     # windows wholly in the white block
+        self.assertEqual(int(mask.sum()), 3 * 4 + 2 * 3)
+
+    def test_a_mostly_black_image_keeps_its_noise_estimate(self):
+        rng = np.random.default_rng(5)
+        img = np.zeros((200, 300, 3))
+        img[:, 220:] = np.clip(0.3 + 0.02 * rng.normal(size=(200, 80, 1)), 0, 1)
+        self.assertEqual(noise_std(img), 0.0)   # the median of the responses is zero
+        self.assertAlmostEqual(noise_std(img, clipped_windows(img)), 0.02, delta=0.002)
+
+    def test_an_all_black_image_has_no_estimate_and_n_falls_back_to_e(self):
+        img = np.zeros((60, 80, 3))
+        img[30, 40] = 0.2
+        self.assertTrue(np.isnan(normalised_noise_std(img)))
+        self.assertEqual(noise_lambda_scale(float("nan"), 0.03), 1.0)
+        self.assertEqual(noise_aware_ratio(float("nan"), 0.1, -0.15, 0.03), 0.1)
+        np.testing.assert_allclose(noise_normalised(img, 0.003, 3.0, 0.03), exposure_normalised(img, 0.003, 3.0))
+
+
 class NoiseAwareRTVTests(unittest.TestCase):
     def setUp(self):
         rng = np.random.default_rng(3)
@@ -46,7 +75,7 @@ class NoiseAwareRTVTests(unittest.TestCase):
         self.img = np.clip(img + 0.01 * rng.normal(size=img.shape), 0, 1)
 
     def test_reference_noise_gives_variant_e(self):
-        s_ref = noise_std(self.img / (self.img.max(axis=2).mean() / 0.5))
+        s_ref = normalised_noise_std(self.img)
         a = noise_normalised(self.img, 0.01, 2.0, s_ref)
         b = exposure_normalised(self.img, 0.01, 2.0)
         self.assertLess(np.abs(a - b).max(), 1e-9)
@@ -61,9 +90,9 @@ class NoiseAwareRTVTests(unittest.TestCase):
         flat = np.full((64, 64), 0.5)
         noisy = flat + 0.04 * rng.normal(size=flat.shape)
         clean = flat + 0.004 * rng.normal(size=flat.shape)
-        self.assertGreater(noise_lambda_scale(noisy, 0.02), 1.0)
-        self.assertLess(noise_lambda_scale(clean, 0.02), 0.1)
-        self.assertEqual(noise_lambda_scale(flat, 0.02), 0.01)  # clipped at 1/100
+        self.assertGreater(noise_lambda_scale(noise_std(noisy), 0.02), 1.0)
+        self.assertLess(noise_lambda_scale(noise_std(clean), 0.02), 0.1)
+        self.assertEqual(noise_lambda_scale(noise_std(flat), 0.02), 0.01)  # clipped at 1/100
 
 
 if __name__ == "__main__":

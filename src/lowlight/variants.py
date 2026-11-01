@@ -27,7 +27,8 @@ E     : exposure-normalised RTV (added after the study above): the input is
         (C0) runs on the normalised input.
 N     : noise-aware E (added after E failed on clean synthetic inputs): lambda
         is also scaled by (s / s_ref)^gamma, s the noise standard deviation of
-        the normalised input (lowlight.noise) and s_ref its median over the tune
+        the normalised input (lowlight.noise; fully clipped windows left out) and
+        s_ref its median over the tune
         set, clipped to [1/100, 4]. A darker real capture is noisier after
         normalisation and is smoothed more; a clean image is barely smoothed.
         N(k I) = k N(I) still holds.
@@ -40,7 +41,7 @@ import numpy as np
 
 from lowlight.color import max_channel
 from lowlight.filters import forward_diff
-from lowlight.noise import noise_std
+from lowlight.noise import clipped_windows, noise_std
 from lowlight.rtv import blur, rtv, variation_ratio
 
 CLIP = 4.0          # lambda(p) stays within [lambda / 4, 4 lambda]
@@ -118,22 +119,28 @@ def exposure_normalised(img, lam, sigma, spread=None, stat="mean", ref=EXPOSURE_
     return c * rtv(img / c, lam, sigma)
 
 
-def normalised_noise_std(img):
+def normalised_noise_std(img, exclude_clipped=True):
     """noise standard deviation of an h x w x 3 image in [0, 1] after exposure
-    normalisation: the level variant N and the noise-aware fusion ratio use."""
-    return noise_std(img / exposure_scale(img))
+    normalisation: the level variant N and the noise-aware fusion ratio use. Fully
+    clipped 3 x 3 windows are left out (fourth amendment; exclude_clipped=False
+    gives the estimate used before it); nan if almost the whole image is clipped."""
+    exclude = clipped_windows(img) if exclude_clipped else None
+    return noise_std(img / exposure_scale(img), exclude)
 
 
-def noise_lambda_scale(img, sigma_ref, gamma=2.0, clip=NOISE_CLIP):
-    """variant N's multiplier of lambda for an (exposure-normalised) image."""
-    return float(np.clip((max(noise_std(img), 1e-6) / sigma_ref) ** gamma, *clip))
+def noise_lambda_scale(s, sigma_ref, gamma=2.0, clip=NOISE_CLIP):
+    """variant N's multiplier of lambda for a noise level s; 1 (variant E) when s is
+    undefined."""
+    if not np.isfinite(s):
+        return 1.0
+    return float(np.clip((max(s, 1e-6) / sigma_ref) ** gamma, *clip))
 
 
-def noise_normalised(img, lam, sigma, sigma_ref, gamma=2.0, spread=None):
+def noise_normalised(img, lam, sigma, sigma_ref, gamma=2.0, spread=None, exclude_clipped=True):
     """variant N on an h x w x 3 image in [0, 1]."""
     c = exposure_scale(img)
     x = img / c
-    lam = lam * noise_lambda_scale(x, sigma_ref, gamma)
+    lam = lam * noise_lambda_scale(normalised_noise_std(img, exclude_clipped), sigma_ref, gamma)
     if spread:
         return c * multiscale(x, lam, sigma, spread, "equal")
     return c * rtv(x, lam, sigma)
@@ -169,7 +176,8 @@ def structure(low, spec):
         return exposure_normalised(img, lam, sigma, spec.get("spread"), spec.get("stat", "mean"),
                                    spec.get("ref", EXPOSURE_REF))
     if kind == "N":
-        return noise_normalised(img, lam, sigma, spec["sigma_ref"], spec.get("gamma", 2.0), spec.get("spread"))
+        return noise_normalised(img, lam, sigma, spec["sigma_ref"], spec.get("gamma", 2.0), spec.get("spread"),
+                                spec.get("exclude_clipped", True))
     raise ValueError(f"unknown method kind {kind!r}")
 
 
@@ -187,6 +195,8 @@ def label(spec):
         return f"E({core}" + (f", spread={spec['spread']:g}, equal)" if spec.get("spread") else ")")
     if kind == "N":
         extra = f", spread={spec['spread']:g}, equal" if spec.get("spread") else ""
+        if spec.get("exclude_clipped", True) is False:
+            extra += ", clipped windows kept"
         return f"N({core}, gamma={spec.get('gamma', 2.0):g}, s_ref={spec['sigma_ref']:.4f}{extra})"
     extra = f", spread={spec['spread']:g}"
     if kind == "C":

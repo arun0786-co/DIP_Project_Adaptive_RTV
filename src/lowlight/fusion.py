@@ -89,7 +89,9 @@ def ratio_weights(t):
 
 def noise_aware_ratio(noise, a, b, s_ref):
     """t = clip(a + b ln(noise / s_ref), 0, 1), rounded to the 0.05 grid it was fitted on
-    (experiments.fusion_analysis): noisier inputs take more of the smoother compensation layer."""
+    (experiments.fusion_analysis): noisier inputs take more of the smoother compensation layer.
+    An undefined noise level (nan) counts as s_ref."""
+    noise = noise if np.isfinite(noise) else s_ref
     t = float(np.clip(a + b * np.log(max(noise, 1e-6) / s_ref), 0.0, 1.0))
     return round(round(t / 0.05) * 0.05, 2)
 
