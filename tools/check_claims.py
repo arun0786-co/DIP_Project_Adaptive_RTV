@@ -1,0 +1,203 @@
+"""Check the headline numbers of the write-ups against the result files.
+
+Each claim recomputes a number from results/ and names the text a file has to
+contain (whitespace collapsed, so line breaks do not matter). The script lists
+every claim and exits with an error if any is missing. Run it after re-running
+an experiment, before rebuilding the PDFs:
+
+    .venv/bin/python tools/check_claims.py
+
+It covers the abstracts of the report and the paper, the paper's results, and
+the method table and results of the README; the report's tables are generated
+from results/ by src/experiments/report_tables.py."""
+
+import csv
+import re
+import statistics
+import sys
+from functools import lru_cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = ROOT / "results"
+
+
+@lru_cache(maxsize=None)
+def _read(path):
+    with open(RES / path, newline="") as f:
+        return tuple(csv.DictReader(f))
+
+
+def rows(path, **match):
+    return [r for r in _read(path) if all(r.get(k) == v for k, v in match.items())]
+
+
+def mean(path, key, **match):
+    return statistics.mean(float(r[key]) for r in rows(path, **match))
+
+
+def one(path, **match):
+    found = rows(path, **match)
+    if len(found) != 1:
+        raise LookupError(f"{path} {match}: {len(found)} rows")
+    return found[0]
+
+
+def diff(path, **match):
+    return float(one(path, **match)["mean_diff"])
+
+
+def u(x, d=3):
+    """a signed number as the report writes it (unicode minus)."""
+    return f"{x:+.{d}f}".replace("-", "−")
+
+
+def tex(x, d=3):
+    """a signed number as the paper writes it."""
+    return f"${x:+.{d}f}$"
+
+
+def first_stage_cost():
+    """SSIM lost from N's first stage to N's full pipeline (ABC seed 0), lowest and highest over the sets."""
+    lol = [r for sp in ("eval15", "holdout") for r in rows(f"evaluate_noise/rerun_{sp}.csv", method="N", seed="0")]
+    pipe = {r["image"]: float(r["SSIM"]) for r in lol + rows("cross_dataset_noise/rerun_per_image.csv", method="N")}
+    pipe.update({r["image"]: float(r["SSIM"]) for r in rows("sice/per_image.csv", method="N", output="pipeline")})
+    first = {r["image"]: float(r["SSIM"]) for r in rows("stage_ablation/per_image.csv", method="N", stage="MSRCR")}
+    first.update({r["image"]: float(r["SSIM"]) for r in rows("sice/per_image.csv", method="N", output="MSRCR stage")})
+    pipe.update({r["image"]: float(r["SSIM"]) for r in rows("sice2/per_image.csv", method="pipeline N (ABC)")})
+    first.update({r["image"]: float(r["SSIM"]) for r in rows("sice2/per_image.csv", method="msrcr-n")})
+    costs = []
+    for prefixes in (("eval15", "our485"), ("v2real",), ("v2syn",), ("sice",), ("sice2",)):
+        images = [i for i in first if i.split("/")[0] in prefixes]
+        costs.append(statistics.mean(first[i] - pipe[i] for i in images))
+    return min(costs), max(costs)
+
+
+def noise_t_gain():
+    """SSIM of N's layers at the noise-aware t minus ABC: (lowest, highest) on the real low-light sets and the
+    largest shortfall on the clean ones."""
+    def m(split, rule):
+        return mean("fusion_analysis/per_image.csv", "SSIM", method="N", split=split, rule=rule)
+    real = [m(s, "noise") - m(s, "ABC") for s in ("eval15", "holdout", "v2real")]
+    clean = [m(s, "ABC") - m(s, "noise") for s in ("v2syn", "sice")]
+    clean.append(sice2("pipeline N (ABC)", "SSIM") - sice2("pipeline-n", "SSIM"))
+    return min(real), max(real), max(clean)
+
+
+def n_vs_tuned_lol():
+    v = sorted(abs(diff("stats_extension/comparisons.csv", setting="rerun", split=s, method="N", reference="tuned",
+                        metric="LPIPS")) for s in ("eval15", "holdout"))
+    return v[0], v[1]
+
+
+def seconds(method):
+    return float(one("runtime/stages.csv", stage=f"lowlight enhance --method {method}")["seconds"])
+
+
+def command_mean(method, split, key):
+    """mean of a command method on a set, as report_tables.command_rows reads it."""
+    if split == "sice2":
+        return mean("sice2/per_image.csv", key, method=method)
+    sources = {"msrcr-n": [("stage_ablation/per_image.csv", {"method": "N", "stage": "MSRCR"})],
+               "pipeline-n": [("fusion_analysis/per_image.csv", {"method": "N", "rule": "noise"})],
+               "sun2022": [("evaluate/rerun_eval15.csv", {"method": "default", "seed": "0"}),
+                           ("evaluate/rerun_holdout.csv", {"method": "default"})],
+               "sun2022-tuned": [("evaluate/rerun_eval15.csv", {"method": "tuned", "seed": "0"}),
+                                 ("evaluate/rerun_holdout.csv", {"method": "tuned"})]}
+    refs = {"he": "HE", "msrcr": "MSRCR", "lime": "LIME", "zero-dce": "Zero-DCE"}
+    if method in refs:
+        sources[method] = [("other_methods/per_image.csv", {"method": refs[method]})]
+    values = [float(r[key]) for path, match in sources[method] for r in rows(path, **match)
+              if r["image"].split("/")[0] in {"lol": ("eval15", "our485")}.get(split, (split,))]
+    return statistics.mean(values)
+
+
+def readme_row(method):
+    return " | ".join([f"{seconds(method):.1f}" if seconds(method) >= 0.1 else "< 0.1"]
+                      + [f"{command_mean(method, s, k):.3f}" for s in ("lol", "sice2") for k in ("SSIM", "LPIPS")])
+
+
+def sice2(method, key):
+    return mean("sice2/per_image.csv", key, method=method)
+
+
+def sice2_test(method, reference, metric):
+    return one("stats_extension/sice2_comparisons.csv", method=method, reference=reference, metric=metric)
+
+
+def sice2_diffs(method, reference, key):
+    """per-shot differences on SICE Part 2, for comparisons outside the planned tests."""
+    ref = {r["image"]: float(r[key]) for r in rows("sice2/per_image.csv", method=reference)}
+    return [float(r[key]) - ref[r["image"]] for r in rows("sice2/per_image.csv", method=method)]
+
+
+def claims():
+    lo, hi = n_vs_tuned_lol()
+    c_lo, c_hi = first_stage_cost()
+    g_lo, g_hi, short = noise_t_gain()
+    v2syn = diff("stats_extension/comparisons.csv", setting="rerun", split="v2syn", method="N", reference="tuned",
+                 metric="LPIPS")
+    sice = diff("stats_extension/sice_comparisons.csv", method="N", reference="tuned", metric="LPIPS")
+    zd = {k: sice2_test("msrcr-n", "zero-dce", k) for k in ("SSIM", "LPIPS", "LOE")}
+    fix = sice2_test("msrcr-n", "msrcr-n, previous estimate", "LPIPS")
+    n_tuned = sice2_test("pipeline N (ABC)", "sun2022-tuned", "LPIPS")
+    n_e = {k: sice2_test("pipeline N (ABC)", "pipeline E (ABC)", k) for k in ("SSIM", "LPIPS")}
+    first = {k: sice2_diffs("msrcr-n", "pipeline N (ABC)", k) for k in ("SSIM", "LPIPS")}
+    abstract, paper, noise_section = ("report/sections/abstract.tex", "report/paper.tex",
+                                      "report/sections/noise.tex")
+    out = [
+        (abstract, "N against the tuned fixed lambda, LPIPS on LOL", f"({u(-lo)} to {u(-hi)} against"),
+        (abstract, "N against the tuned fixed lambda, LPIPS on synthetic LOL-v2", f"{u(v2syn)} on synthetic LOL-v2"),
+        (abstract, "N against the tuned fixed lambda, LPIPS on SICE Part 1", f"{u(sice)} on SICE Part~1"),
+        (abstract, "SSIM the later stages cost", f"cost {c_lo:.2f} to {c_hi:.2f} SSIM"),
+        (abstract, "noise-aware ratio against ABC on real images", f"raises SSIM by {g_lo:.2f} to {g_hi:.2f}"),
+        (abstract, "noise-aware ratio against ABC on clean images", f"within {short:.3f} SSIM of ABC"),
+        (abstract, "N against the tuned fixed lambda, LPIPS on SICE Part 2",
+         f"{u(float(n_tuned['mean_diff']))} on the held-out Part~2"),
+        (abstract, "time of the default", f"takes {seconds('msrcr-n'):.1f} s per image"),
+        (paper, "N against the tuned fixed lambda, LPIPS on LOL", f"{tex(-lo)} to {tex(-hi)}"),
+        (paper, "N against the tuned fixed lambda, LPIPS on synthetic LOL-v2", f"{tex(v2syn)} on synthetic LOL-v2"),
+        (paper, "N against the tuned fixed lambda, LPIPS on SICE Part 1", f"{tex(sice)} on SICE"),
+        (paper, "N against the tuned fixed lambda, LPIPS on SICE Part 2",
+         f"{tex(float(n_tuned['mean_diff']))} on the held-out Part~2"),
+        (paper, "SICE Part 2 means of Zero-DCE and the default",
+         f"SSIM {sice2('zero-dce', 'SSIM'):.3f}, LPIPS {sice2('zero-dce', 'LPIPS'):.3f} and LOE "
+         f"{sice2('zero-dce', 'LOE'):.0f}, against {sice2('msrcr-n', 'SSIM'):.3f}, {sice2('msrcr-n', 'LPIPS'):.3f} "
+         f"and {sice2('msrcr-n', 'LOE'):.0f}"),
+        (paper, "SICE Part 2 test of the default against Zero-DCE",
+         f"on {int(float(zd['SSIM']['losses']))} of 767 shots by SSIM and on {int(float(zd['LPIPS']['losses']))} "
+         f"by LPIPS"),
+        (paper, "the estimate fix on SICE Part 2", f"costs a negligible {float(fix['mean_diff']):.4f} LPIPS"),
+        (noise_section, "SICE Part 2 test of the default against Zero-DCE",
+         f"worse than Zero-DCE by {-float(zd['SSIM']['mean_diff']):.3f} SSIM (on "
+         f"{int(float(zd['SSIM']['losses']))} of 767 shots), {float(zd['LPIPS']['mean_diff']):.3f} LPIPS (on "
+         f"{int(float(zd['LPIPS']['losses']))}) and {float(zd['LOE']['mean_diff']):.0f} LOE"),
+        (noise_section, "SICE Part 2 test of N against the tuned fixed RTV and E",
+         f"lowers LPIPS by {-float(n_tuned['mean_diff']):.3f} (better on {int(float(n_tuned['wins']))}), and "
+         f"against E by {float(n_e['SSIM']['mean_diff']):.3f} (on {int(float(n_e['SSIM']['wins']))}) and "
+         f"{-float(n_e['LPIPS']['mean_diff']):.3f} (on {int(float(n_e['LPIPS']['wins']))})"),
+        (noise_section, "SICE Part 2, the first stage against the full pipeline with N",
+         f"(+{statistics.mean(first['SSIM']):.3f}, on {sum(d > 0 for d in first['SSIM'])} shots) but a slightly "
+         f"higher LPIPS (+{statistics.mean(first['LPIPS']):.3f}, worse on {sum(d > 0 for d in first['LPIPS'])};"),
+        (noise_section, "the estimate fix on SICE Part 2",
+         f"LPIPS rises by {float(fix['mean_diff']):.4f} (worse on {int(float(fix['losses']))} shots, better on "
+         f"{int(float(fix['wins']))})"),
+    ]
+    for method in ("msrcr-n", "pipeline-n", "sun2022", "sun2022-tuned", "he", "msrcr", "lime", "zero-dce"):
+        out.append(("README.md", f"README table row of {method}", readme_row(method)))
+    return out
+
+
+def main():
+    failed = 0
+    for path, what, text in claims():
+        body = re.sub(r"\s+", " ", (ROOT / path).read_text())
+        ok = re.sub(r"\s+", " ", text) in body
+        failed += not ok
+        print(f"{'ok  ' if ok else 'MISS'} {path}: {what}: {text}")
+    print(f"{failed} of {len(claims())} claims missing")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
