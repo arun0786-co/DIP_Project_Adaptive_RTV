@@ -11,14 +11,15 @@
   versions of normally exposed photographs, whose noise differs from that of real low-light
   captures. The SICE shots are real exposures, but JPEG files downscaled by a factor of about nine, so
   they are much less noisy than full-resolution low-light captures; they test exposure, not noise.
-  They come from SICE Part~1, on which Zero-DCE was trained, so Zero-DCE's SICE results are not held
-  out (ours are: nothing was tuned on SICE).
-\item \textbf{Noise estimate.} The median-based estimate is zero when more than half of the
-  kernel responses are exactly zero. This happens for two SICE shots of one scene in which 74 and 87\%
-  of the pixels are black, and for no LOL or LOL-v2 image; N then does not smooth. In the median SICE
-  shot 9\% of the responses are exactly zero, so the estimate is biased low on SICE. On one nearly
-  black shot (\texttt{sample\_60/low2}) the missing smoothing costs N's first stage 0.16 SSIM against
-  E's.
+  The Part~1 shots come from the part on which Zero-DCE was trained, so Zero-DCE's Part~1 results are
+  not held out; Part~2, on which its authors tested it, is held out for every method.
+\item \textbf{Noise estimate.} The median-based estimate first failed on mostly black images (two SICE
+  Part~1 shots got $\hat s = 0$). Leaving fully clipped windows out removes that failure, but the rule was
+  added after we had seen it, and on clean images with black regions it raises the estimate slightly,
+  which costs N a little on synthetic LOL-v2 (Section~\ref{sec:res-fix}). The estimate is undefined only
+  for almost completely clipped images, where N falls back to E. Flat, quantised dark regions that
+  are not completely black still give exactly zero responses (a median of 7.5\% of the kept windows
+  on SICE Part~1, up to 46\%), so the estimate can still be low on the darkest shots.
 \item \textbf{Exposure sweep.} Multiplying a stored 8-bit image is not the same as changing the
   exposure of the camera: a real exposure change acts before the camera's tone curve and changes
   the noise. The sweep isolates the effect of intensity scale on the pipeline, not of capture
@@ -26,8 +27,9 @@
 \item \textbf{Tuning.} Parameters were chosen on 40 images with frozen fusion weights, by mean SSIM;
   a different primary metric (LPIPS) would select smaller $\lambda$ values
   (Figure~\ref{fig:sensitivity}). The protocol was amended twice before any test result of the
-  affected methods existed. The third amendment (N, the noise-aware ratio, SICE) came after the
-  LOL-v2 results that motivated it, so on LOL and LOL-v2 N is not a blind test; SICE is.
+  affected methods existed. The third (N, the noise-aware ratio, SICE Part~1) and the fourth (the
+  clipped-window rule, SICE Part~2) came after the results that motivated them, so on LOL, LOL-v2 and
+  SICE Part~1 N is not a blind test; SICE Part~2, planned before it was downloaded, is.
 \item \textbf{Effect sizes.} Many differences between the RTV variants are a few thousandths of SSIM.
   They are statistically clear because they are consistent across images, but they are small next
   to the differences between the pipeline and the reference methods.

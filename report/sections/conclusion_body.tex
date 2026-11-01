@@ -19,16 +19,19 @@ little.
 
 Third, judging an enhancement pipeline by contrast and entropy statistics can hide that most of its
 stages move the output away from the scene. The pipeline's first stage is closer to the reference
-than its final output by SSIM and LPIPS (with N, on every test set), and the ABC search, which
+than its final output (with N, by SSIM on every test set and by LPIPS on all but SICE Part~2), and
+the ABC search, which
 optimises the same statistics and takes 90\% of the run time, can be replaced by a fusion ratio set
-from the input's noise level, which raises SSIM on real low-light images and comes within 0.015 of ABC
-on clean ones.
+from the input's noise level, which raises SSIM on real low-light images and comes within 0.015 SSIM of
+ABC on clean ones.
 
-\paragraph{Future work.} The noise estimate takes a median over the image, so it reads zero noise
-when most of the image is black; excluding clipped pixels would fix this. The noise-aware fusion
-ratio was fitted on tuning images whose noise is mostly at LOL-like levels, and a tuning set
-that also contains clean inputs would let it reach further. Finally, the later stages of the pipeline
-could be replaced by a colour and contrast correction designed against a full-reference criterion,
-keeping the RTV-smoothed MSRCR stage that this study found to be its strongest part, and the visual
-trade-off we describe (a faithful but washed-out first stage against a contrasty final output) would
-need a perceptual study to settle.
+\paragraph{Future work.} On clean inputs no RTV variant beat MSRCR without smoothing, and on the
+held-out SICE Part~2 shots Zero-DCE was better than every classical method we ran; deciding from the
+noise estimate whether to smooth at all, rather than only how much, is the obvious next step. The
+estimate itself still reads low where flat, quantised dark regions give exactly zero responses, which
+a noise model that accounts for 8-bit quantisation would avoid. The noise-aware fusion ratio was fitted
+on tuning images whose noise is mostly at LOL-like levels, and a tuning set that also contains clean
+inputs would let it reach further. Finally, the later stages of the pipeline could be replaced by a
+colour and contrast correction designed against a full-reference criterion, and the visual trade-off we
+describe (a faithful but washed-out first stage against a contrasty final output) would need a
+perceptual study to settle.

@@ -22,9 +22,12 @@ exposure drops, and normalising the exposure makes RTV smooth detail that is not
 good proxy for the signal-to-noise ratio of real captures, not of every low-light image. Measuring
 the noise of the normalised input instead (N) works on both kinds of input: it keeps E's gains on the
 real captures, where the two estimates agree, and smooths clean inputs little, which turns E's loss on
-synthetic LOL-v2 and SICE into a gain. On the cleanest inputs it still smooths more than nothing at
-all, and switching RTV off remains slightly better there; its estimate also fails on images that are
-mostly black (Section~\ref{sec:limitations}).
+synthetic LOL-v2 and SICE into a gain. On the held-out SICE Part~2 shots, which nothing was tuned on,
+it is the best of the four RTV settings in the full pipeline (LPIPS 0.021 below the tuned fixed RTV
+and 0.031 below E). On the cleanest inputs it still smooths more than nothing at
+all, and switching RTV off, or MSRCR without any smoothing, remains better there (on synthetic LOL-v2
+and on SICE Part~2). Its estimate first failed on images that are mostly black; leaving fully clipped
+windows out repaired that at a negligible cost elsewhere (Section~\ref{sec:res-fix}).
 
 \paragraph{SSIM and LPIPS disagree about how much to smooth.} On the tune set the best LPIPS is
 reached with less smoothing than the best SSIM, for fixed RTV (Figure~\ref{fig:sensitivity}) and for
@@ -42,10 +45,14 @@ image away from the normal-light reference, by about 0.25 SSIM in total on real 
 pipeline, RTV with exposure normalisation followed by MSRCR, scores better on SSIM, LPIPS and NIQE
 than the full pipeline on real low-light images, and better on SSIM than every reference method we
 ran (it ties Zero-DCE on LPIPS on two of three real test sets), at about a tenth of the cost (no ABC,
-no second layer). With N's smoothing the shorter pipeline beats the full one on every test set,
-including the clean ones, and it is the default of our tool. It is not a finished method: it looks
-washed out, its LOE is high because MSRCR's local contrast normalisation reorders lightness, and on
-clean inputs plain MSRCR and Zero-DCE are better still. What it shows is that the later stages, which
+no second layer). With N's smoothing the shorter pipeline beats the full one by SSIM on every test
+set, including the clean ones, and by LPIPS on all but SICE Part~2, where the full pipeline is better by
+0.002; it is the default of our tool. It is not a finished method: it looks
+washed out, its LOE is high because MSRCR's local contrast normalisation reorders lightness, and its
+advantage is specific to noisy captures. On the clean, held-out shots of SICE Part~2 it is worse than
+Zero-DCE and LIME by SSIM and LPIPS and no better than MSRCR without smoothing
+(Section~\ref{sec:res-sice2}); a learned method trained on other data generalises better there than
+any classical method we ran. What it shows is that the later stages, which
 a contrast-based criterion favours, are where the pipeline loses fidelity; a colour and contrast
 correction designed against a full-reference criterion would be the natural replacement.
 

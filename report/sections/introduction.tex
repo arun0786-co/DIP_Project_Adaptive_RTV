@@ -55,11 +55,12 @@ contributions are:
   replaced by a fixed fusion ratio.
 \item \textbf{Noise-aware smoothing and fusion} (Section~\ref{sec:noise}). After E failed on the
   clean synthetic LOL-v2 images, we scale RTV's $\lambda$ (variant N) and set the fusion ratio from a
-  robust noise estimate of the normalised input, and test both on 115 real under-exposed shots of
-  SICE \citep{cai2018sice}, a dataset used for no decision.
+  robust noise estimate of the normalised input, and test both on SICE \citep{cai2018sice}: 115
+  shots of Part~1 and, as a test no decision depended on, the 767 shots of Part~2 on which the
+  authors of Zero-DCE tested their method, which was trained on Part~1.
 \item \textbf{A command-line tool} (Section~\ref{sec:tool}) that runs the reproduced pipeline, the
-  new variants and the reference methods. Its default was chosen on the tuning images, and run through
-  the tool on all 421 test images it gives exactly the outputs evaluated here.
+  new variants and the reference methods. Its default was chosen on the tuning images, and every
+  method of the tool reproduces the outputs evaluated here exactly.
 \end{itemize}
 
 Code, result tables, logs and figures are in the project repository; every number in this report

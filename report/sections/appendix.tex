@@ -48,7 +48,9 @@ with 24 GB of memory, macOS 15. The report is built with Tectonic (XeTeX).
 with HTTP range requests and records the SHA-256 of every file;
 \texttt{tools/download\_zero\_dce.sh} downloads the authors' Zero-DCE weights and checks their hash;
 \texttt{tools/download\_sice\_test.py} downloads the 47 SICE Part 1 test scenes (244 MB) from a pinned
-revision of a public copy and checks every file against the SHA-256 in its listing.
+revision of a public copy and checks every file against the SHA-256 in its listing;
+\texttt{tools/download\_sice\_part2.py} downloads the original SICE Part 2 archive (4.9 GB) from the copy
+shared by the authors of PSENet, checks its SHA-256 and extracts the 767 shots and 229 references.
 Data, weights and downloaded papers are not in the repository.
 
 \paragraph{Commands.} Every stage writes its tables, logs and figures to \texttt{results/<stage>/}.
@@ -71,11 +73,20 @@ stage & what it does & time \\
 \texttt{cross\_dataset} & LOL-v2, every method, frozen and re-run & 96 min \\
 \texttt{other\_methods}, \texttt{stage\_ablation(\_tune)} & reference methods; quality after each stage (test and tune sets) & 60 min$^{2}$ \\
 \texttt{fusion\_analysis} & fixed fusion ratio against ABC & 51 min$^{2}$ + 6 min \\
-\texttt{tune\_noise}, \texttt{evaluate\_noise} & variant N: tuning, LOL and LOL-v2 & 58 min \\
+\texttt{tune\_noise}, \texttt{evaluate\_noise} & variant N: tuning, LOL and LOL-v2 & 111 min \\
 \texttt{sice} & every method on the 115 SICE shots & 36 min \\
 N in \texttt{stage\_ablation(\_tune)}, \texttt{exposure\_sweep}, \texttt{fusion\_analysis} & re-runs that compute only the missing rows & 37 min \\
-\texttt{fusion\_noise\_rule} & the noise-aware fusion ratio & 8 min \\
-\texttt{final} & the default of the \texttt{lowlight} command, run through the package & 3 min \\
+\texttt{fusion\_noise\_rule} & the noise-aware fusion ratio & 13 min \\
+\texttt{final} & the default of the \texttt{lowlight} command and a sample of every other method, run
+through the package & 8 min \\
+\texttt{noise\_fix\_snapshot}, \texttt{noise\_fix\_invalidate} & before the clipped-window rule: keep N's
+results in \texttt{results/noise\_fix}, then drop them so that the stages above recompute N (not needed
+in a run from scratch) & $<$1 min \\
+\texttt{sice\_update\_n} & N's rows of \texttt{sice} with the changed estimate (not needed from scratch) &
+19 min \\
+\texttt{noise\_fix\_compare} & N before and after the clipped-window rule & $<$1 min \\
+\texttt{sice2}, \texttt{sice2\_abc} & SICE Part 2: the nine outputs without ABC, then the four with ABC &
+36 + 267 min \\
 \texttt{runtime} & single-process timings, including every method of the command & 5 min \\
 \texttt{stats}, \texttt{stats\_extension} & paired tests and tables & 2 min \\
 \texttt{figures}, \texttt{report\_figures}, \texttt{report\_tables} & figures and the tables of this report & 5 min \\
@@ -89,10 +100,12 @@ uv pip install --python .venv/bin/python -e .     # the lowlight package and com
 sh tools/download_lol.sh
 .venv/bin/python tools/download_lolv2_test.py
 .venv/bin/python tools/download_sice_test.py
+.venv/bin/python tools/download_sice_part2.py
 sh tools/download_zero_dce.sh
 .venv/bin/python -m unittest discover -s tests
 .venv/bin/python src/run_experiments.py --experiment <stage>      # in the order above
-cd report && tectonic report.tex && tectonic walkthrough.tex
+.venv/bin/python tools/check_claims.py     # numbers in the abstracts, the paper and the README
+cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex
 \end{verbatim}
 
 \begin{figure}[p]

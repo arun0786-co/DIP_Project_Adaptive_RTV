@@ -139,7 +139,7 @@ but not to the synthetic set. There the best ratio is the opposite one: the per-
 about 0.77 of the weight on the main layer (SSIM 0.78), because histogram equalisation without
 smoothing works well on clean inputs (Table~\ref{tab:ablation}), and the fixed ratio is 0.09 to 0.14
 SSIM worse than ABC, which itself lands between the two (mean $t$ 0.37 to 0.46) and 0.05 to 0.06
-below the oracle. On real low-light images the ABC search, which takes 23.8 of the 26.0 seconds the
+below the oracle. On real low-light images the ABC search, which takes 23.6 of the 26 seconds the
 pipeline spends on an image, can be replaced by a constant; across datasets the right ratio depends
 on how noisy the input is, which neither a constant nor the paper's fitness measures.
 Section~\ref{sec:noise} sets the ratio from an estimate of the noise level.
@@ -171,10 +171,10 @@ Figure~\ref{fig:runtime} gives single-process timings on a $400 \times 600$ imag
 $\lambda$ (A, B), the exposure normalisation (E0, E) and the noise-aware variant N (Section~\ref{sec:noise})
 cost the same as fixed RTV, 1.8 to 1.9 s, because they only rescale the edge weights or the input of
 the same sparse solve; the three-scale variants (C, C0, D, E+C0, N+C0) need three solves and take 5.3
-to 5.7 s. The rest of the pipeline takes 0.8 s (main layer 0.12 s, compensation layer after RTV
-0.68 s) and the ABC search 23.8 s for 9,048 fitness evaluations, about 90\% of the 26.0 s the pipeline
+to 5.7 s. The rest of the pipeline takes 0.7 s (main layer 0.12 s, compensation layer after RTV
+0.58 s) and the ABC search 23.6 s for 9,048 fitness evaluations, about 90\% of the 26 s the pipeline
 spends on an image end to end. Without ABC, the pipeline with N and a fusion ratio set from the noise
-level takes 2.5 s, and its first stage alone (MSRCR takes 0.48 s) 2.2 s (Table~\ref{tab:command}).
+level takes 2.5 s, and its first stage alone (MSRCR takes 0.35 s) 2.2 s (Table~\ref{tab:command}).
 
 \begin{figure}[tbp]
 \centering
