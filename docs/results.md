@@ -307,24 +307,24 @@ What the tables say:
 `results/runtime/runtime.csv` and `stages.csv` (one process, one BLAS thread, mean over 5
 eval15 images; `results/figures/runtime.png`, `report/figures/runtime.pdf`). Re-run at the end of the
 project with E, N and every method of the `lowlight` command added; the earlier runs gave the same RTV
-times and ABC 23.6 and 24.0 s.
+times and ABC 23.6 to 24.0 s.
 
 | method | RTV step, s per 400 x 600 image |
 |---|---|
 | default, tuned, A, E0, E, N | 1.8 |
 | B | 1.9 |
 | C, C0 | 5.3 |
-| EC0, NC0 | 5.5 |
+| EC0, NC0 | 5.4 |
 | D | 5.7 |
 
-Other stages for one image: main layer 0.12 s, MSRCR of the RTV output 0.48 s, compensation layer
-after RTV 0.68 s, ABC 23.8 s (9048 fitness evaluations), all metrics 1.1 s. A, B, E and N cost the same
+Other stages for one image: main layer 0.12 s, MSRCR of the RTV output 0.35 s, compensation layer
+after RTV 0.58 s, ABC 23.6 s (9048 fitness evaluations), all metrics 1.0 s. A, B, E and N cost the same
 as fixed RTV because a per-pixel lambda, an exposure scale or a noise factor only changes the edge
 weights or the input of the same sparse system; C, C0, D, EC0 and NC0 need three RTV solves. The whole
-pipeline is dominated by ABC (23.8 of 26.0 s end to end), so C0's extra 3.5 s adds about 13%.
+pipeline is dominated by ABC (23.6 of 26 s end to end), so C0's extra 3.5 s adds about 13%.
 
-End to end through `lowlight enhance` (one image): msrcr-n 2.15 s, pipeline-n 2.54 s, sun2022 26.0 s,
-sun2022-tuned 25.9 s, he < 0.01 s, msrcr 0.40 s, lime 0.43 s, zero-dce 0.37 s (including loading the
+End to end through `lowlight enhance` (one image): msrcr-n 2.17 s, pipeline-n 2.47 s, sun2022 25.9 s,
+sun2022-tuned 26.1 s, he < 0.01 s, msrcr 0.40 s, lime 0.43 s, zero-dce 0.36 s (including loading the
 weights).
 
 ## 8. where the variants help or fail
@@ -529,7 +529,7 @@ all metrics for ABC, the fixed t and the per-image oracle t), figure `report/fig
 
 - The fixed t raises SSIM by 0.07 to 0.13 over ABC for every method and is within 0.01 to 0.03 of the
   oracle (0.04 for the paper's setting); it costs 0.4 to 0.9 dB PSNR and raises LOE to 500 to 570. It
-  removes the ABC search, 23.8 of the 26.0 s per image (section 7).
+  removes the ABC search, 23.6 of the 26 s per image (section 7).
 - LOL-v2 real: the same fixed t (chosen on LOL-v1 tune) gives SSIM 0.09 to 0.12 above ABC (tuned:
   0.593 against 0.479). LOL-v2 synthetic: the best t is the opposite (oracle mean t about 0.77, SSIM
   0.78; the main layer works on clean inputs), the fixed t is 0.09 to 0.14 SSIM below ABC, and ABC
@@ -563,12 +563,14 @@ ABC re-run, method minus tuned fixed RTV, mean difference (images better/worse):
 
 Added after section 17 (protocol: third amendment in `variants_and_protocol.md`). `results/tune_noise/`
 (tuning), `results/evaluate_noise/` (LOL-v1, frozen and re-run), `results/cross_dataset_noise/`
-(LOL-v2), table `report/tables/tune_n.tex`.
+(LOL-v2), table `report/tables/tune_n.tex`. All numbers use the noise estimate with fully clipped
+windows left out (fourth amendment, section 21).
 
 - Noise estimate (`lowlight.noise`): Immerkaer's kernel, 1.4826 MAD / 6, on the luminance of the
-  exposure-normalised input. s_ref = median over the 40 tune images = 0.03082.
+  exposure-normalised input, windows whose nine pixels are all black or all white left out. s_ref =
+  median over the 40 tune images = 0.03082.
 - Tune set (frozen weights): E (gamma 0) SSIM 0.4855, LPIPS 0.4544; N gamma 1 0.4858, 0.4531; N gamma 2
-  (selected) 0.4859, 0.4523; N + C0 0.4867, 0.4515.
+  (selected) 0.4859, 0.4523; N + C0 0.4867, 0.4516.
 
 ABC re-run, method minus tuned fixed RTV, mean difference (images better/worse); eval15 averaged over
 five seeds per image:
@@ -578,15 +580,16 @@ five seeds per image:
 | eval15 | +0.0038 (7/8) | -0.0217 (15/0) | +7.8 | +0.0056 (7/8) | -0.0248 (15/0) | +0.3 |
 | holdout | +0.0041 (43/57) | -0.0239 (98/2) | +9.6 | +0.0052 (53/47) | -0.0267 (99/1) | +3.2 |
 | LOL-v2 real | +0.0054 (35/56) | -0.0148 (77/14) | +10.6 | +0.0060 (38/53) | -0.0214 (87/4) | +1.0 |
-| LOL-v2 synthetic | +0.0056 (53/47) | -0.0180 (77/23) | -14.9 | +0.0078 (64/36) | -0.0196 (81/19) | -15.6 |
+| LOL-v2 synthetic | +0.0055 (53/47) | -0.0177 (77/23) | -14.7 | +0.0076 (63/37) | -0.0193 (80/20) | -15.4 |
 
 - On LOL N matches E (eval15 SSIM 0.5206 / LPIPS 0.3767 against E's 0.5207 / 0.3783; holdout 0.5148 /
-  0.4416 against 0.5160 / 0.4414); N + C0 has the lowest LPIPS of every pipeline version (0.3736 eval15,
-  0.4388 holdout).
+  0.4417 against 0.5160 / 0.4414); N + C0 has the lowest LPIPS of every pipeline version (0.3736 eval15,
+  0.4389 holdout). Exposure sweep: inputs four times darker (gain 2 to 0.5) worsen N's LPIPS by 0.021
+  (E 0.020, tuned fixed RTV 0.048).
 - LOL-v2 synthetic, where E was worse than tuned on 77 of 100 images (LPIPS 0.3619 against 0.3515), N
-  is better than tuned on 77 (0.3335). No RTV is still best on LPIPS (0.3177); N closes about half of
-  the tuned-to-no-RTV gap. SSIM: N 0.7276, N + C0 0.7298, no RTV 0.7282, tuned 0.7220, E 0.7178. With
-  frozen weights N and N + C0 have the highest SSIM of all pipeline versions (0.7361, 0.7371).
+  is better than tuned on 77 (0.3338). No RTV is still best on LPIPS (0.3177); N closes about half of
+  the tuned-to-no-RTV gap. SSIM: N 0.7275, N + C0 0.7296, no RTV 0.7282, tuned 0.7220, E 0.7178. With
+  frozen weights N and N + C0 have the highest SSIM of all pipeline versions (0.7360, 0.7371).
 - LOL-v2 real: N LPIPS 0.4285, N + C0 0.4219, E 0.4235, tuned 0.4433. N is slightly worse than E there
   (+0.0050, Holm p 0.008, E better on 57 of 91): LOL-v2 real is noisier than the tune set (median noise
   0.042), so N smooths more.
@@ -598,14 +601,14 @@ five seeds per image:
 `report/figures/noise.pdf`, table `report/tables/fusion.tex`.
 
 - Noise of the exposure-normalised input, median (quartiles): tune 0.0308 (0.024, 0.040), LOL-v1 test
-  0.0338 (0.025, 0.043), LOL-v2 real 0.0417 (0.031, 0.050), LOL-v2 synthetic 0.0055 (0.003, 0.011),
-  SICE 0.0067 (0.005, 0.009).
-- Spearman rho of the per-image best t (max SSIM, N's layers) with the noise: all 461 images -0.74,
-  tune -0.70, LOL-v1 test -0.54, LOL-v2 real -0.09 (p 0.41), LOL-v2 synthetic -0.21 (p 0.03), SICE
-  +0.03 (p 0.77). Much of the relation is between datasets.
+  0.0338 (0.025, 0.043), LOL-v2 real 0.0417 (0.031, 0.050), LOL-v2 synthetic 0.0058 (0.003, 0.011),
+  SICE Part 1 0.0073 (0.005, 0.010).
+- Spearman rho of the per-image best t (max SSIM, N's layers) with the noise: all 461 images -0.76,
+  tune -0.70, LOL-v1 test -0.54, LOL-v2 real -0.09 (p 0.41), LOL-v2 synthetic -0.23 (p 0.02), SICE
+  Part 1 -0.21 (p 0.03). Much of the relation is between datasets.
 - Rule `t = clip(a + b ln(noise / s_ref), 0, 1)` on the 0.05 grid, a and b by max mean SSIM on tune:
-  N a = 0.10, b = -0.15 (tune SSIM 0.6445; fixed t 0.6384; oracle 0.6555); tuned a = 0.15, b = -0.20.
-  The fixed t per method on tune is unchanged (N and NC0: 0.05).
+  N a = 0.10, b = -0.15 (tune SSIM 0.6444; fixed t 0.6384; oracle 0.6555); tuned a = 0.15, b = -0.20.
+  The fixed t per method on tune: 0.15 paper's, 0.10 tuned and C0, 0.05 E, E + C0, N and N + C0.
 
 N's layers, mean SSIM / LPIPS by rule (ABC re-run seed 0):
 
@@ -614,16 +617,17 @@ N's layers, mean SSIM / LPIPS by rule (ABC re-run seed 0):
 | eval15 | 0.521 / 0.377 | 0.615 / 0.386 | 0.615 / 0.371 | 0.625 / 0.360 |
 | holdout | 0.515 / 0.442 | 0.642 / 0.403 | 0.647 / 0.391 | 0.663 / 0.371 |
 | LOL-v2 real | 0.485 / 0.429 | 0.587 / 0.465 | 0.582 / 0.460 | 0.627 / 0.408 |
-| LOL-v2 synthetic | 0.728 / 0.334 | 0.642 / 0.406 | 0.713 / 0.344 | 0.774 / 0.279 |
-| SICE | 0.666 / 0.361 | 0.602 / 0.413 | 0.655 / 0.365 | 0.697 / 0.321 |
+| LOL-v2 synthetic | 0.727 / 0.334 | 0.642 / 0.407 | 0.712 / 0.345 | 0.774 / 0.280 |
+| SICE Part 1 | 0.666 / 0.361 | 0.603 / 0.412 | 0.661 / 0.362 | 0.699 / 0.318 |
 
 - On the real low-light sets the noise rule keeps the fixed t's SSIM gain over ABC (+0.09 to +0.13)
-  and lowers LPIPS further on LOL. On the clean sets it predicts t about 0.35 and recovers 83 to 84%
-  of the SSIM the fixed t loses against ABC, but stays 0.010 to 0.015 below ABC (oracle t there 0.6
-  to 0.8; the tune noise only spans 0.005 to 0.085). For the tuned fixed RTV (steeper b) the rule beats
-  ABC on both clean sets (SSIM 0.733 against 0.722 on LOL-v2 synthetic, 0.659 against 0.652 on SICE).
+  and lowers LPIPS further on LOL. On the clean sets it predicts t about 0.3 and recovers 82 to 92% of
+  the SSIM the fixed t loses against ABC, but stays 0.005 to 0.015 below ABC (oracle t there 0.6 to
+  0.8; the tune noise only spans 0.005 to 0.085). For the tuned fixed RTV (steeper b) the rule beats
+  ABC on both clean sets (SSIM 0.732 against 0.722 on LOL-v2 synthetic, 0.665 against 0.652 on SICE
+  Part 1).
 
-## 20. SICE: real exposures of the same scenes
+## 20. SICE Part 1: real exposures of the same scenes
 
 `results/sice/` (per_image.csv, shots.json, log.txt), statistics in
 `results/stats_extension/sice_comparisons.csv` and `sice_exposure_drop.csv`, tables
@@ -633,8 +637,12 @@ N's layers, mean SSIM / LPIPS by rule (ABC re-run seed 0):
   side (factor 3 to 10, median 9). Keep rule fixed before any method ran: shot mean max(R,G,B) below
   half the reference's. 115 shots in 47 scenes, 44 scenes with two or more; brightness 0.019 to 0.300
   (median 0.140).
-- The downscaled JPEG shots are clean: median noise 0.0067 (LOL tune 0.031, LOL-v2 synthetic 0.0055),
-  so N's lambda factor has median 0.047 (10% of shots at the 1/100 floor).
+- The downscaled JPEG shots are clean: median noise 0.0073 (LOL tune 0.031, LOL-v2 synthetic 0.0058),
+  so N's lambda factor has median 0.056 (3% of shots at the 1/100 floor).
+- Zero-DCE is not held out here: its authors trained it on 2,422 of the 3,022 images of SICE Part 1
+  (the rest for validation), and this copy's test scenes come from Part 1 (dataset card: "derived from
+  the original SICE Dataset Part1"). Noticed after the run; every other method saw no SICE image.
+  Section 22 repeats the comparison on Part 2.
 
 Means (pipelines: ABC run per method, seed 0):
 
@@ -643,53 +651,150 @@ Means (pipelines: ABC run per method, seed 0):
 | pipeline | paper's (0.01, 3) | 16.40 | 0.632 | 0.426 | 4.89 | 482 |
 | pipeline | tuned | 16.54 | 0.652 | 0.400 | 5.04 | 490 |
 | pipeline | E | 16.56 | 0.654 | 0.396 | 5.01 | 488 |
-| pipeline | N | 16.67 | 0.666 | 0.361 | 5.03 | 482 |
+| pipeline | N | 16.67 | 0.666 | 0.361 | 5.02 | 483 |
 | first stage | MSRCR of tuned RTV | 16.39 | 0.621 | 0.425 | 6.21 | 703 |
 | first stage | MSRCR of E | 16.45 | 0.626 | 0.426 | 6.32 | 714 |
-| first stage | MSRCR of N | 16.66 | 0.718 | 0.291 | 4.57 | 664 |
+| first stage | MSRCR of N | 16.64 | 0.719 | 0.291 | 4.59 | 668 |
 | reference | HE | 16.57 | 0.647 | 0.361 | 4.77 | 148 |
 | reference | MSRCR | 16.48 | 0.735 | 0.271 | 4.44 | 645 |
 | reference | LIME | 15.91 | 0.644 | 0.273 | 5.01 | 356 |
-| reference | Zero-DCE | 15.15 | 0.645 | 0.245 | 4.50 | 213 |
+| reference | Zero-DCE | 15.15 | 0.644 | 0.245 | 4.50 | 213 |
 
-- Zero-DCE is not held out on SICE: its authors trained it on 2,422 of the 3,022 images of SICE Part 1
-  (the rest for validation), and this copy's test scenes come from Part 1 (dataset card: "derived from
-  the original SICE Dataset Part1"). Noticed after the run; every other method saw no SICE image.
-- Paired (Holm over seven comparisons per metric): N - tuned SSIM +0.0138 (88/27), LPIPS -0.0396
-  (105/10); N - E SSIM +0.0116 (86/29), LPIPS -0.0357 (105/10); E - tuned not significant (SSIM p 0.58,
-  LPIPS p 0.19). First stage with N - pipeline N: SSIM +0.052 (91/24), LPIPS -0.069 (103/12), NIQE
-  -0.46, LOE +181. First stage with N - MSRCR of the input: SSIM -0.017 (46/67), LPIPS +0.020 (46/67);
-  - Zero-DCE: SSIM +0.073 (70/45), LPIPS +0.046 (33/82), LOE +450.
+- Paired (Holm over seven comparisons per metric): N - tuned SSIM +0.0140 (91/24), LPIPS -0.0394
+  (106/9); N - E SSIM +0.0118 (87/28), LPIPS -0.0355 (106/9); E - tuned not significant (SSIM p 0.58,
+  LPIPS p 0.19). First stage with N - pipeline N: SSIM +0.053 (90/25), LPIPS -0.070 (102/13), NIQE
+  -0.43, LOE +185. First stage with N - MSRCR of the input: SSIM -0.016 (47/68), LPIPS +0.020 (45/70);
+  - Zero-DCE: SSIM +0.074 (70/45), LPIPS +0.046 (32/83), LOE +455.
 - Darkest quarter of the shots (median brightness 0.055, close to LOL): first stage with N has the
-  lowest LPIPS of all methods (0.402; MSRCR 0.407, LIME 0.438, Zero-DCE 0.458), MSRCR the highest
-  SSIM (0.623; first stage 0.611); Zero-DCE's SSIM drops to 0.364.
+  lowest LPIPS of all methods (0.397; MSRCR 0.407, LIME 0.438, Zero-DCE 0.458), MSRCR the highest
+  SSIM (0.623; first stage 0.617); Zero-DCE's SSIM drops to 0.364.
 - Within a scene, brightest to darkest kept shot (44 scenes, median exposure ratio 1.74), SSIM lost:
-  paper's 0.060, tuned 0.073, E 0.060, N 0.073, first stage with N 0.079, MSRCR 0.076, HE 0.117, LIME
-  0.137, Zero-DCE 0.208. LPIPS gained: E 0.051, paper's 0.057, N 0.064, tuned 0.073, first stage 0.078,
-  MSRCR 0.082, HE 0.106, LIME 0.105, Zero-DCE 0.143.
-- Failure of the noise estimate: in sice/sample_46/low1 and low2, 74% and 87% of the pixels are black, more
-  than half of the kernel responses are exactly zero and the MAD is 0, so N does not smooth (its first
-  stage equals MSRCR of the input). No LOL or LOL-v2 image has this problem (at most 44% zero
-  responses, LOL-v2 synthetic); the median SICE shot has 9%. On sample_60/low2 (estimate 0.00014) the
-  missing smoothing costs N's first stage 0.16 SSIM against E's. Every method fails on these shots
-  (Zero-DCE SSIM 0.05 to 0.21).
+  paper's 0.060, tuned 0.073, E 0.060, N 0.073, first stage with N 0.076, MSRCR 0.076, HE 0.117, LIME
+  0.137, Zero-DCE 0.208. LPIPS gained: E 0.051, paper's 0.057, N 0.064, tuned 0.073, first stage 0.077,
+  MSRCR 0.082, HE 0.106, LIME 0.105, Zero-DCE 0.143. E has a smaller drop than tuned in 41 of 44 scenes;
+  Zero-DCE a larger one than the first stage with N in 43 of 44.
 
-## 21. the lowlight command
+## 21. the noise estimate: leaving clipped windows out (fourth amendment)
 
-`pyproject.toml`, `src/lowlight/api.py`, `cli.py`, `presets.py`; `results/final/` (selected.json,
-per_image.csv, log.txt); `results/runtime/stages.csv`; table `report/tables/command.tex`.
+`results/noise_fix/` (before_per_image.csv, after_per_image.csv, compare.csv, log.txt), table
+`report/tables/noise_fix.tex`. The estimate before the change took the median over all windows; the
+results before the change are kept in `before_*` (and in git history before this amendment).
 
-- Methods: sun2022 (paper's RTV, ABC seed 0), sun2022-tuned, pipeline-n (N + noise-aware t),
-  msrcr-n (MSRCR of N's structure image), he, msrcr, lime, zero-dce. Inputs are area-downscaled to a
-  600 px long side by default.
-- Default, by the rule in the protocol (max mean tune SSIM of the two N-based methods): msrcr-n 0.7551
-  against pipeline-n 0.6445. E's first stage scores 0.7591 on tune but was not a candidate.
-- Through `lowlight.api` on all 421 test images, the default gives exactly the experiment rows (max
-  |SSIM difference| 0). `sun2022` through the API also matched the study's eval15/1 row exactly
-  (SSIM 0.6888259155341011, checked once by hand).
-- Means of the default: LOL-v1 test SSIM 0.753, LPIPS 0.324, NIQE 6.46, LOE 561; LOL-v2 real 0.720,
-  0.339, 6.60, 604; LOL-v2 synthetic 0.755, 0.285, 4.64, 326; SICE 0.718, 0.291, 4.57, 664. Best SSIM of
-  the eight methods on LOL-v1 test and LOL-v2 real; on the clean sets msrcr (SSIM) and zero-dce (LPIPS)
-  are better, and zero-dce's LOE is 150 to 213 on every set.
-- Time per 600 x 400 image: msrcr-n 2.2 s, pipeline-n 2.5 s, sun2022 26.0 s (section 7).
+- The failure: in sice/sample_46/low1 and low2, 74% and 87% of the pixels are black, more than half of
+  the kernel responses were exactly zero and the estimate was 0, so N did not smooth; sice/sample_60/low2
+  got 0.00014. No LOL or LOL-v2 image had an estimate of 0.
+- The change (decided before re-running): a 3 x 3 window whose nine pixels are all black or all white is
+  left out; with fewer than 1% of the windows left the estimate is undefined (N then uses lambda_0, the
+  ratio uses s_ref). Estimates moving by more than 1%: 1 tune image (above the median, so s_ref,
+  gamma, the fitted ratio and the default method are unchanged), 1 LOL test image, no LOL-v2 real image,
+  32 LOL-v2 synthetic images and 35 SICE Part 1 shots.
+- N's outputs, after minus before on the images whose estimate moved (better/worse, Holm within a row's
+  set and output):
 
+| output | set | moved | SSIM | LPIPS |
+|---|---|---|---|---|
+| first stage N | LOL-v2 synthetic | 32 | -0.0039 (1/26) | +0.0043 (1/26) |
+| first stage N | SICE Part 1 | 35 | +0.0030 (8/26) | -0.0013 (6/28) |
+| pipeline N (ABC) | LOL-v2 synthetic | 32 | -0.0003 (10/17), n.s. | +0.0010 (2/25) |
+| pipeline N (ABC) | SICE Part 1 | 35 | +0.0006 (13/21), n.s. | +0.0007 (8/26), n.s. |
+| noise-aware t | LOL-v2 synthetic | 32 | -0.0024 (8/22) | +0.0033 (2/28) |
+| noise-aware t | SICE Part 1 | 35 | +0.0190 (13/22), n.s. | -0.0106 (8/27), n.s. |
+
+- On LOL and LOL-v2 real nothing changes at the precision of the report. The change repairs the failed
+  shots (sample_60/low2 first stage SSIM 0.382 to 0.495, E's 0.540; sample_46/low1 0.505 to 0.525;
+  sample_46/low2 0.535 to 0.498) but raises the estimate of the other partly black clean images, which
+  N then smooths a little more: a small, consistent loss on LOL-v2 synthetic. It is a repair, not an
+  improvement on average.
+
+
+## 22. SICE Part 2: the held-out multi-exposure test (fourth amendment)
+
+`results/sice2/` (per_image.csv, per_image_fast.csv, per_image_abc.csv, shots.json, log_fast.txt,
+log_abc.txt), statistics
+in `results/stats_extension/sice2_comparisons.csv` and `sice2_exposure_drop.csv`, tables
+`report/tables/sice2.tex` and `sice2_drop.tex`, figure `report/figures/sice2.pdf`. Planned before the
+data were downloaded (`variants_and_protocol.md`, fourth amendment); nothing tuned on it.
+
+- Data: the original Part 2 archive (Dataset_Part2.rar, 4.9 GB, SHA-256 107bc7a8...e729), from the
+  PSENet authors' Google Drive copy (the original goo.gl and Baidu links no longer work);
+  `tools/download_sice_part2.py`. Shots: Zero-DCE's test rule, the images darker than a sequence's
+  middle exposure (first floor((n - 1) / 2) of n; 3 of 7 and 4 of 9 as its paper states; the archive
+  also has sequences of 5, 6 and 8, and the rule gives the paper's 767). Seven references stored turned
+  by 90 degrees are turned back (`lowlight.data.SICE2_LABEL_TURN`). Area-downscaled to 600 px.
+- The shots are brighter than our Part 1 selection (median mean max(R,G,B) 0.211, p10 0.087, p90 0.410;
+  Part 1 0.140) and clean (median noise 0.0083). Shot number orders the exposure in 228 of 229
+  sequences.
+
+- Run: a first run computed all thirteen outputs of a shot in one job and would have taken about 8 hours
+  before writing anything, so we stopped it and split the outputs into two stages that write their own
+  files: `sice2` (the nine outputs without ABC, 2148 s) and `sice2_abc` (the four with ABC, 16033 s),
+  11 workers. Nothing from the stopped run was used.
+
+Means (767 shots; ABC with seed 0):
+
+| method | PSNR | SSIM | LPIPS | NIQE | LOE |
+|---|---|---|---|---|---|
+| sun2022 (pipeline, paper's RTV, ABC) | 14.76 | 0.550 | 0.387 | 4.41 | 326 |
+| sun2022-tuned (pipeline, tuned fixed RTV, ABC) | 15.15 | 0.571 | 0.358 | 4.72 | 299 |
+| pipeline E (ABC) | 15.19 | 0.572 | 0.367 | 4.62 | 306 |
+| pipeline N (ABC) | 15.28 | 0.578 | 0.337 | 4.77 | 294 |
+| pipeline-n (N, noise-aware t) | 15.30 | 0.569 | 0.360 | 4.95 | 322 |
+| first stage, tuned fixed RTV | 15.89 | 0.557 | 0.412 | 5.90 | 445 |
+| first stage, E | 16.09 | 0.557 | 0.439 | 6.01 | 460 |
+| msrcr-n (default, first stage with N) | 14.87 | 0.605 | 0.339 | 4.70 | 438 |
+| msrcr-n with the previous noise estimate | 14.86 | 0.605 | 0.338 | 4.69 | 438 |
+| HE | 14.38 | 0.575 | 0.295 | 4.33 | 105 |
+| MSRCR | 13.90 | 0.605 | 0.306 | 4.12 | 418 |
+| LIME | 14.91 | 0.620 | 0.194 | 4.64 | 352 |
+| Zero-DCE | 17.22 | 0.640 | 0.189 | 4.17 | 226 |
+
+- Pre-registered test 1 (default against the references, Holm over four per metric): against Zero-DCE
+  SSIM -0.035 (worse on 529 of 767), LPIPS +0.150 (worse on 755), LOE +212 (worse on 714), all Holm p <
+  1e-35; against LIME SSIM -0.015 (402 worse), LPIPS +0.145 (743 worse); against MSRCR SSIM +0.0003
+  (better on 497, worse on 270), LPIPS +0.033 (600 worse); against HE SSIM +0.030 (441 better), LPIPS
+  +0.044 (541 worse), LOE +333. Zero-DCE is the best method on this held-out set.
+- Pre-registered test 2 (pipelines with ABC, Holm over two per metric): N against the tuned fixed RTV
+  SSIM +0.0063 (better on 477, Holm p 1e-12), LPIPS -0.0211 (better on 614, p 2e-62), LOE -4.8; N
+  against E SSIM +0.0061 (455, p 3e-10), LPIPS -0.0307 (649, p 6e-86), LOE -12.2. NIQE is worse (+0.05
+  and +0.15). N is the best of the four RTV settings on held-out data; the paper's setting is the worst.
+- Pre-registered test 3 (the clipped-window rule): estimate moved by more than 1% on 122 shots; the
+  default's LPIPS rises by 0.0005 (worse on 212 shots, better on 15, Holm p 8e-28), SSIM falls by less
+  than 1e-4. A negligible, consistent cost, as on LOL-v2 synthetic.
+- Not planned, unadjusted Wilcoxon: the first stage with N against the full pipeline with N and ABC,
+  SSIM +0.027 (better on 414, p 7e-7) but LPIPS +0.002 (worse on 467, p 4e-6), NIQE -0.08, LOE +144.
+  This is the only test set on which the full pipeline beats its first stage by LPIPS. The noise-aware
+  ratio (median t 0.30 here) against ABC, both with N: SSIM -0.009 (worse on 527, p 3e-34), LPIPS
+  +0.023 (worse on 574, p 2e-60).
+- By exposure (quarters of the shots, SSIM / LPIPS): darkest quarter (median 0.095) LIME 0.771 / 0.157,
+  MSRCR 0.750 / 0.227, Zero-DCE 0.748 / 0.152, default 0.731 / 0.269, pipeline N (ABC) 0.685 / 0.311;
+  brightest quarter (median 0.387) Zero-DCE 0.523 / 0.235, default 0.491 / 0.412. Every method has a
+  higher SSIM on the darker quarters, but the quarters differ in scene: within a sequence most methods
+  score lower on the darker shot (next item).
+- Pre-registered test 4, within a sequence, brightest to darkest selected shot (229 sequences, median
+  exposure ratio 2.34), SSIM lost: Zero-DCE 0.076, HE 0.030, LIME 0.023, RTV pipelines 0.011 (E) to
+  0.020 (paper's setting; tuned 0.019, N 0.017); MSRCR and the default gain 0.021 and 0.009. LPIPS lost:
+  HE 0.043, tuned 0.038, Zero-DCE 0.036, N 0.027, paper's setting 0.024, LIME 0.020, E 0.015, default
+  0.004; MSRCR gains 0.010. Against the tuned fixed RTV every pipeline loses less LPIPS (Holm p < 1e-6),
+  E the least, as on Part 1.
+- `report/tables/sice2_photos.tex`: the shot with the median SSIM difference between the default and
+  Zero-DCE (sice2/204/1, -0.026).
+
+## 23. the `lowlight` command
+
+`results/final/` (selected.json, per_image.csv, agreement.csv, log.txt), table
+`report/tables/command.tex`.
+
+- Default: msrcr-n (tune SSIM 0.7550 against 0.6444 for pipeline-n), chosen by the rule in
+  `variants_and_protocol.md` ("default method of the `lowlight` command"), which was set after the stage
+  ablation, so it is not blind to test results.
+- Agreement: the default run through `lowlight.api` on all 421 test images of LOL, LOL-v2 and SICE Part
+  1 gives the experiments' SSIM exactly (largest difference 0); every other method was checked on five
+  images of each set (two for sun2022 and sun2022-tuned, which run ABC), also with difference 0. On SICE
+  Part 2 the methods were run through `lowlight.api` to begin with.
+- Means (SSIM / LPIPS): LOL-v1 test, default 0.753 / 0.324, the best of the eight methods on both;
+  LOL-v2 real 0.720 / 0.339 (best SSIM; Zero-DCE best LPIPS 0.309); LOL-v2 synthetic 0.754 / 0.287
+  (Zero-DCE 0.816 / 0.168); SICE Part 1 0.719 / 0.291 (MSRCR 0.735 SSIM, Zero-DCE 0.245 LPIPS, trained
+  on Part 1); SICE Part 2 0.605 / 0.339 (Zero-DCE 0.640 / 0.189). The default's LOE is 327 to 668,
+  Zero-DCE's 150 to 226.
+- Time per 400 x 600 image (section 7): msrcr-n 2.2 s, pipeline-n 2.5 s, sun2022 and sun2022-tuned 26 s,
+  the reference methods under 0.5 s.
