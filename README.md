@@ -51,31 +51,34 @@ out = enhance(load("photo.jpg"), method="sun2022")
 ```
 
 The methods, with their time for one 600 x 400 image (one process, M4 Pro) and their mean scores on
-the 115 LOL test images and the 115 SICE shots (`report/tables/command.tex`, all four test sets):
+the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was tuned or trained on
+(`report/tables/command.tex` has all five test sets):
 
-| method | what it runs | s / image | LOL SSIM | LOL LPIPS | SICE SSIM | SICE LPIPS |
+| method | what it runs | s / image | LOL SSIM | LOL LPIPS | SICE Part 2 SSIM | SICE Part 2 LPIPS |
 |---|---|---|---|---|---|---|
-| `msrcr-n` (default) | noise-aware RTV (N), then MSRCR: the pipeline's first stage | 2.2 | 0.753 | 0.324 | 0.718 | 0.291 |
-| `pipeline-n` | the full pipeline with N; fusion ratio from the noise level, no ABC | 2.5 | 0.643 | 0.389 | 0.655 | 0.365 |
-| `sun2022` | Sun et al. (2022) as reproduced: RTV (0.01, 3), ABC | 26.0 | 0.495 | 0.497 | 0.632 | 0.426 |
-| `sun2022-tuned` | the same with RTV (0.001, 0.5), tuned on LOL | 25.9 | 0.512 | 0.457 | 0.652 | 0.400 |
-| `he` | histogram equalization of each channel | < 0.1 | 0.383 | 0.555 | 0.647 | 0.361 |
-| `msrcr` | MSRCR (Jobson et al. 1997) of the input | 0.4 | 0.569 | 0.461 | 0.735 | 0.271 |
-| `lime` | LIME (Guo et al. 2017), without its denoising step | 0.4 | 0.402 | 0.490 | 0.644 | 0.273 |
-| `zero-dce` | Zero-DCE (Guo et al. 2020), the authors' weights | 0.4 | 0.508 | 0.418 | 0.645 | 0.245 |
+| `msrcr-n` (default) | noise-aware RTV (N), then MSRCR: the pipeline's first stage | 2.2 | 0.753 | 0.324 | 0.605 | 0.339 |
+| `pipeline-n` | the full pipeline with N; fusion ratio from the noise level, no ABC | 2.5 | 0.643 | 0.389 | 0.569 | 0.360 |
+| `sun2022` | Sun et al. (2022) as reproduced: RTV (0.01, 3), ABC | 25.9 | 0.495 | 0.497 | 0.550 | 0.387 |
+| `sun2022-tuned` | the same with RTV (0.001, 0.5), tuned on LOL | 26.1 | 0.512 | 0.457 | 0.571 | 0.358 |
+| `he` | histogram equalization of each channel | < 0.1 | 0.383 | 0.555 | 0.575 | 0.295 |
+| `msrcr` | MSRCR (Jobson et al. 1997) of the input | 0.4 | 0.569 | 0.461 | 0.605 | 0.306 |
+| `lime` | LIME (Guo et al. 2017), without its denoising step | 0.4 | 0.402 | 0.490 | 0.620 | 0.194 |
+| `zero-dce` | Zero-DCE (Guo et al. 2020), the authors' weights | 0.4 | 0.508 | 0.418 | 0.640 | 0.189 |
 
 - The default was chosen on the 40 LOL tune images, by a rule fixed beforehand (the higher mean SSIM
   of the two methods built on N). On real low-light captures (LOL, LOL-v2 real) it is the closest to
   the references by SSIM of all eight methods. It looks washed out and its lightness-order error is
-  high; on clean inputs (SICE, synthetic LOL-v2) plain `msrcr` and `zero-dce` do better. Zero-DCE was
-  trained on SICE Part 1, from which the SICE test scenes come, so its SICE scores are not held out.
+  high, and on clean inputs it is not the best: on SICE Part 2 Zero-DCE and LIME are better by SSIM
+  and LPIPS, and plain `msrcr` matches its SSIM with a better LPIPS; on synthetic LOL-v2 and SICE Part
+  1 `msrcr` and `zero-dce` also do better (Zero-DCE was trained on SICE Part 1).
 - Inputs larger than 600 px on the long side are area-downscaled first, because every setting was
   chosen at LOL's size and RTV's window is in pixels. `--max-side 0` keeps the full size (slow: RTV
   solves a sparse system per channel).
 - Install in editable mode (`-e`) as above: the Zero-DCE weights (`data/weights/`) and the LPIPS cache
   (`data/torch_cache/`) are looked up in the repository.
 - Run through the package, the default reproduces the scores of the study exactly on all 421 test
-  images (`results/final/log.txt`).
+  images of LOL, LOL-v2 and SICE Part 1, and every other method on a sample of each set
+  (`results/final/log.txt`, `agreement.csv`). SICE Part 2 was run through the package to begin with.
 
 ## Reproducing the study
 
@@ -86,6 +89,7 @@ uv pip install --python .venv/bin/python -e .
 sh tools/download_lol.sh               # LOL (347 MB) into data/lol_dataset, sha256 checked
 .venv/bin/python tools/download_lolv2_test.py   # LOL-v2 test folders only (117 MB) into data/lolv2
 .venv/bin/python tools/download_sice_test.py    # SICE Part 1 test scenes (244 MB) into data/sice, pinned, sha256 checked
+.venv/bin/python tools/download_sice_part2.py   # SICE Part 2 (4.9 GB archive; 767 shots, 229 references) into data/sice2, sha256 checked
 sh tools/download_zero_dce.sh          # Zero-DCE weights (320 kB) into data/weights, sha256 checked
 ```
 
@@ -95,7 +99,7 @@ All commands run from the repository root, in this order. Each writes tables, lo
 to `results/<experiment>/`; times are for a 12-core M4 Pro.
 
 ```text
-.venv/bin/python -m unittest discover -s tests -v                           # 79 tests, ~4 s
+.venv/bin/python -m unittest discover -s tests -v                           # 85 tests
 .venv/bin/python src/run_experiments.py --experiment reproduce_paper10       # ~6 min
 .venv/bin/python src/run_experiments.py --experiment baseline                # ~33 min
 .venv/bin/python src/run_experiments.py --experiment grid                    # ~50 min, lambda x sigma
@@ -113,18 +117,23 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment other_methods           # ~12 min with 2 workers; HE, MSRCR, LIME, Zero-DCE
 # added after the LOL-v2 results: noise-aware RTV, SICE
 .venv/bin/python src/run_experiments.py --experiment tune_noise              # ~2 min, variant N
-.venv/bin/python src/run_experiments.py --experiment evaluate_noise          # ~56 min, N and NC0 on LOL and LOL-v2
+.venv/bin/python src/run_experiments.py --experiment evaluate_noise          # ~110 min, N and NC0 on LOL and LOL-v2
 .venv/bin/python src/run_experiments.py --experiment sice                    # ~36 min, every method on 115 SICE shots
 .venv/bin/python src/run_experiments.py --experiment stage_ablation          # metrics after each stage (test sets)
 .venv/bin/python src/run_experiments.py --experiment stage_ablation_tune     # the same on the tune set
 .venv/bin/python src/run_experiments.py --experiment exposure_sweep          # inputs x 0.5 ... 2
 .venv/bin/python src/run_experiments.py --experiment fusion_analysis         # fixed fusion ratio t against ABC
-.venv/bin/python src/run_experiments.py --experiment fusion_noise_rule       # ~8 min, t from the noise level
-.venv/bin/python src/run_experiments.py --experiment final                   # ~3 min, the command's default on every test set
+.venv/bin/python src/run_experiments.py --experiment fusion_noise_rule       # ~13 min, t from the noise level
+.venv/bin/python src/run_experiments.py --experiment final                   # ~8 min, the command's default on every test set
+# added in the fourth amendment: SICE Part 2 (the noise-estimate change is already in the code)
+.venv/bin/python src/run_experiments.py --experiment noise_fix_compare       # N before (kept in results/noise_fix) and after
+.venv/bin/python src/run_experiments.py --experiment sice2                   # ~36 min, the methods without ABC
+.venv/bin/python src/run_experiments.py --experiment sice2_abc               # ~4.5 h, the four outputs that run ABC
 .venv/bin/python src/run_experiments.py --experiment runtime                 # ~5 min, run on an idle machine
 .venv/bin/python src/run_experiments.py --experiment stats_extension
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
+.venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper and this README
 cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex   # the three PDFs
 ```
 
@@ -153,7 +162,7 @@ docs/                    reproduction decisions, variant design and protocol, re
 report/                  LaTeX sources and PDFs of the report and the walkthrough
 papers/                  downloaded PDFs (not in git)
 results/                 tables (.csv/.txt), logs and figures
-tools/                   dataset and weight downloads
+tools/                   dataset and weight downloads, check_claims.py
 ```
 
 ## Results
@@ -195,18 +204,32 @@ Added after the proposal's study (`docs/results.md` sections 11 to 17):
   real); it looks washed out and has a high LOE, and on the synthetic LOL-v2 images RTV smoothing
   hurts.
 
-Added after the LOL-v2 results (`docs/results.md` sections 18 to 21):
+Added after the LOL-v2 results (`docs/results.md` sections 18 to 20):
 
 - Variant N scales E's lambda by (noise / typical noise)^2, the noise measured robustly (Immerkaer
   kernel, median absolute deviation) on the exposure-normalised input. On LOL it matches E (LPIPS
   -0.022 to -0.024 against the tuned fixed lambda); on synthetic LOL-v2, where E lost, it wins (LPIPS
   0.334 against 0.352, better on 77 of 100 images; no RTV 0.318).
-- SICE (115 real under-exposed shots of 47 scenes, nothing tuned): N is the best version of the
-  pipeline (LPIPS -0.040 against the tuned fixed lambda, better on 105 of 115 shots), and its first
+- SICE Part 1 (115 real under-exposed shots of 47 scenes, nothing tuned): N is the best version of
+  the pipeline (LPIPS -0.039 against the tuned fixed lambda, better on 106 of 115 shots), and its first
   stage beats the full pipeline again, but these downscaled JPEG shots are clean and plain MSRCR
   (SSIM) and Zero-DCE (LPIPS) do better still. From the brightest to the darkest shot of a scene,
-  Zero-DCE loses about three times as much SSIM as the RTV methods.
+  Zero-DCE loses about three times as much SSIM as the RTV methods. Zero-DCE was trained on SICE Part
+  1, so its scores there are not held out.
 - A fusion ratio set from the same noise estimate keeps the fixed ratio's SSIM gain over ABC on real
-  low-light images (+0.09 to +0.13) and comes within 0.015 of ABC on the clean sets, without the search.
-- The noise estimate fails on mostly black images (two SICE shots, none in LOL or LOL-v2): the median
-  is then zero and N does not smooth.
+  low-light images (+0.09 to +0.13) and comes within 0.015 SSIM of ABC on the clean sets, without the
+  search.
+
+Added in the fourth amendment, planned before the data were downloaded (`docs/results.md` sections 21
+to 23):
+
+- The noise estimate failed on mostly black images (two SICE Part 1 shots read zero noise, so N did
+  not smooth them). Fully black or white 3 x 3 windows are now left out. That repairs those shots
+  (one: SSIM 0.382 to 0.495) and moves almost nothing on LOL, but costs partly black clean images a
+  little (LOL-v2 synthetic: LPIPS +0.004 on the 32 moved images); everything that uses N was re-run.
+- SICE Part 2, the 767 shots of 229 sequences on which Zero-DCE's authors tested it, held out for
+  every method: Zero-DCE is the best method we ran (SSIM 0.640, LPIPS 0.189) and better than the
+  default on 529 of 767 shots by SSIM and on 755 by LPIPS; LIME is second. With ABC, N is still the
+  best of the four RTV settings (LPIPS -0.021 against the tuned fixed lambda, -0.031 against E), but
+  every pipeline is far behind Zero-DCE. The first stage keeps its SSIM lead over the full pipeline
+  there (0.605 against 0.578) but not its LPIPS lead (0.339 against 0.337).
