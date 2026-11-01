@@ -1,0 +1,14 @@
+{
+  "method": "msrcr-n",
+  "criterion": "max mean SSIM on tune",
+  "tune": {
+    "pipeline-n": {
+      "SSIM": 0.6444637971749785,
+      "n": 40
+    },
+    "msrcr-n": {
+      "SSIM": 0.7551393403688594,
+      "n": 40
+    }
+  }
+}

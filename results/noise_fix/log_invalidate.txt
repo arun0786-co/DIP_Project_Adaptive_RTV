@@ -1,0 +1,9 @@
+  stage_ablation/per_image.csv: dropped 1224 rows of ['N', 'NC0']
+  stage_ablation/tune_per_image.csv: dropped 160 rows of ['N', 'NC0']
+  exposure_sweep/per_image.csv: dropped 575 rows of ['N', 'NC0']
+  fusion_analysis/curves.csv: dropped 19362 rows of ['N', 'NC0']
+  fusion_analysis/per_image.csv: dropped 3253 rows of ['N', 'NC0']
+  removed 306 cached structure layers of N
+  removed 306 cached structure layers of NC0
+  removed 421 cached comp layers of N
+  removed 306 cached comp layers of NC0

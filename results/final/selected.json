@@ -3,11 +3,11 @@
   "criterion": "max mean SSIM on tune",
   "tune": {
     "pipeline-n": {
-      "SSIM": 0.6444637971749785,
+      "SSIM": 0.6444365314481058,
       "n": 40
     },
     "msrcr-n": {
-      "SSIM": 0.7551393403688594,
+      "SSIM": 0.7550910533281756,
       "n": 40
     }
   }
