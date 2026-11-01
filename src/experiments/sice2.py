@@ -71,6 +71,15 @@ def _job(item):
     return rows
 
 
+def _read_phase(path):
+    """the other phase's rows, with the integer columns read_csv turns into floats turned back."""
+    rows = read_csv(path)
+    for r in rows:
+        for k in ("sequence", "shot", "rank", "shots_in_sequence"):
+            r[k] = int(r[k])
+    return rows
+
+
 def run(workers, abc=False):
     d = out_dir("sice2")
     part = "abc" if abc else "fast"
@@ -93,7 +102,7 @@ def run(workers, abc=False):
             r["shots_in_sequence"] = len(same)
         write_csv(d / f"per_image_{part}.csv", rows)
         other = d / f"per_image_{'fast' if abc else 'abc'}.csv"
-        rows = (read_csv(other) if other.exists() else []) + rows
+        rows = (_read_phase(other) if other.exists() else []) + rows
         write_csv(d / "per_image.csv", rows)
         table = [[m] + [float(np.mean([r[k] for r in rows if r["method"] == m])) for k in METRICS]
                  for m in [*COMMAND, *EXTRA] if any(r["method"] == m for r in rows)]
