@@ -1,0 +1,30 @@
+\begin{table}[tbp]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{N's outputs before and after the noise estimate left out fully clipped windows (fourth amendment): mean over each set, and the paired difference after minus before on the images whose estimate moved by more than 1\% (bold: Holm $p < 0.05$; in brackets, images better/worse).}
+\label{tab:noise_fix}
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+& & & \multicolumn{3}{c}{SSIM} & \multicolumn{3}{c}{LPIPS} \\
+\cmidrule(lr){4-6} \cmidrule(lr){7-9}
+output & set & moved & before & after & moved: after $-$ before & before & after & moved: after $-$ before \\
+\midrule
+first stage N & eval15 & 0 & 0.7301 & 0.7301 & -- & 0.2966 & 0.2966 & -- \\
+first stage N & holdout & 1 & 0.7564 & 0.7564 & -- & 0.3278 & 0.3279 & -- \\
+first stage N & LOL-v2 real & 0 & 0.7195 & 0.7195 & -- & 0.3386 & 0.3386 & -- \\
+first stage N & LOL-v2 synth. & 32 & 0.7548 & 0.7535 & \textbf{−0.0039} {\tiny(1/26)} & 0.2853 & 0.2867 & \textbf{+0.0043} {\tiny(1/26)} \\
+first stage N & SICE Part 1 & 35 & 0.7178 & 0.7187 & \textbf{+0.0030} {\tiny(8/26)} & 0.2914 & 0.2910 & \textbf{−0.0013} {\tiny(6/28)} \\
+\addlinespace
+pipeline N (ABC) & eval15 & 0 & 0.5206 & 0.5206 & -- & 0.3767 & 0.3767 & -- \\
+pipeline N (ABC) & holdout & 1 & 0.5148 & 0.5148 & -- & 0.4416 & 0.4417 & -- \\
+pipeline N (ABC) & LOL-v2 real & 0 & 0.4846 & 0.4846 & -- & 0.4285 & 0.4285 & -- \\
+pipeline N (ABC) & LOL-v2 synth. & 32 & 0.7276 & 0.7275 & −0.0003 {\tiny(10/17)} & 0.3335 & 0.3338 & \textbf{+0.0010} {\tiny(2/25)} \\
+pipeline N (ABC) & SICE Part 1 & 35 & 0.6657 & 0.6659 & +0.0006 {\tiny(13/21)} & 0.3606 & 0.3608 & +0.0007 {\tiny(8/26)} \\
+\addlinespace
+pipeline N, noise-aware $t$ & eval15 & 0 & 0.6149 & 0.6149 & -- & 0.3710 & 0.3710 & -- \\
+pipeline N, noise-aware $t$ & holdout & 1 & 0.6472 & 0.6472 & -- & 0.3912 & 0.3912 & -- \\
+pipeline N, noise-aware $t$ & LOL-v2 real & 0 & 0.5820 & 0.5820 & -- & 0.4603 & 0.4603 & -- \\
+pipeline N, noise-aware $t$ & LOL-v2 synth. & 32 & 0.7131 & 0.7123 & \textbf{−0.0024} {\tiny(8/22)} & 0.3439 & 0.3450 & \textbf{+0.0033} {\tiny(2/28)} \\
+pipeline N, noise-aware $t$ & SICE Part 1 & 35 & 0.6552 & 0.6610 & +0.0190 {\tiny(13/22)} & 0.3654 & 0.3622 & −0.0106 {\tiny(8/27)} \\
+\bottomrule
+\end{tabular}
+\end{table}

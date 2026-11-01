@@ -1,0 +1,23 @@
+\begin{table}[tbp]
+\centering\footnotesize
+\caption{SICE Part 2, 229 sequences, a median exposure ratio of 2.34: quality lost from the brightest to the darkest selected shot (mean over sequences; positive is worse when darker). Differences are against the first row of each block; bold: Holm $p < 0.05$ within the block; in brackets, sequences with a smaller/larger drop.}
+\label{tab:sice2_drop}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{SSIM} & \multicolumn{2}{c}{LPIPS} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+method & drop & difference & drop & difference \\
+\midrule
+tuned fixed (0.001, 0.5) & 0.0188 & & 0.0379 & \\
+\quad paper's RTV (0.01, 3) & 0.0197 & \textbf{+0.0009} {\scriptsize(86/143)} & 0.0238 & \textbf{−0.0141} {\scriptsize(155/74)} \\
+\quad E exposure-normalised & 0.0111 & \textbf{−0.0077} {\scriptsize(161/68)} & 0.0154 & \textbf{−0.0224} {\scriptsize(216/13)} \\
+\quad N noise-aware & 0.0172 & \textbf{−0.0016} {\scriptsize(138/91)} & 0.0265 & \textbf{−0.0113} {\scriptsize(192/37)} \\
+\addlinespace
+first stage: MSRCR of N & −0.0090 & & 0.0045 & \\
+\quad MSRCR of the input & −0.0212 & \textbf{−0.0122} {\scriptsize(150/79)} & −0.0095 & \textbf{−0.0140} {\scriptsize(167/62)} \\
+\quad HE & 0.0299 & \textbf{+0.0389} {\scriptsize(30/199)} & 0.0433 & \textbf{+0.0389} {\scriptsize(39/190)} \\
+\quad LIME & 0.0234 & \textbf{+0.0324} {\scriptsize(58/171)} & 0.0200 & \textbf{+0.0156} {\scriptsize(93/136)} \\
+\quad Zero-DCE & 0.0764 & \textbf{+0.0854} {\scriptsize(25/204)} & 0.0365 & \textbf{+0.0320} {\scriptsize(46/183)} \\
+\bottomrule
+\end{tabular}
+\end{table}
