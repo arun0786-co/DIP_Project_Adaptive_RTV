@@ -154,7 +154,7 @@ def sweep_table():
 def fusion_table():
     rows = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
     names = {"eval15": "eval15", "holdout": "holdout", "v2real": "LOL-v2 real", "v2syn": "LOL-v2 synth.",
-             "sice": "SICE"}
+             "sice": "SICE Part 1"}
     rules = ("ABC", "fixed", "noise", "oracle")
     lines = ["\\begin{table}[tbp]\n\\centering\\scriptsize\\setlength{\\tabcolsep}{3pt}",
              "\\caption{Choosing the fusion ratio $t = w_1/(w_1 + w_2)$: ABC (re-run, seed 0); one fixed $t$ per method "
@@ -324,8 +324,8 @@ def sice_table():
               ("reference methods", "reference", ["HE", "MSRCR", "LIME", "Zero-DCE"])]
     n = len({r["image"] for r in rows})
     lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
-             f"\\caption{{SICE: {n} real under-exposed shots of 47 scenes, area-downscaled to a 600-pixel long side; "
-             "every setting chosen on LOL, nothing tuned on SICE. Bold: best in the column.}",
+             f"\\caption{{SICE Part 1: {n} real under-exposed shots of 47 scenes, area-downscaled to a 600-pixel long "
+             "side; every setting chosen on LOL, nothing tuned on SICE. Bold: best in the column.}",
              "\\label{tab:sice}", "\\begin{tabular}{@{}l" + "r" * len(MAIN) + "@{}}\n\\toprule",
              "method & " + " & ".join(MAIN) + " \\\\", "\\midrule"]
     values = []
@@ -519,6 +519,10 @@ def paper_table():
     return "\n".join(lines)
 
 
+def _minus(x, d=4):
+    return f"{x:.{d}f}".replace("-", "\u2212")
+
+
 def drop_table(csv_name, families, names, caption, label):
     """quality lost from the brightest to the darkest shot of a scene or sequence (stats_extension)."""
     rows = read_csv(RESULTS / "stats_extension" / csv_name)
@@ -531,15 +535,15 @@ def drop_table(csv_name, families, names, caption, label):
     for ref, methods in families:
         if ("SSIM", methods[0]) not in by:
             continue
-        lines.append(f"{names[ref]} & {by[('SSIM', methods[0])]['reference_mean_drop']:.4f} & & "
-                     f"{by[('LPIPS', methods[0])]['reference_mean_drop']:.4f} & \\\\")
+        lines.append(f"{names[ref]} & {_minus(by[('SSIM', methods[0])]['reference_mean_drop'])} & & "
+                     f"{_minus(by[('LPIPS', methods[0])]['reference_mean_drop'])} & \\\\")
         for m in methods:
             cells = []
             for metric in ("SSIM", "LPIPS"):
                 r = by[(metric, m)]
                 d = f"{r['mean_diff']:+.4f}".replace("-", "\u2212")
                 d = f"\\textbf{{{d}}}" if r["p_holm"] < 0.05 else d
-                cells += [f"{r['mean_drop']:.4f}", f"{d} {{\\scriptsize({int(r['wins'])}/{int(r['losses'])})}}"]
+                cells += [_minus(r["mean_drop"]), f"{d} {{\\scriptsize({int(r['wins'])}/{int(r['losses'])})}}"]
             lines.append(f"\\quad {names[m]} & " + " & ".join(cells) + " \\\\")
         lines.append("\\addlinespace")
     lines[-1] = "\\bottomrule\n\\end{tabular}\n\\end{table}\n"
@@ -568,9 +572,9 @@ def sice2_drop_table():
              "he": "HE", "lime": "LIME", "zero-dce": "Zero-DCE"}
     return drop_table("sice2_exposure_drop.csv", (("sun2022-tuned", ("sun2022", "pipeline E (ABC)", "pipeline N (ABC)")),
                                                   ("msrcr-n", ("msrcr", "he", "lime", "zero-dce"))), names,
-                      f"SICE Part 2, {int(rows[0]['n_scenes'])} sequences: quality lost from the brightest to the "
-                      f"darkest selected shot (median exposure ratio {rows[0]['median_exposure_ratio']:.2f}) "
-                      + DROP_NOTE.format(what="sequences"), "tab:sice2_drop")
+                      f"SICE Part 2, {int(rows[0]['n_scenes'])} sequences, a median exposure ratio of "
+                      f"{rows[0]['median_exposure_ratio']:.2f}: quality lost from the brightest to the darkest "
+                      "selected shot " + DROP_NOTE.format(what="sequences"), "tab:sice2_drop")
 
 
 SICE2_GROUPS = [("pipelines with ABC (seed 0)", [("sun2022", LABEL["default"]), ("sun2022-tuned", LABEL["tuned"]),

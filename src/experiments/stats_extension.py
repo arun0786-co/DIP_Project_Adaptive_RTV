@@ -322,7 +322,7 @@ def run(workers):
         if noise_path.exists():
             noise = {r["image"]: r for r in read_csv(noise_path)}
             groups = {"tune": ("tune",), "LOL-v1 test": ("eval15", "holdout"), "LOL-v2 real": ("v2real",),
-                      "LOL-v2 synthetic": ("v2syn",), "SICE": ("sice",)}
+                      "LOL-v2 synthetic": ("v2syn",), "SICE Part 1": ("sice",)}
             levels = []
             for name, splits_ in groups.items():
                 v = [r["noise"] for r in noise.values() if r["split"] in splits_]

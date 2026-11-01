@@ -668,8 +668,8 @@ def photos_sice():
     body = "\\\\[3pt]\n".join(f"\\photopair[0.40]{{\\figdir/photos/{a}}}{{{la}}}{{\\figdir/photos/{b}}}{{{lb}}}"
                               for a, la, b, lb in rows_tex)
     scene_name = dark.split("/")[1].replace("_", "\\_")
-    tex = (f"\\begin{{figure}}[tbp]\n\\centering\n{body}\n\\caption{{SICE {scene_name}, the scene whose kept shots span "
-           f"the widest exposure range ({bright[light] / bright[dark]:.1f} times): its darkest and brightest shot, "
+    tex = (f"\\begin{{figure}}[tbp]\n\\centering\n{body}\n\\caption{{SICE Part 1, {scene_name}, the scene whose kept "
+           f"shots span the widest exposure range ({bright[light] / bright[dark]:.1f} times): its darkest and brightest shot, "
            f"with the pipeline with N (ABC) and with its first stage alone. In the darkest shot {100 * black:.0f}\\% "
            "of the pixels are 0 in every channel, which no method can recover.}\n\\label{fig:sice_photos}\n"
            "\\end{figure}\n")
@@ -723,26 +723,27 @@ def photos_sice2():
     pick = sorted(images, key=diff.get)[len(images) // 2]
     tag = pick.replace("/", "_")
     low, high = load_pair(pick)
-    _photo(low, f"sice2_{tag}_input.jpg")
-    _photo(high, f"sice2_{tag}_reference.jpg")
+    _photo(low, f"{tag}_input.jpg")
+    _photo(high, f"{tag}_reference.jpg")
     for m in ("msrcr-n", "zero-dce", "pipeline-n", "sun2022"):
-        _photo(read_rgb(RESULTS / "sice2" / "images" / m / f"{tag}.png"), f"sice2_{tag}_{m}.jpg")
+        _photo(read_rgb(RESULTS / "sice2" / "images" / m / f"{tag}.png"), f"{tag}_{m}.jpg")
 
     def lab(m, text):
         return f"{text}: SSIM {by[(pick, m)]['SSIM']:.3f}, LPIPS {by[(pick, m)]['LPIPS']:.3f}"
 
-    pairs = [(f"sice2_{tag}_input.jpg", f"input (mean {by[(pick, 'msrcr-n')]['brightness']:.3f})",
-              f"sice2_{tag}_reference.jpg", "reference"),
-             (f"sice2_{tag}_msrcr-n.jpg", lab("msrcr-n", "first stage with N (default)"),
-              f"sice2_{tag}_zero-dce.jpg", lab("zero-dce", "Zero-DCE")),
-             (f"sice2_{tag}_pipeline-n.jpg", lab("pipeline-n", "pipeline with N, noise-aware $t$"),
-              f"sice2_{tag}_sun2022.jpg", lab("sun2022", "paper's pipeline (ABC)"))]
+    pairs = [(f"{tag}_input.jpg", f"input (mean {by[(pick, 'msrcr-n')]['brightness']:.3f})",
+              f"{tag}_reference.jpg", "reference"),
+             (f"{tag}_msrcr-n.jpg", lab("msrcr-n", "first stage with N (default)"),
+              f"{tag}_zero-dce.jpg", lab("zero-dce", "Zero-DCE")),
+             (f"{tag}_pipeline-n.jpg", lab("pipeline-n", "pipeline with N, noise-aware $t$"),
+              f"{tag}_sun2022.jpg", lab("sun2022", "paper's pipeline (ABC)"))]
     body = "\\\\[3pt]\n".join(f"\\photopair[0.40]{{\\figdir/photos/{a}}}{{{la}}}{{\\figdir/photos/{b}}}{{{lb}}}"
                                 for a, la, b, lb in pairs)
     name = pick.replace("_", "\\_")
+    d = f"{diff[pick]:+.3f}".replace("-", "\u2212")
     tex = (f"\\begin{{figure}}[tbp]\n\\centering\n{body}\n\\caption{{SICE Part 2, shot \\texttt{{{name}}}: the "
            f"shot with the median SSIM difference between the command's default and Zero-DCE "
-           f"({diff[pick]:+.3f}), so the panels are typical.}}\n\\label{{fig:sice2_photos}}\n\\end{{figure}}\n")
+           f"({d}), so the panels are typical.}}\n\\label{{fig:sice2_photos}}\n\\end{{figure}}\n")
     (ROOT / "report" / "tables" / "sice2_photos.tex").write_text(tex)
     print(f"  wrote report/tables/sice2_photos.tex ({pick})")
 
@@ -753,14 +754,14 @@ NOISE_FLOOR = 1e-4
 # (splits, name, colour, marker)
 NOISE_SETS = [(("tune",), "LOL-v1 tune", MUTED, "o"), (("eval15", "holdout"), "LOL-v1 test", INK, "o"),
               (("v2real",), "LOL-v2 real", "#5e5e5e", "^"), (("v2syn",), "LOL-v2 synthetic", LIGHT, "D"),
-              (("sice",), "SICE", ACCENT, "s")]
+              (("sice",), "SICE Part 1", ACCENT, "s")]
 
 
 def fig_noise():
     """(a) noise of the exposure-normalised inputs per set; (b) the per-image best t for N's layers
     against it, with the noise-aware rule fitted on the tune set."""
     noise = {r["image"]: r for r in read_csv(RESULTS / "fusion_analysis" / "noise.csv")}
-    for r in noise.values():  # two SICE shots have an estimate of 0; a log axis draws them at the floor
+    for r in noise.values():  # an estimate of 0 (none since the clipped-window rule) is drawn at the floor
         r["noise"] = max(r["noise"], NOISE_FLOOR)
     rule = json.loads((RESULTS / "fusion_analysis" / "noise_rule.json").read_text())
     best = {}
