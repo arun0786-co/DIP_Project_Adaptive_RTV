@@ -191,3 +191,45 @@ MSRCR of N's structure image (`msrcr-n`). Rule: max mean SSIM on the tune set. T
 after the stage ablation had shown on the test sets that the first stage scores well, so the choice
 is not blind to test results. The selected method is run through `lowlight.api` on every test set
 and checked against the experiment rows (`results/final`).
+
+## fourth amendment: clipped windows in the noise estimate, and SICE Part 2
+
+Written on 2026-11-01, before SICE Part 2 was downloaded and before any result with the changed
+estimate existed.
+
+### the noise estimate ignores fully clipped windows
+
+The median-based estimate is zero when more than half of the kernel responses are exactly zero, which
+happens when most of an image is black (SICE Part 1, sample_46). A 3 x 3 window whose nine pixels are
+all black (max(R, G, B) = 0) or all white (min(R, G, B) = 1) carries no information about noise, so its
+response is left out of the median. If fewer than 1% of the responses remain, the estimate is
+undefined; N then uses lambda_0 unchanged (as for a typical image, i.e. E) and the noise-aware ratio
+uses t at s_ref. No parameter is involved and nothing is tuned. Measured before the change, the
+estimate moves by more than 1% for 1 tune image (our485/508, 0.0372 to 0.0394, above the median, so
+s_ref is unchanged), 1 LOL test image, no LOL-v2 real image, 32 LOL-v2 synthetic images and 35 SICE Part
+1 shots. Every stage that depends on N is re-run with the changed estimate (tune_noise selection,
+evaluate_noise, sice, stage ablation, exposure sweep, fusion analysis, noise rule, final), and the
+results before the change are kept in results/noise_fix/ for a before/after comparison.
+
+### SICE Part 2: the held-out multi-exposure test
+
+Zero-DCE was trained on SICE Part 1, so its Part 1 results are not held out. Its authors tested on Part
+2 (229 sequences, Guo et al. 2020): "the first three (resp. four) low-light images if there are seven
+(resp. nine) images in a multi-exposure sequence", 767 images, each with its sequence's reference. Added
+after listing the archive, before running anything on it: the copy we use has sequences of 5, 6, 7, 8
+and 9 images, and the stated rule alone gives 727 shots. Taking the images darker than a sequence's
+middle exposure, the first floor((n - 1) / 2) of n, keeps the stated rule for 7 and 9 and gives exactly
+767, so we use that. The shots are area-downscaled to a 600 px long side like every other set here.
+In seven sequences (127, 169, 193, 194, 195, 208, 212; 27 shots) the reference is stored turned by 90
+degrees relative to the shots; we turn it back (counter-clockwise, clockwise for 212). Each direction
+was unambiguous: correlation of log-luminance thumbnails 0.85 to 0.95 against at most 0.27 for the other
+direction (`lowlight.data.SICE2_LABEL_TURN`, checked in tests/test_data.py). Nothing is tuned on Part 2;
+every method runs with the settings selected on the LOL tune images. Methods: the eight methods of the
+lowlight command (sun2022 and sun2022-tuned with ABC seed 0, pipeline-n, msrcr-n, he, msrcr, lime,
+zero-dce), the pipeline with E and with N (ABC seed 0), the first stage with the tuned fixed RTV and
+with E, and the first stage with N computed with the estimate before the change.
+Tests (Wilcoxon, Holm within each family, per metric):
+1. msrcr-n against zero-dce, msrcr, lime and he (the command's default against the references);
+2. N against the tuned fixed RTV and against E (pipelines with ABC);
+3. msrcr-n with the changed estimate against the same with the previous estimate;
+4. the within-sequence exposure test of SICE Part 1 (darkest against brightest selected shot).
