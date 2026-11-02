@@ -147,8 +147,9 @@ def fig_sensitivity():
                 ax.text(j, i, fmt.format(v)[1:], ha="center", va="center", fontsize=5.4,
                         color="white" if dark > 0.6 else INK)
         for lam, sig, marker in ((0.01, 3.0, "s"), (tuned["lam"], tuned["sigma"], "o")):
-            ax.scatter(lams.index(lam), sigmas.index(sig), s=150, marker=marker, facecolor="none",
-                       edgecolor="#e07b00", linewidth=1.5)
+            for colour, width in (("white", 3.2), (INK, 1.4)):  # a dark ring with a white halo shows on every cell
+                ax.scatter(lams.index(lam), sigmas.index(sig), s=150, marker=marker, facecolor="none",
+                           edgecolor=colour, linewidth=width)
         ax.set_xticks(range(len(lams)), [f"{v:g}" for v in lams], fontsize=6.5, rotation=45)
         ax.set_yticks(range(len(sigmas)), [f"{v:g}" for v in sigmas], fontsize=6.5)
         ax.set_xlabel("lambda")
@@ -353,7 +354,7 @@ def fig_fusion():
     ax2.hist(abc_t, bins=np.linspace(0, 1, 21), color=ACCENT, alpha=0.15)
     ax2.set_yticks([])
     ax2.spines["right"].set_visible(False)
-    ax.axvline(fixed[m], color="#e07b00", lw=1.2)
+    ax.axvline(fixed[m], color=INK, lw=1.1, ls=(0, (4, 2)))
     ax.text(fixed[m], ax.get_ylim()[0], f" fixed t = {fixed[m]:.2f}", fontsize=6.5, va="bottom", color=INK)
     ax.set_xlim(0, 1.0)
     ax.set_xlabel("t = w1 / (w1 + w2)   (0 = compensation layer only)")
@@ -394,8 +395,9 @@ def fig_abc_landscape(image_id="our485/6"):
     ax = axes[0]
     im = ax.imshow(grid, origin="lower", extent=(0, 1, 0, 1), cmap=SEQ, aspect="auto")
     r = rows[image_id]
-    ax.scatter(r["chain+_w2"], r["chain+_w1"], s=70, marker="o", facecolor="none", edgecolor="#e07b00",
-               linewidth=1.6, clip_on=False, zorder=3)
+    for colour, width in (("white", 3.4), (INK, 1.5)):
+        ax.scatter(r["chain+_w2"], r["chain+_w1"], s=70, marker="o", facecolor="none", edgecolor=colour,
+                   linewidth=width, clip_on=False, zorder=3)
     ax.text(r["chain+_w2"] + 0.04, r["chain+_w1"] - 0.06, "ABC optimum", fontsize=6.5, color="white")
     ax.set_xlabel("w2 (compensation layer)")
     ax.set_ylabel("w1 (main feature layer)")
@@ -411,6 +413,39 @@ def fig_abc_landscape(image_id="our485/6"):
     ax.set_title("(b) convergence, three seeds", loc="left")
     ax.grid(True)
     _save(fig, "abc_landscape.pdf")
+
+
+def fig_stages():
+    """mean SSIM and LPIPS of E's pipeline after each stage on the 115 LOL test images, with the final
+    output (ABC re-run, seed 0) and Zero-DCE for scale: where the pipeline loses quality."""
+    stages = read_csv(RESULTS / "stage_ablation" / "per_image.csv")
+    final = [r for split in ("eval15", "holdout") for r in read_csv(RESULTS / "evaluate_exposure" / f"rerun_{split}.csv")
+             if r["method"] == "E" and r.get("seed", 0) == 0]
+    zero = [r for r in read_csv(RESULTS / "other_methods" / "per_image.csv") if r["method"] == "Zero-DCE"]
+
+    def stage(method, name):
+        return [r for r in stages if r["method"] == method and r["stage"] == name]
+
+    groups = [("MSRCR of the RTV output (first stage)", stage("E", "MSRCR")),
+              ("+ histogram equalisation", stage("E", "+HE")), ("+ bilateral gamma", stage("E", "+gamma")),
+              ("+ bilateral filter = layer C", stage("E", "+BF")), ("main feature layer M", stage("tuned", "main")),
+              ("final output: fusion of C and M", final), ("Zero-DCE, for comparison", zero)]
+    groups = [(name, [r for r in rows if r["image"].split("/")[0] in ("eval15", "our485")]) for name, rows in groups]
+    assert all(len(rows) == 115 for _, rows in groups), [(name, len(rows)) for name, rows in groups]
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 2.7), sharey=True, gridspec_kw={"wspace": 0.08})
+    edges = [ACCENT] + [MUTED] * (len(groups) - 2) + [INK]
+    for ax, metric, tag in zip(axes, ("SSIM", "LPIPS"), ("(a)", "(b)")):
+        vals = [float(np.mean([r[metric] for r in rows])) for _, rows in groups]
+        ax.barh(range(len(groups)), vals, color=edges[:-1] + ["white"], edgecolor=edges, linewidth=0.6, height=0.6)
+        for k, v in enumerate(vals):
+            ax.text(v, k, f" {v:.3f}", va="center", fontsize=7, color=INK)
+        ax.set_xlim(0, max(vals) * 1.22)
+        better = "higher" if HIGHER_IS_BETTER[metric] else "lower"
+        ax.set_title(f"{tag} {metric}, {better} is better", loc="left")
+        ax.set_xlabel(f"mean {metric}, 115 LOL test images")
+    axes[0].set_yticks(range(len(groups)), [name for name, _ in groups], fontsize=7)
+    axes[0].invert_yaxis()
+    _save(fig, "stages.pdf")
 
 
 def fig_runtime():
@@ -789,7 +824,7 @@ def fig_noise():
     values = [r["noise"] for r in noise.values()]
     grid = np.geomspace(min(values), max(values), 300)
     n = rule["rules"]["N"]
-    ax.plot(grid, [noise_aware_ratio(v, n["a"], n["b"], rule["s_ref"]) for v in grid], color="#e07b00", lw=1.4,
+    ax.plot(grid, [noise_aware_ratio(v, n["a"], n["b"], rule["s_ref"]) for v in grid], color=INK, lw=1.4,
             label="rule fitted on tune")
     ax.set_xscale("log")
     ax.set_ylim(-0.05, 1.05)
@@ -850,6 +885,8 @@ def run(workers):
         photos_first_stage(next(i for name, i, _ in picks if name == "eval15"))
     if (RESULTS / "fusion_analysis" / "per_image.csv").exists():
         fig_fusion()
+    if (RESULTS / "stage_ablation" / "per_image.csv").exists():
+        fig_stages()
     if (RESULTS / "sice" / "per_image.csv").exists():
         fig_sice()
         photos_sice()
