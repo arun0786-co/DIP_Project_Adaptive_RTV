@@ -68,9 +68,9 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 - The default was chosen on the 40 LOL tune images, by a rule fixed beforehand (the higher mean SSIM
   of the two methods built on N). On real low-light captures (LOL, LOL-v2 real) it is the closest to
   the references by SSIM of all eight methods. It looks washed out and its lightness-order error is
-  high, and on clean inputs it is not the best: on SICE Part 2 Zero-DCE and LIME are better by SSIM
-  and LPIPS, and plain `msrcr` matches its SSIM with a better LPIPS; on synthetic LOL-v2 and SICE Part
-  1 `msrcr` and `zero-dce` also do better (Zero-DCE was trained on SICE Part 1).
+  high. On clean inputs it is not the best: on SICE Part 2 Zero-DCE and LIME are better by SSIM and
+  LPIPS, and plain `msrcr` matches its SSIM with a better LPIPS. On synthetic LOL-v2 and SICE Part 1,
+  `msrcr` and `zero-dce` also do better (Zero-DCE was trained on SICE Part 1).
 - Inputs larger than 600 px on the long side are area-downscaled first, because every setting was
   chosen at LOL's size and RTV's window is in pixels. `--max-side 0` keeps the full size (slow: RTV
   solves a sparse system per channel).
@@ -133,7 +133,8 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment stats_extension
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
-.venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper and this README
+.venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper, the walkthrough and this README
+.venv/bin/python tools/check_prose.py        # stock phrases, dashes and filler in every write-up
 cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex   # the three PDFs
 ```
 
@@ -162,12 +163,12 @@ docs/                    reproduction decisions, variant design and protocol, re
 report/                  LaTeX sources and PDFs of the report and the walkthrough
 papers/                  downloaded PDFs (not in git)
 results/                 tables (.csv/.txt), logs and figures
-tools/                   dataset and weight downloads, check_claims.py
+tools/                   dataset and weight downloads, check_claims.py, check_prose.py
 ```
 
 ## Results
 
-Full write-up with tables and figures: `docs/results.md`. In short:
+Full write-up with tables and figures: `docs/results.md`. The main results:
 
 - The reproduction recovers the paper's metric conventions and test images exactly and its
   SSR/MSR/MSRCR columns in 85 of 90 entries (the rest are table typos and one unexplained entry);
@@ -175,7 +176,8 @@ Full write-up with tables and figures: `docs/results.md`. In short:
   (`docs/reproduction_decisions.md`).
 - RTV's lambda is not scale invariant, so the paper's lambda = 0.01 over-smooths dark LOL images.
   A fixed lambda = 0.001 improves LPIPS on 96-100% of 115 held-out images (-0.03 to -0.05) and,
-  with ABC re-run, SSIM by +0.016 to +0.021. Removing RTV entirely is much worse.
+  with ABC re-run, SSIM by +0.016 to +0.021. Removing RTV entirely is worse (SSIM -0.033 to -0.036
+  against the tuned setting).
 - Of the adaptive variants, only equal-weight multi-scale RTV (C0) adds a consistent but small
   gain over the tuned fixed lambda (LPIPS better on 89-100% of images, SSIM +0.002 with ABC re-run)
   at three times the RTV cost. Illumination- and texture-adaptive lambda maps (A, B), the
@@ -199,8 +201,8 @@ Added after the proposal's study (`docs/results.md` sections 11 to 17):
   removes 90% of the run time, at the cost of PSNR and LOE; on LOL-v2 synthetic the best t is the
   opposite and ABC is better than that fixed t.
 - On real low-light images the pipeline's best image is its first stage, MSRCR of the RTV output
-  (SSIM 0.764, LPIPS 0.320 on the LOL test images with E), better than the full pipeline (about 0.51,
-  0.46) and on SSIM than HE, MSRCR, LIME and Zero-DCE (on LPIPS it ties Zero-DCE on eval15 and LOL-v2
+  (SSIM 0.764, LPIPS 0.320 on the LOL test images with E), better than the tuned full pipeline (about
+  0.51, 0.46) and on SSIM than HE, MSRCR, LIME and Zero-DCE (on LPIPS it ties Zero-DCE on eval15 and LOL-v2
   real); it looks washed out and has a high LOE, and on the synthetic LOL-v2 images RTV smoothing
   hurts.
 
@@ -220,8 +222,7 @@ Added after the LOL-v2 results (`docs/results.md` sections 18 to 20):
   low-light images (+0.09 to +0.13) and comes within 0.015 SSIM of ABC on the clean sets, without the
   search.
 
-Added in the fourth amendment, planned before the data were downloaded (`docs/results.md` sections 21
-to 23):
+Added in the fourth amendment (`docs/results.md` sections 21 to 23):
 
 - The noise estimate failed on mostly black images (two SICE Part 1 shots read zero noise, so N did
   not smooth them). Fully black or white 3 x 3 windows are now left out. That repairs those shots
