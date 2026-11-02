@@ -1,0 +1,24 @@
+\begin{tikzpicture}[node distance=2mm and 6mm,
+    stepbox/.style={blk, text width=60mm, align=left, minimum height=7mm},
+    find/.style={blk, draw=muted, text width=106mm, align=left, minimum height=7mm}]
+  \node[stepbox] (s1) {Steps 1 to 3: rebuild and match the paper};
+  \node[stepbox, below=of s1] (s2) {Step 4: run it on LOL};
+  \node[stepbox, below=of s2] (s3) {Step 5: sweep RTV's $\lambda$ and $\sigma$};
+  \node[stepbox, below=of s3] (s4) {Step 6: the planned variants A to D};
+  \node[hot, stepbox, below=of s4] (s5) {Step 7: exposure-normalised RTV (E)};
+  \node[stepbox, below=of s5] (s6) {Step 7: LOL-v2, other methods, stages};
+  \node[hot, stepbox, below=of s6] (s7) {Step 8: noise-aware RTV (N) and mix};
+  \node[stepbox, below=of s7] (s8) {Step 8: SICE, first and second part};
+  \node[stepbox, below=of s8] (s9) {the \texttt{lowlight} program};
+  \node[find, right=of s1] (f1) {the same ten photos and formulas; SD, IE and AG within 5, 1 and 12\%};
+  \node[find, right=of s2] (f2) {SSIM rises from about 0.18 to 0.49; the outputs carry amplified noise};
+  \node[find, right=of s3] (f3) {best $\lambda$ ten times below the default: a fixed $\lambda$ smooths dark photos more};
+  \node[find, right=of s4] (f4) {only C0 (three scales, equal weights) helps, by about 0.005 LPIPS};
+  \node[find, right=of s5] (f5) {E0 matches the tuned $\lambda$ on real dark photos; E fails on clean ones};
+  \node[find, right=of s6] (f6) {the first stage is the best image; a fixed mix beats the bee colony};
+  \node[find, right=of s7] (f7) {smooths as much as the photo is noisy; fixes E's failure on clean photos};
+  \node[find, right=of s8] (f8) {N is the best RTV setting; on clean held-out photos Zero-DCE is best};
+  \node[find, right=of s9] (f9) {default \texttt{msrcr-n} (first stage with N): 2.2 s per photo, eight methods};
+  \foreach \i in {1, ..., 9} { \draw[arr] (s\i) -- (f\i); }
+  \foreach \i/\j in {1/2, 2/3, 3/4, 4/5, 5/6, 6/7, 7/8, 8/9} { \draw[arr] (s\i) -- (s\j); }
+\end{tikzpicture}

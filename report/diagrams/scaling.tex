@@ -1,0 +1,27 @@
+\begin{tikzpicture}[node distance=3mm and 5mm]
+  % a fixed lambda on a dark photo
+  \node[anchor=west, font=\footnotesize\bfseries] (h1) at (0, 0) {A fixed $\lambda$ on a dark photo};
+  \node[io, anchor=north west, text width=31mm] (a1) at ([yshift=-2mm]h1.south west) {photo $k$ times\\darker than normal};
+  \node[hot, right=of a1] (a2) {RTV$(\lambda)$};
+  \node[io, right=of a2] (a3) {result};
+  \node[font=\small, right=4mm of a3] (eq) {is the same as};
+  \node[io, right=4mm of eq, text width=26mm] (b1) {the photo at\\normal exposure};
+  \node[hot, right=of b1] (b2) {RTV$(k^2\lambda)$};
+  \node[blk, right=of b2] (b3) {darken $\div\,k$};
+  \draw[arr] (a1) -- (a2); \draw[arr] (a2) -- (a3);
+  \draw[arr] (b1) -- (b2); \draw[arr] (b2) -- (b3);
+  \node[note, anchor=north west, align=left, text width=170mm] (n1) at ([yshift=-2.5mm]a1.south west) {LOL photos:
+    $k \approx 7.7$, so $\lambda = 0.01$ acts like $\lambda \approx 0.6$ on the normal photo (about 0.08 in flat areas,
+    where one of RTV's small thresholds caps the factor at $k$).};
+  % variant E
+  \node[anchor=west, font=\footnotesize\bfseries] (h2) at ([yshift=-8mm]n1.south west) {Variant E: take the darkness out first};
+  \node[io, anchor=north west, text width=31mm] (e1) at ([yshift=-2mm]h2.south west) {photo};
+  \node[blk, right=of e1, text width=44mm] (e2) {brighten $\times\,k$ so that the mean\\of $\max(R, G, B)$ is 0.5};
+  \node[hot, right=of e2] (e3) {RTV$(\lambda_0)$};
+  \node[blk, right=of e3] (e4) {darken $\div\,k$};
+  \node[io, right=of e4] (e5) {result};
+  \draw[arr] (e1) -- (e2); \draw[arr] (e2) -- (e3); \draw[arr] (e3) -- (e4); \draw[arr] (e4) -- (e5);
+  \node[note, anchor=north west, align=left, text width=170mm] at ([yshift=-2.5mm]e1.south west) {Every photo is
+    smoothed as if it were normally exposed, at the cost of plain RTV. $\lambda_0 = 0.003$ was chosen on the tuning
+    photos; E0 uses RTV's default 0.01 without tuning.};
+\end{tikzpicture}
