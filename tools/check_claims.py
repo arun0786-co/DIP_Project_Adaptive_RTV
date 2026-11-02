@@ -7,8 +7,9 @@ an experiment, before rebuilding the PDFs:
 
     .venv/bin/python tools/check_claims.py
 
-It covers the abstracts of the report and the paper, the paper's results, and
-the method table and results of the README; the report's tables are generated
+It covers the abstracts of the report and the paper, the paper's results, the
+SICE Part 2 section of the report, the walkthrough's pipeline stages and noise
+levels, and the method table of the README; the report's tables are generated
 from results/ by src/experiments/report_tables.py."""
 
 import csv
@@ -131,6 +132,20 @@ def sice2_diffs(method, reference, key):
     return [float(r[key]) - ref[r["image"]] for r in rows("sice2/per_image.csv", method=method)]
 
 
+def lol_test(path, key, **match):
+    """mean over the 115 LOL test images (eval15 and the holdout drawn from our485)."""
+    return statistics.mean(float(r[key]) for r in rows(path, **match) if r["image"].split("/")[0] in ("eval15", "our485"))
+
+
+def stages_e():
+    """SSIM of E's pipeline on the LOL test images: first stage, the stages after it, main layer and final output."""
+    ssim = {s: lol_test("stage_ablation/per_image.csv", "SSIM", method="E", stage=s) for s in ("MSRCR", "+HE", "+gamma", "+BF")}
+    main = lol_test("stage_ablation/per_image.csv", "SSIM", method="tuned", stage="main")
+    final = [r for split, extra in (("eval15", {"seed": "0"}), ("holdout", {}))
+             for r in rows(f"evaluate_exposure/rerun_{split}.csv", method="E", **extra)]
+    return ssim, main, {k: statistics.mean(float(r[k]) for r in final) for k in ("SSIM", "LPIPS")}
+
+
 def claims():
     lo, hi = n_vs_tuned_lol()
     c_lo, c_hi = first_stage_cost()
@@ -182,6 +197,28 @@ def claims():
         (noise_section, "the estimate fix on SICE Part 2",
          f"LPIPS rises by {float(fix['mean_diff']):.4f} (worse on {int(float(fix['losses']))} shots, better on "
          f"{int(float(fix['wins']))})"),
+    ]
+    ssim, main, final = stages_e()
+    noise = {r["sets"]: float(r["median"]) for r in _read("stats_extension/noise_levels.csv")}
+    walk = "report/walkthrough/part2.tex"
+    out += [
+        (walk, "SSIM lost and regained by the stages after the first, E on LOL",
+         f"HE then takes off {ssim['MSRCR'] - ssim['+HE']:.2f} SSIM and the gamma another "
+         f"{ssim['+HE'] - ssim['+gamma']:.2f}; the bilateral filter gives {ssim['+BF'] - ssim['+gamma']:.2f} back, and "
+         f"mixing with the main layer (SSIM {main:.2f}) brings the final output down to {final['SSIM']:.2f}"),
+        (walk, "E's first stage and full pipeline on LOL",
+         f"MSRCR of E's RTV output has SSIM {ssim['MSRCR']:.3f} and LPIPS "
+         f"{lol_test('stage_ablation/per_image.csv', 'LPIPS', method='E', stage='MSRCR'):.3f}; E's full pipeline "
+         f"{final['SSIM']:.3f} and {final['LPIPS']:.3f}"),
+        (walk, "noise level of the synthetic LOL-v2 images",
+         f"the computer-darkened LOL-v2 photos at {noise['LOL-v2 synthetic']:.3f}"),
+        (walk, "SICE Part 2, the default against Zero-DCE",
+         f"Zero-DCE beats it on {int(float(zd['SSIM']['losses']))} of the 767 photos by SSIM and on "
+         f"{int(float(zd['LPIPS']['losses']))} by LPIPS"),
+        (walk, "SICE Part 2, N against the tuned fixed lambda and E",
+         f"its LPIPS is {-float(n_tuned['mean_diff']):.3f} better than with the tuned $\\lambda$ and "
+         f"{-float(n_e['LPIPS']['mean_diff']):.3f} better than with E (on "
+         f"{round(100 * float(n_tuned['wins']) / 767)} and {round(100 * float(n_e['LPIPS']['wins']) / 767)}\\% of the photos)"),
     ]
     for method in ("msrcr-n", "pipeline-n", "sun2022", "sun2022-tuned", "he", "msrcr", "lime", "zero-dce"):
         out.append(("README.md", f"README table row of {method}", readme_row(method)))
