@@ -25,4 +25,15 @@
   \draw[arr] (v2s) -- (s3);
   \draw[dashedarr] (s1.south) -- node[note, right] {selected settings} (s2.north);
   \draw[dashedarr] (s2.south) -- (s3.north);
+  % SICE
+  \node[io, w1] (p1) at (0, -6.75) {SICE Part 1 test\\47 scenes};
+  \node[io, w1] (p2) at (0, -8.5) {SICE Part 2\\229 sequences};
+  \node[blk, w2] (p1s) at (5.0, -6.75) {115 shots below half the reference's brightness};
+  \node[blk, w2] (p2s) at (5.0, -8.5) {767 shots by \mbox{Zero-DCE's} test rule};
+  \node[blk, w3] (s4) at (11.0, -6.75) {test, nothing tuned; \mbox{Zero-DCE} was trained on this part};
+  \node[blk, w3] (s5) at (11.0, -8.5) {held-out test for every method, planned before the download};
+  \draw[arr] (p1) -- (p1s); \draw[arr] (p1s) -- (s4);
+  \draw[arr] (p2) -- (p2s); \draw[arr] (p2s) -- (s5);
+  \draw[dashedarr] (s3.south) -- (s4.north);
+  \draw[dashedarr] (s4.south) -- (s5.north);
 \end{tikzpicture}
