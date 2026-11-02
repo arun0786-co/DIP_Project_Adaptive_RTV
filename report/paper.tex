@@ -15,18 +15,17 @@ Adeeb Mohammed \quad Arun K \quad Daniel Ashish Abraham\\[2pt]
 \noindent Retinex pipelines for low-light enhancement often smooth the input with relative total
 variation (RTV) before estimating reflectance, with one smoothing weight for every image. We
 reimplement one such pipeline (Sun et al., 2022), which fuses an RTV-smoothed Retinex layer with an
-equalised layer using weights found by an artificial bee colony (ABC) search, and evaluate it with
-paired tests against the references of 115 LOL, 191 LOL-v2 and 882 real under-exposed SICE images, 767 of
-them held out for every method. We
-show that RTV obeys a scaling law, $\mathrm{RTV}(cI;\, c^2\lambda, c\varepsilon, c\varepsilon_s) =
+equalised layer using weights found by an artificial bee colony (ABC) search. We evaluate it with
+paired tests against the references of 115 LOL, 191 LOL-v2 and 882 real under-exposed SICE images, 767
+of them held out for every method. We show that RTV obeys a scaling law, $\mathrm{RTV}(cI;\, c^2\lambda, c\varepsilon, c\varepsilon_s) =
 c\,\mathrm{RTV}(I;\, \lambda, \varepsilon, \varepsilon_s)$, so a weight chosen for normally exposed images
 over-smooths dark ones. Normalising the exposure before RTV recovers the gain of tuning $\lambda$
 without tuning, but assumes that darker inputs are noisier. Scaling $\lambda$ also by a robust noise
 estimate of the normalised input keeps the LPIPS gain on real LOL images ($-0.022$ to $-0.024$ against
 a tuned fixed $\lambda$) and turns the loss on clean inputs into a gain ($-0.018$ on synthetic LOL-v2,
 $-0.039$ on SICE Part~1, $-0.021$ on the held-out Part~2). With this smoothing, the pipeline's first
-stage is closer to the reference than its final output by SSIM on every test set, and the ABC search, 90\% of the run time, can be replaced by a fusion
-ratio set from the same noise estimate. On the held-out multi-exposure shots, however, a learned method
+stage is closer to the reference than its final output by SSIM on every test set, and the ABC search,
+90\% of the run time, can be replaced by a fusion ratio set from the same noise estimate. On the held-out multi-exposure shots, however, a learned method
 (Zero-DCE) is better than every classical method we ran, ours included.
 \end{abstract}
 
@@ -37,23 +36,26 @@ and are cheap to run. Many of them estimate or clean an illumination layer with 
 smoother, and relative total variation (RTV) \citep{xu2012rtv} is a frequent choice. Its weight
 $\lambda$ is usually set once and shared by every image. Sun et al.\ \citep{sun2022} build a
 compensation layer from RTV, multi-scale Retinex with colour restoration (MSRCR) \citep{jobson1997msrcr},
-histogram equalisation (HE) and two filters, fuse it with an equalised main layer using weights found
-by an artificial bee colony (ABC) search \citep{karaboga2007abc}, and evaluate the result with three
-no-reference statistics (SD, IE, AG) on ten images.
+histogram equalisation (HE) and two filters, and fuse it with an equalised main layer using weights
+found by an artificial bee colony (ABC) search \citep{karaboga2007abc}. They evaluate the result with
+three no-reference statistics (SD, IE, AG) on ten images.
 
 We reimplemented the pipeline from scratch, recovered the paper's test images and metric conventions,
 and evaluated it with full-reference metrics and paired tests on LOL \citep{wei2018lol}, LOL-v2
 \citep{yang2021lolv2} and SICE \citep{cai2018sice}. The contributions are:
 \begin{itemize}
-\item a scaling law for RTV that explains why a weight chosen for normally exposed images over-smooths
-  low-light inputs, and an exposure-normalised RTV that follows from it at no cost;
-\item a noise-aware RTV that scales the weight by a robust noise estimate, which keeps the gains of
-  exposure normalisation on real captures and removes its loss on clean inputs, tested on a dataset
-  that was used for no decision;
-\item a stage-by-stage analysis showing that the pipeline's first stage, MSRCR of the RTV output, is
-  closer to the reference than its final output, which the paper's statistics cannot show;
-\item a fusion ratio set from the same noise estimate that replaces the ABC search, 90\% of the run
-  time, and a command-line tool that runs every method.
+\item A scaling law for RTV, which explains why a weight chosen for normally exposed images
+  over-smooths low-light inputs, and an exposure-normalised RTV that follows from it at no cost.
+  Without tuning, it recovers almost all of the gain of a grid-tuned weight on LOL.
+\item A noise-aware RTV that scales the weight by a robust noise estimate. It keeps the gains of
+  exposure normalisation on real captures, removes its loss on clean inputs, and is the best of the RTV
+  settings we tested on 767 held-out SICE shots.
+\item A stage-by-stage analysis: the pipeline's first stage, MSRCR of the RTV output, is closer to
+  the reference than its final output by SSIM on every test set, which the paper's statistics cannot
+  show.
+\item A fusion ratio set from the same noise estimate, which replaces the ABC search (90\% of the run
+  time) and raises SSIM by 0.09 to 0.13 on real low-light images, and a command-line tool that runs
+  every method.
 \end{itemize}
 
 \section{Related work}
@@ -74,7 +76,7 @@ is usually estimated from a high-pass response \citep{immerkaer1996noise} with a
 \begin{figure}[tbp]
 \centering
 \input{diagrams/pipeline.tex}
-\caption{The pipeline of Sun et al.\ \citep{sun2022}. We replace the RTV step (highlighted) and study
+\caption{The pipeline of Sun et al.\ \citep{sun2022}. We replace the RTV step (blue) and study
 the stages after it and the fusion.}
 \label{fig:pipeline}
 \end{figure}
@@ -106,8 +108,9 @@ exact for the released iteration: for every $c > 0$,
 Starting from $cI$, every iterate is $c$ times the iterate for $I$: differences and Gaussian smoothing
 are linear, the reweighting weights scale by $1/c$, and with $c^2\lambda$ the linear system is unchanged.
 Read the other way, RTV with a fixed $\lambda$ on a copy darkened by $c < 1$ acts like $\lambda/c^2$ on
-the original. LOL's inputs have a mean $\max(R, G, B)$ of about 0.06 against about 0.5 for normal
-exposures, so the default $\lambda = 0.01$ acts like $0.08$ to $0.6$ (Figure~\ref{fig:rtvexp}).
+the original where gradients exceed the floor $\varepsilon_s$, and like $\lambda/c$ where the floor
+holds. LOL's inputs have a mean $\max(R, G, B)$ of 0.06 to 0.07 against about 0.5 for normal exposures
+($c \approx 0.13$), so the default $\lambda = 0.01$ acts like 0.08 to 0.6 (Figure~\ref{fig:rtvexp}).
 
 \subsection{Exposure- and noise-normalised RTV}
 
@@ -151,8 +154,8 @@ of clean photographs. SICE adds real exposure series: from its 47 Part~1 test sc
 to a 600-pixel long side, we keep the 115 shots whose mean $\max(R, G, B)$ is below half that of the
 scene's reference, a rule fixed before any method was run. Zero-DCE was trained on Part~1, so we also
 use Part~2, on which its authors tested it: the images darker than the middle exposure of each of the
-229 sequences, 767 shots, with the methods and tests fixed before the data were downloaded and the
-shot rule before any method was run. Part~2 is held out for every method.
+229 sequences, 767 shots. We fixed the methods and tests before downloading the data and the shot
+rule before running any method, so Part~2 is held out for every method.
 
 \textbf{Tuning.} Every parameter is chosen on the 40 tuning images by mean SSIM, with the fusion
 weights of the paper's pipeline frozen: the fixed $(\lambda, \sigma)$ on a 54-point grid (selected:
@@ -178,9 +181,9 @@ The fixed weight with the best tuning SSIM is ten times smaller than the paper's
 it lowers LPIPS by 0.039 to 0.050 on the LOL test sets (better on 96 to 100\% of the images). E with
 RTV's original default and no tuning recovers almost all of this gain (LPIPS $-0.043$ to $-0.047$
 against the paper's setting), and tuned, E lowers LPIPS by a further 0.020 to 0.024 against the tuned
-fixed weight (better on 91 to 100\% of the images, Holm $p < 10^{-3}$). When the LOL test inputs are
-darkened four times before processing, LPIPS worsens by 0.044 to 0.048 with a fixed weight but by 0.020
-to 0.023 with E. Adapting the weight within an image (to brightness or texture) does not help; the
+fixed weight (better on 91 to 100\% of the images, Holm $p < 10^{-3}$). When the LOL test inputs go
+from twice to half their brightness before processing, LPIPS worsens by 0.044 to 0.048 with a fixed
+weight but by 0.020 to 0.023 with E. Adapting the weight within an image (to brightness or texture) does not help; the
 equal-weight fusion of three scales (C0) helps slightly.
 
 \begin{figure}[tbp]
@@ -209,9 +212,9 @@ the pipeline: LPIPS $-0.039$ against the tuned fixed weight (106 of 115 shots) a
 Measuring every intermediate image shows that the best image the pipeline produces is its first one,
 MSRCR of the RTV output (Table~\ref{tab:paper_main}). With N it is better than the final output by
 SSIM on every test set (on SICE Part~1: $+0.053$, better on 90 of 115 shots) and by LPIPS on all but
-SICE Part~2, where the final output is better by 0.002; HE, the bilateral
-gamma and the fusion with the equalised main layer raise contrast and double SD, which the paper's
-statistics reward, but cost 0.03 to 0.24 SSIM. On the real LOL collections the first stage has the
+SICE Part~2, where the final output is better by 0.002. HE, the bilateral gamma and the fusion with the
+equalised main layer raise contrast and double SD, which the paper's statistics reward, but cost 0.03
+to 0.24 SSIM. On the real LOL collections the first stage has the
 highest SSIM of every method we ran, including Zero-DCE; on the clean collections plain MSRCR without
 smoothing has a higher SSIM and Zero-DCE a lower LPIPS. The first stage looks washed out, and its LOE is
 high (330 to 670 against 150 to 230 for Zero-DCE), because MSRCR reorders local lightness.
@@ -220,8 +223,8 @@ high (330 to 670 against 150 to 230 for Zero-DCE), because MSRCR reorders local 
 
 ABC, which maximises SD, IE and AG, gives the equalised main layer about half of the weight
 ($t = 0.50$ to 0.61 on average). On the tuning images the best fixed ratio is 0.05 to 0.15, mostly the
-compensation layer; it raises SSIM over ABC by 0.07 to 0.13 on the real low-light test sets, but on
-the clean sets the best ratio is the opposite (per-image optimum about 0.6 to 0.8) and the fixed ratio
+compensation layer, and it raises SSIM over ABC by 0.07 to 0.13 on the real low-light test sets. On
+the clean sets the best ratio is the opposite (per-image optimum about 0.6 to 0.8), and the fixed ratio
 is worse than ABC. The per-image optimum follows the noise level (Spearman $\rho = -0.76$ over 461
 images, Figure~\ref{fig:noise}), mostly between datasets. The noise-aware ratio keeps the fixed ratio's
 gain on real images (SSIM $+0.09$ to $+0.13$ over ABC for N's layers) and recovers 82 to 92\% of its
@@ -238,29 +241,29 @@ the best SSIM against $\hat s$, with the noise-aware rule fitted on the tuning i
 
 \subsection{Real exposures and a held-out test}
 
-SICE gives several real exposures of each scene. On Part~1, from the brightest to the
-darkest kept shot of a scene (44 scenes, a median exposure ratio of 1.74), the RTV pipelines lose 0.060
-to 0.073 SSIM and the MSRCR-based outputs about 0.08, while Zero-DCE loses 0.208, LIME 0.137 and HE
-0.117; Zero-DCE loses more than the first stage with N in 43 of 44 scenes. On the darkest quarter of the
+SICE gives several real exposures of each scene. On Part~1, from the brightest to the darkest kept
+shot of a scene (44 scenes, a median exposure ratio of 1.74), the RTV pipelines lose 0.060 to 0.073
+SSIM and the MSRCR-based outputs about 0.08. Zero-DCE loses 0.208, LIME 0.137 and HE 0.117, and
+Zero-DCE loses more than the first stage with N in 43 of 44 scenes. On the darkest quarter of the
 shots, whose exposure is close to LOL's, the first stage with N has the lowest LPIPS of all methods
 (0.397) and Zero-DCE's SSIM falls to 0.364. Zero-DCE's Part~1 results are not held out, however: it was
 trained on 2,422 of the 3,022 images of SICE Part~1, from which these scenes come
 \citep{guo2020zerodce}.
 
 On the held-out Part~2 shots (Figure~\ref{fig:sice2}) Zero-DCE is the best method we ran: SSIM 0.640,
-LPIPS 0.189 and LOE 226, against 0.605, 0.339 and 438 for the first stage with N, which is worse than
-Zero-DCE on 529 of 767 shots by SSIM and on 755 by LPIPS (Holm $p < 10^{-35}$). LIME is second (0.620,
+LPIPS 0.189 and LOE 226, against 0.605, 0.339 and 438 for the first stage with N. The first stage is
+worse than Zero-DCE on 529 of 767 shots by SSIM and on 755 by LPIPS (Holm $p < 10^{-35}$). LIME is second (0.620,
 0.194), and MSRCR without smoothing has the same SSIM as the first stage with N and a lower LPIPS
 (0.306). These shots are clean (median $\hat s$ 0.0083), RTV's smoothing removes detail, and N's reduced
 smoothing is better than E's (first stage with E: SSIM 0.557) but not better than none. The first
 stage's lead on LOL is therefore specific to noisy captures. In the full pipeline with ABC, N is the
-best of the four RTV settings on Part~2 (one of the planned tests): against the tuned fixed weight it
-lowers LPIPS by 0.021 (better on 614 shots) and against E by 0.031 (on 649), and raises SSIM
-by 0.006 against both (Holm $p < 10^{-9}$). Every pipeline is still far behind Zero-DCE and LIME.
+best of the four RTV settings on Part~2, one of the planned tests. Against the tuned fixed weight it
+lowers LPIPS by 0.021 (better on 614 shots) and against E by 0.031 (on 649), and it raises SSIM by
+0.006 against both (Holm $p < 10^{-9}$). Every pipeline is still far behind Zero-DCE and LIME.
 Across the 767 shots every method scores higher on the darker quarters (Figure~\ref{fig:sice2}), but
-these differ in scene as well as exposure: within a sequence, Zero-DCE loses 0.076 SSIM from the
-brightest to the darkest shot, the RTV pipelines 0.011 to 0.020, while the MSRCR-based outputs gain a
-little. Leaving clipped windows out of the noise estimate, the change made after Part~1, costs a
+these differ in scene as well as exposure. Within a sequence, Zero-DCE loses 0.076 SSIM from the
+brightest to the darkest shot and the RTV pipelines 0.011 to 0.020, while the MSRCR-based outputs gain
+a little. Leaving clipped windows out of the noise estimate, the change made after Part~1, costs a
 negligible 0.0005 LPIPS on Part~2.
 
 \begin{figure}[tbp]
@@ -274,9 +277,8 @@ quarters of the 767 shots. The quarters differ in scene as well as exposure.}
 \subsection{Cost}
 
 On a $600 \times 400$ image and one core, RTV takes 1.8 to 1.9 s with any of the single-scale variants
-(E and N only rescale the input or the weight), the rest of the pipeline 0.7 s and ABC 23.6 s of the 26 s
-total.
-Without ABC, the pipeline with N and the noise-aware ratio takes 2.5 s and its first stage alone 2.2 s.
+(E and N only rescale the input or the weight), the rest of the pipeline 0.7 s and ABC 23.6 s of the
+26 s total. Without ABC, the pipeline with N and the noise-aware ratio takes 2.5 s and its first stage alone 2.2 s.
 Every method of our command-line tool reproduces the scores above exactly when run through the
 installed package (the first stage on all 421 test images of LOL, LOL-v2 and SICE Part~1, the other
 methods on a sample of each set).
@@ -285,31 +287,32 @@ methods on a sample of each set).
 
 The scaling law turns the choice of RTV's weight into a statement about units: a weight is only
 meaningful together with the exposure of the image it is applied to, and the default is right once the
-input is brought to a normal exposure. Exposure is a proxy for the noise of real captures; measuring the
-noise directly carries the gain over to clean inputs, although on the cleanest ones no smoothing at all
-is better still, and on the held-out SICE Part~2 shots a learned method generalises better than any
-classical one we ran. The noise level also partly predicts how much of
-the equalised layer the fusion should use, which the paper's contrast-based fitness cannot see: it rewards
+input is brought to a normal exposure. Exposure is a proxy for the noise of real captures, and
+measuring the noise directly carries the gain over to clean inputs. On the cleanest inputs no
+smoothing at all is better still, and on the held-out SICE Part~2 shots a learned method generalises
+better than any classical one we ran. The noise level also partly predicts how much of the equalised
+layer the fusion should use, which the paper's contrast-based fitness cannot see: that fitness rewards
 amplified noise as much as detail, and the later stages it favours are where the pipeline loses
 fidelity.
 
 The results have limits. Our readings of the paper's unreported settings reproduce its statistics
-closely but not exactly. LOL and LOL-v2 real show indoor scenes from a few cameras, and most LOL-v2 real
-scenes also appear in LOL. The SICE shots are downscaled JPEGs, so they test exposure more than noise, and Part~1 is the part of
-SICE on which Zero-DCE was trained. N, the noise-aware ratio and the clipped-window rule of the noise
-estimate were designed after we had seen test results, although their parameters were chosen on the
-tuning images only; SICE Part~2 is the test that no decision depended on. Finally, full-reference metrics favour the washed-out
-first stage; a perceptual study would be needed to settle the visual trade-off.
+closely but not exactly. LOL and LOL-v2 real show indoor scenes from a few cameras, and most LOL-v2
+real scenes also appear in LOL. The SICE shots are downscaled JPEGs, so they test exposure more than
+noise, and Part~1 is the part of SICE on which Zero-DCE was trained. N, the noise-aware ratio and the
+clipped-window rule of the noise estimate were designed after we had seen test results, although their
+parameters were chosen on the tuning images only; SICE Part~2 is the test that no decision depended
+on. Finally, full-reference metrics favour the washed-out first stage, and a perceptual study would be
+needed to settle the visual trade-off.
 
 \section{Conclusion}
 
 RTV's smoothing weight depends on the exposure of the image it is applied to, and on real low-light
 captures a weight chosen for normal images over-smooths. Normalising the exposure fixes this for
 real captures at no cost, and normalising the noise as well extends the gain to clean inputs, where
-not smoothing at all, or a learned method, is still better. In the
-pipeline of Sun et al., the stages after the first Retinex step and the ABC-weighted fusion trade
-fidelity for contrast; a fusion ratio set from the noise level raises SSIM over the search on real
-images and comes within 0.015 SSIM of it on clean ones, without any search.
+not smoothing at all, or a learned method, is still better. In the pipeline of Sun et al., the stages
+after the first Retinex step and the ABC-weighted fusion trade fidelity for contrast. A fusion ratio
+set from the noise level raises SSIM over the search on real images and comes within 0.015 SSIM of it
+on clean ones.
 
 \FloatBarrier
 \bibliographystyle{unsrtnat}
