@@ -34,19 +34,19 @@ these definitions (image ids in table order: our485 6, 26, 40, 44, 59, 80, 101, 
   only for comparability with the paper.
 
 ## full-reference metrics (against the LOL normal-light image)
-- **PSNR**: `10 log10(255^2 / MSE)` over all RGB values of uint8 images.
-- **SSIM** (Wang, Bovik, Sheikh, Simoncelli 2004, IEEE TIP 13(4):600-612,
+- PSNR: `10 log10(255^2 / MSE)` over all RGB values of uint8 images.
+- SSIM (Wang, Bovik, Sheikh, Simoncelli 2004, IEEE TIP 13(4):600-612,
   `papers/wang2004_ssim/`): 11 x 11 Gaussian window, sigma 1.5, K1 = 0.01, K2 = 0.03, L = 255,
   mean of the SSIM map over the valid region. For colour we compute it per RGB channel and
   average (the same as `skimage` with `gaussian_weights=True, use_sample_covariance=False`).
-- **LPIPS** (Zhang, Isola, Efros, Shechtman, Wang 2018, CVPR, arXiv:1801.03924,
+- LPIPS (Zhang, Isola, Efros, Shechtman, Wang 2018, CVPR, arXiv:1801.03924,
   `papers/zhang2018_lpips/`): deep features from L layers, unit-normalised per channel, scaled by
   learned per-channel weights, squared L2 difference, averaged spatially and summed over layers.
   Lower is better. We use the authors' `lpips` package (v0.1 weights, AlexNet). A learned metric
   needs the released weights, so this one is not written from scratch.
 
 ## no-reference metrics
-- **NIQE** (Mittal, Soundararajan, Bovik 2013, IEEE SPL 20(3):209-212,
+- NIQE (Mittal, Soundararajan, Bovik 2013, IEEE SPL 20(3):209-212,
   `papers/mittal2013_niqe/`): fit a multivariate Gaussian to 36 natural-scene-statistics features
   of 96 x 96 patches and measure its distance to a model fitted on 125 pristine images. Lower is
   better. The official release (in the same folder) fixes the details we follow: `rgb2gray`,
@@ -55,7 +55,7 @@ these definitions (image ids in table order: our485 6, 26, 40, 44, 59, 80, 101, 
   (circular shifts), a second scale made with MATLAB `imresize(., 0.5)` (bicubic with
   antialiasing), `pinv` of the averaged covariance. The pristine model is the released
   `modelparameters.mat`.
-- **LOE** (Wang, Zheng, Hu, Li 2013, IEEE TIP 22(9):3538-3548, closed access): lightness
+- LOE (Wang, Zheng, Hu, Li 2013, IEEE TIP 22(9):3538-3548, closed access): lightness
   `L = max(R, G, B)`; for every pixel pair count whether the order `L(x) >= L(y)` differs between
   the input and the enhanced image; average over pixels. Lower means the enhancement kept the
   input's light/dark order (naturalness). The commonly used code downsamples so the short side

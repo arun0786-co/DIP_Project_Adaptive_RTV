@@ -37,7 +37,7 @@ unnatural.
 ABC: all 155 optima lie on an edge of the [0, 1]^2 weight box, never inside it (w1 = 1 for 111
 images, w2 = 1 for 44). The fitness (SD + IE + AG)/3 always wants one layer at full weight. One
 ABC run took 80 to 88 s with 11 processes sharing the machine
-(`results/figures/abc_landscape_convergence.png` shows one landscape and three seeds converging
+(`results/figures/abc_landscape_convergence.png` shows the fitness over the weight box for one image and three seeds converging
 to the same value by iteration ~20).
 
 ## 3. sensitivity of lambda and sigma (tuned fixed baseline)
@@ -118,7 +118,7 @@ all at (0.001, 0.5); C0 uses C's setting with equal weights.
 - A (more smoothing in dark regions) lowers SSIM and PSNR at both operating points, more so as
   kappa grows, while it improves NIQE (7.86 to 7.77 at kappa 2). That fits the scale bias in
   section 3: RTV already smooths dark regions hardest, and A adds to it.
-- B (texture-adaptive) is slightly below fixed RTV at the tuned setting and clearly below at the
+- B (texture-adaptive) is slightly below fixed RTV at the tuned setting and further below at the
   paper's (SSIM 0.4793 and LOE 345.6 at kappa 2), probably because in a dark image most
   low-contrast regions have a large D/L and so get more smoothing.
 - C changes little at the tuned setting (+0.0002 SSIM at best) and hurts at the paper's.
@@ -267,23 +267,23 @@ and split (p < 1e-5 on eval15 with frozen weights; see `results/stats/summary.tx
 
 What the tables say:
 
-- **Tuning the global lambda is the large effect.** Against the paper's default, the tuned fixed
+- Tuning the global lambda is the large effect. Against the paper's default, the tuned fixed
   RTV improves LPIPS on 96 to 100% of test images (-0.033 to -0.050) and LOE (by about 20 with
   frozen weights). With ABC re-run it also raises SSIM by 0.016 to 0.021 on 83 to 93% of images.
   With frozen weights the SSIM gain is a skewed mean (+0.003 to +0.006, about half the images
   better), not a consistent shift.
-- **Removing RTV is clearly worse** (SSIM -0.033 to -0.040, worse on 81 to 100% of images): RTV
-  is needed as a pre-smoother, just far less of it than the paper uses.
-- **C0, the equal-weight multi-scale fusion, is the only variant that improves on the tuned
-  baseline in every setting:** LPIPS better on 89 to 100% of images (Holm p < 0.002 everywhere),
+- Removing RTV is worse (SSIM -0.033 to -0.040, worse on 81 to 100% of images): RTV is needed as
+  a pre-smoother, with far less smoothing than the paper uses.
+- C0, the equal-weight multi-scale fusion, is the only variant that improves on the tuned
+  baseline in every setting: LPIPS better on 89 to 100% of images (Holm p < 0.002 everywhere),
   LOE better by 3.9 to 5.2, NIQE better, and SSIM +0.0017 to +0.0019 with ABC re-run (p < 0.002).
   The gains are about a tenth of the tuning effect.
-- **C (confidence-weighted fusion) is not better than C0**: similar SSIM with frozen weights,
+- C (confidence-weighted fusion) is not better than C0: similar SSIM with frozen weights,
   worse NIQE, and no SSIM gain on holdout with re-run. The edge-confidence weighting does not help.
-- **A (illumination-adaptive) does not help**: SSIM slightly lower (significant on holdout), LPIPS
+- A (illumination-adaptive) does not help: SSIM slightly lower (significant on holdout), LPIPS
   slightly worse, NIQE slightly better (frozen holdout -0.030).
-- **B (texture-adaptive) is consistently worse on LPIPS** (worse on 98 to 100% of images) and on
-  SSIM with re-run on holdout; its only significant gain is +0.006 dB PSNR (frozen weights, holdout). **D** combines C with B and keeps
+- B (texture-adaptive) is consistently worse on LPIPS (worse on 98 to 100% of images) and on
+  SSIM with re-run on holdout; its only significant gain is +0.006 dB PSNR (frozen weights, holdout). D combines C with B and keeps
   B's LPIPS loss.
 - The paper's own metrics barely separate the methods (all SD 69.2 to 71.8, IE 7.76 to 7.84), and
   AG ranks "no RTV" first because it rewards noise.
@@ -341,7 +341,7 @@ frozen weights, eval15 + holdout, n = 115) and `results/figures/qualitative_crop
   in the dark only pays off when the dark regions are mostly noise.
 - B's SSIM difference rises with noise (+0.29) and texture (+0.31), and its LPIPS penalty is
   smallest on the noisiest images (rho -0.40): smoothing where D/L is large is most useful when
-  that ratio really flags noise.
+  that ratio flags noise.
 - The crops show the main visual effect: at lambda 0.01, RTV turns the dark input into a blur, and
   the default output is hazy with smeared edges (eval15/1, eval15/22); the tuned RTV keeps the
   structure. Without RTV the noise goes straight through. The variants are hard to tell apart by
@@ -363,15 +363,15 @@ regions), tuned the same way (kappa in {-0.5, -1, -2} at both operating points).
 
 ## 10. answers to the proposal's objectives
 
-1. **Reproduction.** The pipeline is reproduced from scratch and documented
+1. Reproduction. The pipeline is reproduced from scratch and documented
    (`reproduction_decisions.md`). Every fully specified component matches the paper exactly; the
    end-to-end SD/IE/AG are within 5, 1 and 12% of the paper on its own ten images.
-2. **Variants.** A, B, C and D are implemented as drop-in replacements of the RTV step, plus C0
+2. Variants. A, B, C and D are implemented as drop-in replacements of the RTV step, plus C0
    (fusion ablation) and "no RTV".
-3. **Comparison.** All methods were compared on 115 held-out LOL images with PSNR, SSIM, LPIPS,
+3. Comparison. All methods were compared on 115 held-out LOL images with PSNR, SSIM, LPIPS,
    NIQE, LOE and SD/IE/AG, paired Wilcoxon tests with Holm correction, bootstrap intervals and
    Friedman tests, with ABC frozen and re-run over seeds.
-4. **Which variant helps, at what cost, for which images.** The meaningful improvement is
+4. Which variant helps, at what cost, for which images. The meaningful improvement is
    choosing the global lambda for low-light data: 0.001 instead of the paper's 0.01. RTV's
    smoothing strength depends on image contrast, so a lambda chosen for normally exposed images
    over-smooths dark ones. On top of that, only multi-scale fusion with equal weights (C0) gives a

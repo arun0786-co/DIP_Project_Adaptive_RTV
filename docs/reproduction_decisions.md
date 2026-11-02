@@ -48,5 +48,5 @@ which those two filters control.
 A dense 101 x 101 grid over [0, 1]^2 evaluates the same fitness 10201 times, about as many as ABC
 (9045). ABC's optimum was at least as good as the grid's on all ten images (it is not limited to
 the 0.01 grid spacing), and every optimum sits on an edge of the box: w1 = 1 on five images,
-w2 = 1 on the other five. A grid search would do the same job; ABC is not needed here, but it
-works.
+w2 = 1 on the other five. A grid search finds the same optima, so ABC is not needed
+here.

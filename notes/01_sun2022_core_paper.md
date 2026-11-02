@@ -59,7 +59,7 @@ input ─┬─ copy 1 (compensation): RTV -> MSRCR -> HE -> bilateral gamma -> 
 - `S = argmin_S sum_p (S_p - I_p)^2 + lambda (D_x(p)/(L_x(p)+eps) + D_y(p)/(L_y(p)+eps))`.
 - `D` windowed total variation, `L` windowed inherent variation, Gaussian window of scale sigma
   ("texture suppression factor").
-- **lambda and sigma are never reported**, nor eps, iterations, or whether RTV runs on gray, V or RGB.
+- lambda and sigma are never reported, nor eps, iterations, or whether RTV runs on gray, V or RGB.
 - tables 1 to 2: IE and SD of the illumination map for 5 images, RTV higher than a Gaussian
   surround (IE 4.70 to 5.36 vs 2.97 to 4.55). These are properties of the illumination map, not
   of the enhanced output.
@@ -104,7 +104,7 @@ input ─┬─ copy 1 (compensation): RTV -> MSRCR -> HE -> bilateral gamma -> 
 ## experiments as reported
 - Windows 10, i5-6300HQ, MATLAB 2021b and Python 3.7, stats in SPSS 26.
 - data: "LOLdataset", 200 low images "randomly selected", 10 shown in tables 3 to 5.
-- **we identified the 10 images** (see `03_evaluation.md`): LOL `our485` (training split) images
+- We identified the 10 images (see `03_evaluation.md`): LOL `our485` (training split) images
   6, 26, 40, 44, 59, 80, 101, 106, 112, 123, in table order. All three original-image metrics
   match to 4 decimals.
 - compared against SSR, MSR, MSRCR and two re-implemented papers (Zhai et al. 2021, Wang et al.
