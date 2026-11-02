@@ -7,7 +7,7 @@ fusion weights are in Appendix~\ref{app:frozen} and lead to the same conclusions
 
 \paragraph{Tuning $\lambda$ is the large effect.} Against the paper's setting, the tuned fixed RTV
 raises SSIM by 0.021 on \texttt{eval15} (14 of 15 images better) and 0.016 on holdout (83 of 100),
-and lowers LPIPS by 0.050 (15 of 15) and 0.039 (96 of 100). Removing RTV is clearly worse than either
+and lowers LPIPS by 0.050 (15 of 15) and 0.039 (96 of 100). Removing RTV is worse than either
 (SSIM −0.036 and −0.033 against the tuned setting): the compensation layer needs a denoiser, just
 a much weaker one than the paper uses.
 

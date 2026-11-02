@@ -35,7 +35,7 @@ E (Table~\ref{tab:tuneE}). E keeps more of the input's variation than the tuned 
 against 14\% at LOL's exposure), and LPIPS, which compares deep features, rewards the retained
 texture more than SSIM penalises the retained noise. Choosing the primary metric therefore chooses the
 amount of smoothing; we fixed SSIM in advance, and with ABC re-run E is at least as good as the tuned
-fixed RTV on SSIM and clearly better on LPIPS.
+fixed RTV on SSIM and better on LPIPS (by 0.020 to 0.024 on LOL).
 
 \paragraph{The pipeline's weak point is not RTV.} RTV decides how much noise reaches MSRCR, and on
 real low-light images MSRCR of a well-smoothed input is the best image the pipeline ever produces.
@@ -62,7 +62,6 @@ criterion that rewards contrast and amplified noise. Under that criterion the la
 useful; under full-reference metrics they are harmful. The same holds for the fusion: ABC, which
 maximises the same statistics, gives the equalised main layer about half of the weight, while the
 ratio with the best SSIM on the tune set gives it 5 to 15\% (more on clean inputs, which a noise
-estimate partly predicts). Two things
-in the original study would have shown this: a full-reference metric on LOL, whose reference images
-were available, and the simple baselines (MSRCR alone) evaluated with it. We also note that all ten
+estimate partly predicts). A full-reference metric on LOL, whose reference images were available,
+and the simple baselines (MSRCR alone) evaluated with it would have shown this in the original study. We also note that all ten
 reported images come from LOL's training split, while the official test split was not used.

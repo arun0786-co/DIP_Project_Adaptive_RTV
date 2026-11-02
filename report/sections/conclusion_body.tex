@@ -5,10 +5,10 @@ Three results reach beyond this particular pipeline.
 
 First, RTV's smoothing weight only has a meaning together with the exposure of the image it is
 applied to. Applying RTV to a low-light image with a weight chosen for normally exposed images
-over-smooths it; normalising the exposure before RTV, a change of a few lines that costs nothing,
-recovers almost all of the benefit of tuning $\lambda$ on the dataset, halves how much LPIPS degrades
-when the input gets darker, and, tuned, improves LPIPS further, on LOL and on the real images of
-LOL-v2. It assumes that noise grows as exposure drops, which fails for clean inputs; scaling
+over-smooths it. Normalising the exposure before RTV, a change of a few lines that costs nothing,
+recovers almost all of the benefit of tuning $\lambda$ on the dataset and halves how much LPIPS
+degrades when the input gets darker; tuned, it improves LPIPS further, on LOL and on the real images
+of LOL-v2. It assumes that noise grows as exposure drops, which fails for clean inputs; scaling
 $\lambda$ also by a robust noise estimate of the normalised input keeps the gains on real captures and
 turns the loss on clean synthetic and downscaled real inputs into a gain.
 
@@ -19,11 +19,10 @@ little.
 
 Third, judging an enhancement pipeline by contrast and entropy statistics can hide that most of its
 stages move the output away from the scene. The pipeline's first stage is closer to the reference
-than its final output (with N, by SSIM on every test set and by LPIPS on all but SICE Part~2), and
-the ABC search, which
-optimises the same statistics and takes 90\% of the run time, can be replaced by a fusion ratio set
-from the input's noise level, which raises SSIM on real low-light images and comes within 0.015 SSIM of
-ABC on clean ones.
+than its final output (with N, by SSIM on every test set and by LPIPS on all but SICE Part~2). The
+ABC search, which optimises the same statistics and takes 90\% of the run time, can be replaced by a
+fusion ratio set from the input's noise level; that ratio raises SSIM on real low-light images and
+comes within 0.015 SSIM of ABC on clean ones.
 
 \paragraph{Future work.} On clean inputs no RTV variant beat MSRCR without smoothing, and on the
 held-out SICE Part~2 shots Zero-DCE was better than every classical method we ran; deciding from the

@@ -32,8 +32,8 @@ setting chosen on LOL-v1 to the two LOL-v2 test sets without re-tuning.
 \paragraph{LOL-v2 real behaves like LOL-v1.} The tuned fixed RTV beats the paper's setting (LPIPS
 −0.024, better on 82 of 91 images; SSIM +0.010), E0 does the same without tuning (LPIPS −0.031
 against the paper's setting, better on 82 of 91), and E and E+C0 lower LPIPS by a further 0.020 and
-0.021 against the tuned fixed RTV (better on 69 and 79 of 91 images). Their SSIM is not significantly
-different, and LOE is higher for E (+14.4). C0 again helps a little (LPIPS −0.005, 81 of 91).
+0.021 against the tuned fixed RTV (better on 69 and 79 of 91 images). Their SSIM differences are not
+significant, and LOE is higher for E (+14.4). C0 again helps a little (LPIPS −0.005, 81 of 91).
 
 \paragraph{LOL-v2 synthetic does not.} Its inputs are about three times brighter than LOL's and, being
 darkened copies of clean photographs, much less noisy (Section~\ref{sec:res-ablation}). Here any RTV
@@ -92,13 +92,13 @@ is higher than that of every reference method on every real test set (against Ze
 \texttt{eval15}, +0.27 on holdout, +0.17 on LOL-v2 real, each with Holm $p < 0.002$). Its LPIPS is
 lower than that of HE, MSRCR and LIME, and lower than Zero-DCE's on holdout (−0.108, better on 72 of
 100 images); on \texttt{eval15} and LOL-v2 real the two are statistically tied (0.303 against 0.309
-on LOL-v2 real). Every later stage lowers SSIM: HE by about 0.10, the bilateral gamma by
-another 0.04, the bilateral filter restores 0.04, and the fusion with the main layer, whose own SSIM
-is 0.41, brings the output to about 0.51. The same stages double SD (from 36 to 75), which is what
-the paper's fitness and evaluation reward. The ranking of the stages is the same on the tune set
+on LOL-v2 real). With the tuned fixed RTV, HE lowers SSIM by about 0.10 and the bilateral gamma by
+another 0.04; the bilateral filter restores 0.04, and the fusion with the main layer, whose own SSIM
+is 0.41, brings the output to about 0.51. HE doubles SD (from 36 to 75), which is what the paper's
+fitness and evaluation reward. The ranking of the stages is the same on the tune set
 (\texttt{results/stage\_ablation/log\_tune.txt}: SSIM 0.759 for MSRCR of E's RTV output against
 0.625 after the bilateral filter), so stopping the pipeline after MSRCR is a choice that could have
-been made without test data; we noticed it on the test sets first and report it as a post-hoc
+been made without test data. We noticed it on the test sets first and report it as a post-hoc
 finding. It has two weaknesses. Its LOE is high: MSRCR rearranges local lightness, and on the real
 images every MSRCR-based output has an LOE of about 500 to 650, against about 150 to 180 for
 Zero-DCE. And it looks washed out (Figure~\ref{fig:qual_eval15}, last panel): MSRCR's colour restoration
@@ -137,9 +137,9 @@ E+C0, but PSNR drops by 0.4 to 0.9 dB and LOE rises to 500 to 570, the level of 
 layer. The ratio chosen on LOL transfers to LOL-v2 real (SSIM 0.09 to 0.12 higher than with ABC)
 but not to the synthetic set. There the best ratio is the opposite one: the per-image oracle puts
 about 0.77 of the weight on the main layer (SSIM 0.78), because histogram equalisation without
-smoothing works well on clean inputs (Table~\ref{tab:ablation}), and the fixed ratio is 0.09 to 0.14
-SSIM worse than ABC, which itself lands between the two (mean $t$ 0.37 to 0.46) and 0.05 to 0.06
-below the oracle. On real low-light images the ABC search, which takes 23.6 of the 26 seconds the
+smoothing works well on clean inputs (Table~\ref{tab:ablation}). The fixed ratio is 0.09 to 0.14 SSIM
+worse than ABC, which itself lands between the two (mean $t$ 0.37 to 0.46) and 0.05 to 0.06 below the
+oracle. On real low-light images the ABC search, which takes 23.6 of the 26 seconds the
 pipeline spends on an image, can be replaced by a constant; across datasets the right ratio depends
 on how noisy the input is, which neither a constant nor the paper's fitness measures.
 Section~\ref{sec:noise} sets the ratio from an estimate of the noise level.
@@ -157,7 +157,7 @@ reaches the same value from three seeds within about 20 iterations.}
 \centering
 \includegraphics[width=0.95\linewidth]{\figdir/fusion.pdf}
 \caption{(a) Mean SSIM of $t\,M + (1 - t)\,C$ against $t$ for the tuned fixed RTV, on the tune set
-and three test sets; bars show the distribution of the $t$ ABC chooses on the test sets, the orange
+and three test sets; bars show the distribution of the $t$ ABC chooses on the test sets, the dashed
 line the single $t$ chosen on the tune set. (b) Per-image SSIM with the fixed $t$ against ABC.}
 \label{fig:fusion}
 \end{figure}

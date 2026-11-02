@@ -104,7 +104,8 @@ sh tools/download_lol.sh
 sh tools/download_zero_dce.sh
 .venv/bin/python -m unittest discover -s tests
 .venv/bin/python src/run_experiments.py --experiment <stage>      # in the order above
-.venv/bin/python tools/check_claims.py     # numbers in the abstracts, the paper and the README
+.venv/bin/python tools/check_claims.py     # numbers quoted in the write-ups
+.venv/bin/python tools/check_prose.py      # stock phrases, dashes and filler in the write-ups
 cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex
 \end{verbatim}
 

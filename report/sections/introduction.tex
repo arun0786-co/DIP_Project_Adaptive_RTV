@@ -22,7 +22,7 @@ three statistics on ten images.
 Three properties of that study motivated this project. First, several settings are not reported:
 RTV's smoothing weight $\lambda$ and texture scale $\sigma$, the WGIF and bilateral filter
 parameters, and an ``intensity correction'' step that appears in the paper's block diagram but not
-in its text. Second, SD, IE and AG reward contrast and amplified noise as much as genuine detail, so
+in its text. Second, SD, IE and AG reward contrast and amplified noise as much as real detail, so
 they cannot show whether an enhanced image is closer to a correctly exposed one. Third, RTV is run
 with one $(\lambda, \sigma)$ for every pixel of every image, although its output decides how much
 noise reaches the compensation layer. Our project proposal planned to reproduce the pipeline,
@@ -55,9 +55,9 @@ contributions are:
   replaced by a fixed fusion ratio.
 \item \textbf{Noise-aware smoothing and fusion} (Section~\ref{sec:noise}). After E failed on the
   clean synthetic LOL-v2 images, we scale RTV's $\lambda$ (variant N) and set the fusion ratio from a
-  robust noise estimate of the normalised input, and test both on SICE \citep{cai2018sice}: 115
-  shots of Part~1 and, as a test no decision depended on, the 767 shots of Part~2 on which the
-  authors of Zero-DCE tested their method, which was trained on Part~1.
+  robust noise estimate of the normalised input. We test both on SICE \citep{cai2018sice}: 115 shots of
+  Part~1 and, as a test no decision depended on, the 767 shots of Part~2 on which the authors of
+  Zero-DCE tested their method (it was trained on Part~1).
 \item \textbf{A command-line tool} (Section~\ref{sec:tool}) that runs the reproduced pipeline, the
   new variants and the reference methods. Its default was chosen on the tuning images, and every
   method of the tool reproduces the outputs evaluated here exactly.
