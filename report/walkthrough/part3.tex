@@ -1,6 +1,6 @@
 \section{What is solid and what is not}\label{wt:limits}
 
-\textbf{Solid.}
+\subsection*{Solid}
 \begin{itemize}
 \item The reproduction of the paper's evaluation: the ten photos and the formulas match the paper's
   own numbers, so there is little doubt that we are measuring what the paper measured.
@@ -11,7 +11,7 @@
   multiple comparisons, and reported with the number of photos that got better and worse.
 \end{itemize}
 
-\textbf{Less solid, and why.}
+\subsection*{Less solid, and why}
 \begin{itemize}
 \item Some parts of the pipeline are our choices because the paper does not report them (the
   guided filter and bilateral filter settings, the ``intensity correction''). Our choices reproduce
@@ -21,17 +21,20 @@
   photos).
 \item The exposure sweep changes the brightness of the stored 8-bit photo. A real camera changes
   exposure before its tone curve, so this is an approximation of a real exposure change.
-\item The protocol was changed three times. The first two changes came before any test result for
+\item The protocol was changed four times. The first two changes came before any test result for
   the affected methods existed, because the best setting was at the edge of the search grid. The
-  third (N, the noise-based mix, SICE) came after we had seen E fail on the computer-darkened photos:
-  its settings were still chosen on the tuning photos, but the idea came from test results, so on LOL
-  and LOL-v2 it is not a blind test. SICE is. All three are written down in
-  \texttt{docs/variants\_and\_protocol.md}.
-\item SICE's shots are shrunk about nine times and stored as JPEG, so they are much cleaner than
-  real full-size dark photos; they test exposure more than noise.
+  third (N, the noise-based mix, SICE's first part) came after we had seen E fail on the
+  computer-darkened photos: its settings were still chosen on the tuning photos, but the idea came from
+  test results. The fourth came after the first SICE results: it changed the noise measure (all-black
+  and all-white patches are left out) and added SICE's second part, with the photos, methods and tests
+  fixed before we ran anything on it. So on LOL, LOL-v2 and SICE's first part N is not a blind test;
+  SICE's second part is. All four changes are written down in \texttt{docs/variants\_and\_protocol.md}.
+\item SICE's photos are shrunk 6 to 10 times and stored as JPEG, so they are much cleaner than real
+  full-size dark photos; they test exposure more than noise.
 \item The noise measure first read zero on photos that are mostly pure black (two SICE shots). We fixed
-  that by ignoring pure black and pure white patches, after seeing the failure; on average the fix
-  helps a few broken photos a lot and costs the others a little.
+  that after seeing the failure, by ignoring pure black and pure white patches. The fix helps a few
+  broken photos a lot and costs the other partly black photos a little; on SICE's second part, which
+  it was not designed on, it changes LPIPS by 0.0005.
 \item The differences between the variants are small, often a few thousandths of SSIM. They are
   statistically clear because they are consistent across photos, but they are not visible at a
   glance.
@@ -63,8 +66,9 @@ for s in reproduce_paper10 baseline grid tune_variants evaluate rerun_holdout \
   .venv/bin/python src/run_experiments.py --experiment $s
 done
 
-# check the numbers quoted in the text, then build the three PDFs
+# check the numbers and the wording of the text, then build the three PDFs
 .venv/bin/python tools/check_claims.py
+.venv/bin/python tools/check_prose.py
 cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex
 \end{verbatim}
 
@@ -90,7 +94,8 @@ folder & contents \\
 \texttt{docs/} & how we filled the paper's gaps, the protocol, and the full results write-up \\
 \texttt{notes/} & reading notes on the 13 papers \\
 \texttt{report/} & the sources of this document and of the report \\
-\texttt{tools/} & dataset and weight download scripts \\
+\texttt{tools/} & dataset and weight download scripts; \texttt{check\_claims.py} (recomputes the
+  numbers quoted in the write-ups) and \texttt{check\_prose.py} (flags stock phrases and dashes) \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -101,10 +106,17 @@ folder & contents \\
 \item[ABC.] Artificial bee colony, a random search method; used to pick the two fusion weights.
 \item[Ablation.] Removing or isolating one part of a method to see what it contributes.
 \item[Bootstrap interval.] A range for an average obtained by resampling the photos many times.
+\item[E, N.] Our two versions of RTV that adapt to the photo: E removes the photo's darkness before
+  RTV and puts it back after; N does the same and also sets the smoothing strength from the photo's
+  noise level.
 \item[Exposure.] How much light the photo collected; here measured as the mean of the brightest
   colour channel of each pixel.
+\item[First stage.] MSRCR of the RTV output, the first image the pipeline makes; with N it is the
+  default method of our program (\texttt{msrcr-n}).
 \item[Frozen / re-run.] Whether a method reuses the fusion weights found for the paper's pipeline
   (frozen, which isolates the RTV step) or runs its own ABC search (re-run).
+\item[Fusion ratio $t$.] The share of the main layer in the final mix, $t = w_1/(w_1 + w_2)$.
+\item[Held-out test.] A test on photos that no setting was chosen on and no method was trained on.
 \item[Holm correction.] Makes $p$-values stricter when many comparisons are made at once.
 \item[Median absolute deviation.] The median distance of values from their median; unlike the
   standard deviation, a minority of extreme values (here, edges) barely changes it.

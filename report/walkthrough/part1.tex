@@ -9,7 +9,7 @@ results with three numbers (SD, IE, AG) on ten photos.
 
 \textbf{What we planned} (our proposal). Rebuild the whole method from scratch, check it against the
 paper, then test it properly on the LOL dataset with metrics that compare the output against a
-correctly exposed photo, and try four smarter versions of its RTV step (called A, B, C and D).
+correctly exposed photo, and try four adaptive versions of its RTV step (called A, B, C and D).
 
 \textbf{What we did.}
 \begin{enumerate}
@@ -31,8 +31,17 @@ correctly exposed photo, and try four smarter versions of its RTV step (called A
   photos.
 \end{enumerate}
 
-The results are summarised in Section~\ref{wt:numbers}. Everything is in the GitHub repository
-(private): \url{https://github.com/arun0786-co/DIP_Project_Adaptive_RTV}.
+Figure~\ref{wt:fig:map} shows the steps and what each one found; Section~\ref{wt:numbers} collects
+the numbers. Everything is in the GitHub repository (private):
+\url{https://github.com/arun0786-co/DIP_Project_Adaptive_RTV}.
+
+\begin{figure}[tbp]
+\centering
+\input{diagrams/map.tex}
+\caption{The project step by step (left) and the main finding of each step (right). The blue
+steps are the two new versions of RTV.}
+\label{wt:fig:map}
+\end{figure}
 
 \section{Background from first principles}\label{wt:background}
 
@@ -48,8 +57,8 @@ the colours natural.
 \subsection{Retinex: light times surface}
 
 Retinex theory \citep{land1971retinex} says that what a camera records at each pixel is the product
-of two things: the \emph{reflectance} $R$ (how light or dark the surface really is; a property of the
-object) and the \emph{illumination} $L$ (how much light falls on it):
+of two things: the \emph{reflectance} $R$ (the share of light the surface reflects, a property of
+the object) and the \emph{illumination} $L$ (how much light falls on it):
 \[ I = R \times L. \]
 A dark photo is a normal scene with very low $L$. If we could estimate $L$, we could divide it out
 and recover something close to $R$. Illumination changes slowly across a scene (a lamp lights a whole
@@ -68,8 +77,8 @@ subtraction: $\log R = \log I - \log L$.
 \item[SSR, MSR, MSRCR.] Single-scale Retinex estimates $L$ with a Gaussian blur and computes
   $\log I - \log L$. Multi-scale Retinex averages three blur widths (15, 80 and 250 pixels). MSRCR
   adds a colour restoration term so that colours do not wash out \citep{jobson1997msrcr}.
-\item[RTV (relative total variation).] A smarter way to smooth: it removes texture and noise but
-  keeps the main edges \citep{xu2012rtv}. It looks at small windows: in noise or texture the
+\item[RTV (relative total variation).] An edge-preserving smoother: it removes texture and noise
+  and keeps the main edges \citep{xu2012rtv}. It looks at small windows: in noise or texture the
   little gradients point in all directions and cancel when added up; along a real edge they all
   point the same way and add up. RTV smooths strongly where they cancel. Two settings control it:
   $\lambda$, how hard it smooths, and $\sigma$, how big a pattern counts as texture. It is computed by
@@ -91,7 +100,7 @@ Figure~\ref{wt:fig:pipeline} shows how the paper chains these blocks.
 \begin{figure}[tbp]
 \centering
 \input{diagrams/pipeline.tex}
-\caption{The pipeline of Sun et al. The highlighted RTV box is the step our project studies.}
+\caption{The pipeline of Sun et al. The blue RTV box is the step our project studies.}
 \label{wt:fig:pipeline}
 \end{figure}
 
@@ -158,7 +167,7 @@ functions. Figure~\ref{wt:fig:tests} shows a test run.
 \label{wt:fig:tests}
 \end{figure}
 
-\section{Step 3: detective work to match the paper}\label{wt:match}
+\section{Step 3: finding the paper's photos and formulas}\label{wt:match}
 
 To know whether our version is the same method, we needed the paper's ten photos. They are not
 named. We computed SD, IE and AG for every LOL photo under several plausible formula variants
@@ -189,36 +198,57 @@ twice the paper's AG), and the ``intensity correction'' divides the mixed image 
 
 We split the photos so that nothing used for choosing settings is used for testing: 40 LOL training
 photos for tuning, 100 others plus LOL's 15 official test photos for testing (115), and the paper's
-ten only for the reproduction check.
+ten only for the reproduction check. Figure~\ref{wt:fig:data} shows the split, together with the
+datasets we added later.
 
-With the paper's setting, the method more than doubles PSNR and SSIM compared with the dark input
-(SSIM 0.17 to 0.50), but NIQE gets worse: the outputs carry amplified noise. One surprise: on every
-one of 155 photos, the bee colony's best weights lie on the edge of the allowed square ($w_1 = 1$ or
-$w_2 = 1$). The score always wants one layer at full strength.
+\begin{figure}[tbp]
+\centering
+\input{diagrams/protocol.tex}
+\caption{Which photos were used for what. Every setting was chosen on the 40 tuning photos
+(blue); every other set was used once, with the settings fixed.}
+\label{wt:fig:data}
+\end{figure}
+
+With the paper's setting, the method roughly doubles PSNR (from 7.3 to 7.8 dB to 14.7 to 16.2 dB)
+and raises SSIM from about 0.18 to about 0.49, but NIQE gets worse: the outputs carry amplified noise.
+On all 155 photos the bee colony's best weights lie on the edge of the allowed square ($w_1 = 1$ or
+$w_2 = 1$), so its score always puts one layer at full strength.
 
 \section{Step 5: the \texorpdfstring{$\lambda$}{lambda} sweep and why the best value is so small}\label{wt:sweep}
 
 We tried 54 combinations of $\lambda$ (0.0003 to 0.05) and $\sigma$ (0.5 to 6) on the 40 tuning
 photos. Less smoothing was better on almost every metric, and the best SSIM came at $\lambda =
 0.001$, ten times smaller than RTV's default 0.01, which is what the paper's numbers point to.
-Removing RTV altogether was clearly worse (SSIM 0.451 against 0.487), so some smoothing is needed.
+Removing RTV altogether was worse (SSIM 0.451 against 0.487), so some smoothing is needed.
 
-Why is the best $\lambda$ so small? RTV's smoothing strength depends on how big the brightness
-differences between neighbouring pixels are, and in a dark photo they are all small. We proved
-(report, Section~3) that making a photo $c$ times darker has exactly the same effect as keeping the
-photo and multiplying $\lambda$ by $1/c^2$. LOL's dark photos are about 7 to 8 times darker than
-normal photos, so the default $\lambda = 0.01$ acts on them like a $\lambda$ between about 0.08 and
-0.6 on a normal photo: far too much smoothing. Measured directly, RTV with the paper's setting keeps
-4.5\% of a dark photo's detail, but 14.7\% of the same photo brightened to a normal exposure
+The best $\lambda$ is this small because RTV's smoothing strength depends on the size of the
+brightness differences between neighbouring pixels, and in a dark photo all of them are small. We
+proved (report, Section~4) that running RTV on a copy of a photo made $k$ times darker gives the same
+result, $k$ times darker, as running it on the original photo with $\lambda$ multiplied by $k^2$ and
+RTV's two small thresholds multiplied by $k$ (Figure~\ref{wt:fig:scaling}). LOL's dark photos are
+about 7.7 times darker than normally exposed ones, so the default $\lambda = 0.01$ acts on them like
+$\lambda \approx 0.6$ on a normal photo wherever the image has visible gradients, and like
+$\lambda \approx 0.08$ in flat regions, where one of the thresholds limits the factor to $k$. Both
+are far too much smoothing. Measured directly, RTV with the paper's setting keeps 4.5\% of a dark
+photo's variation, but 14.7\% of the same photo brightened to a normal exposure
 (Figure~\ref{wt:fig:exposure}). The tuned $\lambda = 0.001$ keeps 14.4\% on the dark photos: tuning
-simply undid the darkness, for the typical darkness of the tuning photos.
+made up for the darkness, but only for the typical darkness of the tuning photos.
+
+\begin{figure}[tbp]
+\centering
+\input{diagrams/scaling.tex}
+\caption{Top: the scaling law. RTV with a fixed $\lambda$ on a photo $k$ times darker than normal does
+what RTV with $k^2\lambda$ does on the normally exposed photo, so it smooths far more. Bottom: variant
+E (Step~7) removes the darkness before RTV and puts it back afterwards.}
+\label{wt:fig:scaling}
+\end{figure}
 
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=0.95\linewidth]{\figdir/rtv_exposure.pdf}
 \caption{Left: how much of a photo's detail RTV keeps when the same photos are made darker or
-brighter. With a fixed $\lambda$ (grey) darker photos lose more; with the exposure-normalised
-version (blue) the amount is the same at every brightness. Right: how bright the input photos of
+brighter. With a fixed $\lambda$ (grey and black lines) darker photos lose more; with the
+exposure-normalised versions (blue) the amount is the same at every brightness. Right: how bright the input photos of
 each test set are.}
 \label{wt:fig:exposure}
 \end{figure}
