@@ -37,10 +37,10 @@ smoother, and relative total variation (RTV) \citep{xu2012rtv} is a frequent cho
 $\lambda$ is usually set once and shared by every image. Sun et al.\ \citep{sun2022} build a
 compensation layer from RTV, multi-scale Retinex with colour restoration (MSRCR) \citep{jobson1997msrcr},
 histogram equalisation (HE) and two filters, and fuse it with an equalised main layer using weights
-found by an artificial bee colony (ABC) search \citep{karaboga2007abc}. They evaluate the result with
-three no-reference statistics (SD, IE, AG) on ten images.
+found by an artificial bee colony (ABC) search \citep{karaboga2007abc}. They evaluate it with three
+no-reference statistics (SD, IE, AG) on ten images.
 
-We reimplemented the pipeline from scratch, recovered the paper's test images and metric conventions,
+We reimplemented the pipeline, recovered the paper's test images and metric conventions,
 and evaluated it with full-reference metrics and paired tests on LOL \citep{wei2018lol}, LOL-v2
 \citep{yang2021lolv2} and SICE \citep{cai2018sice}. The contributions are:
 \begin{itemize}
@@ -161,7 +161,7 @@ rule before running any method, so Part~2 is held out for every method.
 weights of the paper's pipeline frozen: the fixed $(\lambda, \sigma)$ on a 54-point grid (selected:
 0.001, 0.5), E's $(\lambda_0, \sigma_0)$ (0.003, 3), N's $\gamma \in \{1, 2\}$ (2; $s_{\mathrm{ref}} =
 0.0308$), one $t$ per method and the noise-aware ratio's $(a, b)$ ($0.10, -0.15$ for N). N and the
-noise-aware ratio were added after we had seen E fail on synthetic LOL-v2, so on LOL and LOL-v2 they are
+noise-aware ratio were added after E failed on synthetic LOL-v2, so on LOL and LOL-v2 they are
 not a blind test; nothing was chosen on SICE.
 
 \textbf{Evaluation.} Each method is run once on the test images with its own ABC search (seed 0). We
@@ -274,14 +274,21 @@ quarters of the 767 shots. The quarters differ in scene as well as exposure.}
 \label{fig:sice2}
 \end{figure}
 
+\paragraph{Skipping RTV on clean inputs.} After seeing these results we tested a switch that skips RTV
+when $\hat s < s_{\mathrm{ref}} / 2$, a threshold chosen on the tuning images and 40 clean synthetic
+LOL-v2 training pairs. It skips RTV for 6 of 115 LOL and 4 of 91 LOL-v2 real images (SSIM $-0.002$ and
+$-0.005$, not significant) and for 79 to 91\% of the clean inputs, where it lowers LPIPS by 0.013 to
+0.021 (Holm $p \le 0.005$), closing 39 to 68\% of the gap to plain MSRCR.
+
 \subsection{Cost}
 
 On a $600 \times 400$ image and one core, RTV takes 1.8 to 1.9 s with any of the single-scale variants
 (E and N only rescale the input or the weight), the rest of the pipeline 0.7 s and ABC 23.6 s of the
-26 s total. Without ABC, the pipeline with N and the noise-aware ratio takes 2.5 s and its first stage alone 2.2 s.
-Every method of our command-line tool reproduces the scores above exactly when run through the
-installed package (the first stage on all 421 test images of LOL, LOL-v2 and SICE Part~1, the other
-methods on a sample of each set).
+26 s total. Without ABC, the pipeline with N and the noise-aware ratio takes 2.5 s and its first stage alone 2.2 s
+(the switch: 0.3 s without RTV).
+Run through the installed package, every method of our command-line tool gives the scores above
+exactly (the first stage on all 421 test images of LOL, LOL-v2 and SICE Part~1, the others on a
+sample of each set).
 
 \section{Discussion and limitations}
 
@@ -298,10 +305,10 @@ fidelity.
 The results have limits. Our readings of the paper's unreported settings reproduce its statistics
 closely but not exactly. LOL and LOL-v2 real show indoor scenes from a few cameras, and most LOL-v2
 real scenes also appear in LOL. The SICE shots are downscaled JPEGs, so they test exposure more than
-noise, and Part~1 is the part of SICE on which Zero-DCE was trained. N, the noise-aware ratio and the
-clipped-window rule of the noise estimate were designed after we had seen test results, although their
-parameters were chosen on the tuning images only; SICE Part~2 is the test that no decision depended
-on. Finally, full-reference metrics favour the washed-out first stage, and a perceptual study would be
+noise, and Part~1 is the part of SICE on which Zero-DCE was trained. N, the noise-aware ratio, the
+clipped-window rule and the switch were designed after we had seen test results, although their
+parameters were chosen on tuning images only; SICE Part~2 is the test no decision before the switch
+depended on. Finally, full-reference metrics favour the washed-out first stage, and a perceptual study would be
 needed to settle the visual trade-off.
 
 \section{Conclusion}
