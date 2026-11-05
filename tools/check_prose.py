@@ -1,8 +1,8 @@
 """Flag stock phrases, dashes and filler in the write-ups.
 
-Scans the LaTeX sources of the report and the paper (and of the local walkthrough
-and workflow documents where they exist), the README,
-docs/ and notes/, and lists every match with its file and line. Code, commands,
+Scans the LaTeX sources of the report, the paper, the walkthrough and the
+workflow document where they exist (they are kept locally, not in git), the
+README, docs/ and notes/, and lists every match with its file and line. Code, commands,
 math, citations and verbatim blocks are skipped. Run it after editing prose:
 
     .venv/bin/python tools/check_prose.py            # every finding

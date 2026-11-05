@@ -51,7 +51,7 @@ out = enhance(load("photo.jpg"), method="sun2022")
 
 The methods, with their time for one 600 x 400 image (one process, M4 Pro) and their mean scores on
 the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was tuned or trained on
-(`report/tables/command.tex` has all five test sets):
+(Table 16 of `report/report.pdf` has all five test sets):
 
 | method | what it runs | s / image | LOL SSIM | LOL LPIPS | SICE Part 2 SSIM | SICE Part 2 LPIPS |
 |---|---|---|---|---|---|---|
@@ -147,7 +147,7 @@ All commands run from the repository root, in this order. Each writes tables and
 .venv/bin/python src/run_experiments.py --experiment report_tables
 .venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper and this README
 .venv/bin/python tools/check_prose.py        # stock phrases, dashes and filler in every write-up
-cd report && tectonic report.tex && tectonic paper.tex   # the two PDFs
+cd report && tectonic report.tex && tectonic paper.tex   # the two PDFs (the LaTeX sources are not in git)
 ```
 
 `--workers N` sets the number of processes (default: cores - 2). The stage ablation, exposure sweep
@@ -172,7 +172,7 @@ pyproject.toml           package metadata and the lowlight script
 tests/                   unittest checks against analytic cases, brute force and library references
 notes/                   reading notes on the papers
 docs/                    reproduction decisions, variant design and protocol, results
-report/                  LaTeX sources and PDFs of the report and the paper
+report/                  PDFs of the report and the paper, with their figures (LaTeX sources not in git)
 papers/                  downloaded PDFs (not in git)
 results/                 tables (.csv, .json) and figures; the stages' logs (.txt) stay out of git
 tools/                   dataset and weight downloads, check_claims.py, check_prose.py

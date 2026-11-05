@@ -3,6 +3,8 @@
 All numbers are read from the files under `results/` named in each section. Each stage also writes
 a log (`log*.txt`) and sometimes a text summary into its folder when it runs; those are not kept in
 git, and every number below is in a .csv or .json file or printed again by rerunning the stage named.
+The LaTeX tables named below (`report/tables/*.tex`) are written by the `report_tables` and
+`report_figures` stages and are not in git either; `report/report.pdf` shows them.
 Commands are in the README. Methods and protocol: `variants_and_protocol.md`. Reproduction choices:
 `reproduction_decisions.md`.
 
