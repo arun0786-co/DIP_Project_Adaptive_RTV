@@ -1,3 +1,0 @@
-eval15/1: median SSIM difference N - tuned (-0.0008); crop at row 228, col 17, 160 px
-v2real/00767: median SSIM difference N - tuned (-0.0019); crop at row 97, col 30, 160 px
-v2syn/r1915909et: median SSIM difference N - tuned (+0.0020); crop at row 73, col 108, 160 px

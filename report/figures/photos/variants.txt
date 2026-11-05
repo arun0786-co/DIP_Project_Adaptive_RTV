@@ -1,1 +1,0 @@
-eval15/778: crop at row 129, col 294, 160 px, where default and tuned differ most

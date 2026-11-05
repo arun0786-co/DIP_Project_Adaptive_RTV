@@ -1,3 +1,0 @@
-eval15/1 x1: mean intensity 0.098, median edge weight lambda' u w 234.4, horizontal variation kept by RTV(0.01, 3) 0.083
-eval15/1 x5: mean intensity 0.489, median edge weight lambda' u w 19.2, horizontal variation kept by RTV(0.01, 3) 0.231
-tune inputs, share of pixels with |grad| < 0.02: median 0.91, range 0.56 to 0.98
