@@ -621,6 +621,85 @@ def qualitative_tex(picks):
         print(f"  wrote report/tables/qual_{set_name}.tex ({image_id}, {why})")
 
 
+VARIANT_METHODS = ("default", "tuned", "A", "B", "C", "C0", "D", "none")
+VARIANT_NAMES = {"default": "paper's RTV (0.01, 3)", "tuned": "tuned fixed RTV (0.001, 0.5)",
+                 "A": "A (illumination-adaptive)", "B": "B (texture-adaptive)", "C": "C (multi-scale, confidence)",
+                 "C0": "C0 (multi-scale, equal weights)", "D": "D (B inside C)", "none": "no RTV"}
+
+
+def variants_pick():
+    """the eval15 image with the median SSIM gain of the tuned fixed RTV over the paper's setting
+    (ABC re-run, mean of five seeds), so the panels are typical."""
+    per = _per_image(read_csv(RESULTS / "evaluate" / "rerun_eval15.csv"), "SSIM")
+    images = sorted(per["tuned"])
+    diff = {i: per["tuned"][i] - per["default"][i] for i in images}
+    image_id = sorted(images, key=lambda i: diff[i])[len(images) // 2]
+    return image_id, f"median SSIM gain of the tuned fixed RTV over the paper's setting ({diff[image_id]:+.4f})"
+
+
+def photos_variants(image_id, size=160):
+    """crops of the variants of the proposal (A to D) and the two baselines at the place where the
+    paper's setting and the tuned fixed RTV differ most: the final outputs (ABC re-run, seed 0) and
+    each method's RTV output, brightened four times for display."""
+    from experiments.study import CACHE, _tag
+    tag = _tag(image_id)
+    low, high = load_pair(image_id)
+    outs = {m: _output(m, image_id) for m in VARIANT_METHODS}
+    i, j = _crop_box(outs["default"], outs["tuned"], size)
+
+    def save(img, name):
+        crop = np.asarray(img)[i:i + size, j:j + size]
+        _photo(np.asarray(Image.fromarray(crop).resize((2 * size, 2 * size), Image.NEAREST)), name)
+
+    bright = lambda x: np.clip(np.asarray(x, dtype=float) * 4, 0, 255).astype(np.uint8)
+    save(bright(low), f"variants_{tag}_input_x4.jpg")
+    save(high, f"variants_{tag}_reference.jpg")
+    for m in VARIANT_METHODS:
+        save(outs[m], f"variants_{tag}_{m}.jpg")
+        rtv_out = low if m == "none" else read_rgb(CACHE / "structure" / m / f"{tag}.png")
+        save(bright(rtv_out), f"variants_{tag}_{m}_rtv_x4.jpg")
+    note = f"{image_id}: crop at row {i}, col {j}, {size} px, where default and tuned differ most"
+    (OUT / "photos" / "variants.txt").write_text(note + "\n")
+    print(f"  wrote report/figures/photos/variants_{tag}_*.jpg ({note})")
+    return i, j
+
+
+def variants_tex(image_id, why, corner, size=160):
+    """report/tables/qual_variants.tex: the final outputs and the RTV outputs, two crops per row."""
+    tag = image_id.replace("/", "_")
+    rows = {r["method"]: r for r in read_csv(RESULTS / "evaluate" / "rerun_eval15.csv")
+            if r["image"] == image_id and r["seed"] == 0}
+
+    def label(m):
+        return f"{VARIANT_NAMES[m]}: SSIM {rows[m]['SSIM']:.4f}, LPIPS {rows[m]['LPIPS']:.4f}"
+
+    def pair(width, a, la, b, lb):
+        return f"\\photopair[{width}]{{\\figdir/photos/variants_{tag}_{a}.jpg}}{{{la}}}" \
+               f"{{\\figdir/photos/variants_{tag}_{b}.jpg}}{{{lb}}}"
+
+    texname = image_id.replace("_", "\\_")
+    where = (f"the {size} $\\times$ {size} pixel region of \\texttt{{{texname}}} (rows {corner[0]} to "
+             f"{corner[0] + size - 1}, columns {corner[1]} to {corner[1] + size - 1}) where the paper's setting and "
+             f"the tuned fixed RTV differ most, enlarged twice")
+    outputs = "\\\\[3pt]\n".join([
+        pair("0.21", "input_x4", "input, brightened four times for display", "reference", "normal-light reference"),
+        *[pair("0.21", a, label(a), b, label(b)) for a, b in (("default", "tuned"), ("A", "B"), ("C", "C0"),
+                                                              ("D", "none"))]])
+    rtv = "\\\\[3pt]\n".join(
+        pair("0.21", f"{a}_rtv_x4", f"RTV output: {VARIANT_NAMES[a]}", f"{b}_rtv_x4",
+             f"RTV output: {VARIANT_NAMES[b]}" if b != "none" else "no RTV: the input itself")
+        for a, b in (("default", "tuned"), ("A", "B"), ("C", "C0"), ("D", "none")))
+    text = (f"\\begin{{figure}}[tbp]\n\\centering\n{outputs}\n\\caption{{The variants of the proposal and the two "
+            f"baselines on {where}. Final outputs with ABC re-run (seed 0); the scores are for the whole image. "
+            f"The image is the one with the {why.split(' (')[0]} in \\texttt{{eval15}}.}}\n"
+            f"\\label{{fig:qual_variants}}\n\\end{{figure}}\n\n"
+            f"\\begin{{figure}}[tbp]\n\\centering\n{rtv}\n\\caption{{What the compensation layer of each method in "
+            f"Figure~\\ref{{fig:qual_variants}} starts from: the RTV output on the same region, brightened four "
+            f"times for display.}}\n\\label{{fig:qual_variants_rtv}}\n\\end{{figure}}\n")
+    (ROOT / "report" / "tables" / "qual_variants.tex").write_text(text)
+    print(f"  wrote report/tables/qual_variants.tex ({image_id}, {why})")
+
+
 def _selected():
     from experiments.exposure import selected_methods
     return selected_methods()
@@ -866,6 +945,9 @@ def run(workers):
     fig_reproduction()
     photos_pipeline_stages()
     fig_sensitivity()
+    if (RESULTS / "evaluate" / "rerun_eval15.csv").exists():
+        image_id, why = variants_pick()
+        variants_tex(image_id, why, photos_variants(image_id))
     fig_abc_landscape()
     fig_runtime()
     if (RESULTS / "rtv_exposure" / "per_image.csv").exists():

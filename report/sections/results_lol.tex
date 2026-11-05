@@ -23,6 +23,16 @@ weights (LPIPS +0.003,
 worse on 76 of 115 images; \texttt{results/explore\_reverse\_A}): a tune-set lead of 0.001 SSIM did
 not survive on new images.
 
+\paragraph{What the variants look like.} Figures~\ref{fig:qual_variants} and~\ref{fig:qual_variants_rtv}
+show the planned variants on one \texttt{eval15} image, the one with the median SSIM gain of the tuned
+fixed RTV over the paper's setting, at the place where those two outputs differ most. With the paper's
+setting the RTV output is a blur in which the rows of seats are gone, and the final output is softer;
+the tuned fixed RTV keeps the rows. A and B are hard to tell from the tuned fixed RTV. C, C0 and D blur
+the RTV output a little more, because they mix in a coarser scale, and their final outputs differ from
+the tuned one only in fine grain. Without RTV the dark seats at the top right carry the most colour
+noise. On the whole image the tuned fixed RTV and A to D are within 0.001 SSIM of each other, as in the
+tables.
+
 \paragraph{Exposure normalisation.} E0, which uses the RTV authors' default parameters on the
 normalised input and was not tuned on LOL at all, obtains almost the whole benefit of tuning: against
 the paper's setting it raises SSIM by 0.018 and 0.016 (better on 13 of 15 and 79 of 100 images) and
@@ -54,3 +64,5 @@ bootstrap interval; triangles mark images beyond the axis range. Up is better in
 paper's setting and ``no RTV'' are in Table~\ref{tab:lol_paired_rerun}.}
 \label{fig:paired}
 \end{figure}
+
+\input{tables/qual_variants.tex}
