@@ -13,6 +13,7 @@ levels, and the method table of the README; the report's tables are generated
 from results/ by src/experiments/report_tables.py."""
 
 import csv
+import json
 import re
 import statistics
 import sys
@@ -97,6 +98,8 @@ def seconds(method):
 
 def command_mean(method, split, key):
     """mean of a command method on a set, as report_tables.command_rows reads it."""
+    if method == "msrcr-auto":
+        return switch_mean(method, split, key)
     if split == "sice2":
         return mean("sice2/per_image.csv", key, method=method)
     sources = {"msrcr-n": [("stage_ablation/per_image.csv", {"method": "N", "stage": "MSRCR"})],
@@ -113,7 +116,38 @@ def command_mean(method, split, key):
     return statistics.mean(values)
 
 
+def switch_mean(method, split, key):
+    """fifth amendment: mean of msrcr-auto, msrcr-n, msrcr, lime or zero-dce on a test set (results/switch)."""
+    return float(one("switch/means.csv", set=split, method=method)[key])
+
+
+def switch_test(other, split, metric):
+    return one("switch/comparisons.csv", comparison=f"msrcr-auto - {other}", set=split, metric=metric)
+
+
+def switch_seconds(routed):
+    return float(one("switch/runtime.csv", routed=routed)["seconds"])
+
+
+def switch_skipped(split):
+    return len(rows("switch/per_image.csv", split=split, routed="msrcr"))
+
+
+def switch_gap():
+    """lowest and highest share of the msrcr-n to MSRCR gap that msrcr-auto closes on the clean sets."""
+    shares = []
+    for split in ("v2syn", "sice", "sice2"):
+        for key in ("SSIM", "LPIPS"):
+            auto, n, plain = (switch_mean(m, split, key) for m in ("msrcr-auto", "msrcr-n", "msrcr"))
+            if abs(plain - n) > 0.001:
+                shares.append((auto - n) / (plain - n))
+    return min(shares), max(shares)
+
+
 def readme_row(method):
+    if method == "msrcr-auto":
+        return " | ".join([f"{switch_seconds('msrcr-n'):.1f} / {switch_seconds('msrcr'):.1f}"]
+                          + [f"{command_mean(method, s, k):.3f}" for s in ("lol", "sice2") for k in ("SSIM", "LPIPS")])
     return " | ".join([f"{seconds(method):.1f}" if seconds(method) >= 0.1 else "< 0.1"]
                       + [f"{command_mean(method, s, k):.3f}" for s in ("lol", "sice2") for k in ("SSIM", "LPIPS")])
 
@@ -169,7 +203,8 @@ def claims():
         (abstract, "noise-aware ratio against ABC on clean images", f"within {short:.3f} SSIM of ABC"),
         (abstract, "N against the tuned fixed lambda, LPIPS on SICE Part 2",
          f"{u(float(n_tuned['mean_diff']))} on the held-out Part~2"),
-        (abstract, "time of the default", f"takes {seconds('msrcr-n'):.1f} s per image"),
+        (abstract, "time of the default (msrcr-auto)",
+         f"takes {switch_seconds('msrcr-n'):.1f} s per image ({switch_seconds('msrcr'):.1f} s without RTV)"),
         (paper, "N against the tuned fixed lambda, LPIPS on LOL", f"{tex(-lo)} to {tex(-hi)}"),
         (paper, "N against the tuned fixed lambda, LPIPS on synthetic LOL-v2", f"{tex(v2syn)} on synthetic LOL-v2"),
         (paper, "N against the tuned fixed lambda, LPIPS on SICE Part 1", f"{tex(sice)} on SICE"),
@@ -220,9 +255,45 @@ def claims():
          f"{-float(n_e['LPIPS']['mean_diff']):.3f} better than with E (on "
          f"{round(100 * float(n_tuned['wins']) / 767)} and {round(100 * float(n_e['LPIPS']['wins']) / 767)}\\% of the photos)"),
     ]
-    for method in ("msrcr-n", "pipeline-n", "sun2022", "sun2022-tuned", "he", "msrcr", "lime", "zero-dce"):
+    for method in ("msrcr-auto", "msrcr-n", "pipeline-n", "sun2022", "sun2022-tuned", "he", "msrcr", "lime",
+                   "zero-dce"):
         out.append(("README.md", f"README table row of {method}", readme_row(method)))
+    out += switch_claims(abstract, paper, noise_section, walk)
     return out
+
+
+def switch_claims(abstract, paper, noise_section, walk):
+    """the fifth amendment's numbers in the abstract, the report, the paper, the walkthrough and the README."""
+    clean = [abs(float(switch_test("msrcr-n", k, "LPIPS")["mean_diff"])) for k in ("v2syn", "sice", "sice2")]
+    noisy = max(abs(float(switch_test("msrcr-n", k, "SSIM")["mean_diff"])) for k in ("lol", "v2real"))
+    lo, hi = switch_gap()
+    gap = f"{round(100 * lo)} to {round(100 * hi)}\\% of the gap"
+    sel = json.loads((RES / "switch" / "selected.json").read_text())
+    share = {k: round(100 * switch_skipped(k) / len(rows("switch/per_image.csv", split=k)))
+             for k in ("v2syn", "sice", "sice2")}
+    return [
+        (abstract, "the switch on clean and noisy test sets",
+         f"lowers LPIPS by {min(clean):.3f} to {max(clean):.3f} on the clean test sets and costs at most "
+         f"{noisy:.3f} SSIM on the noisy ones"),
+        (noise_section, "the switch's threshold and tune SSIM",
+         f"$\\tau = s_\\mathrm{{ref}} / 2 = {sel['tau']:.4f}$: {sel['tune']['msrcr-auto']['SSIM']:.3f}, against "
+         f"{sel['tune']['msrcr-n']['SSIM']:.3f}"),
+        (noise_section, "images the switch sends to MSRCR on the noisy sets",
+         f"sends {switch_skipped('lol')} of 115 LOL-v1 and {switch_skipped('v2real')} of 91 LOL-v2 real images to MSRCR"),
+        (noise_section, "the switch's LPIPS gains on the clean sets",
+         f"lowers LPIPS by {clean[0]:.3f}, {clean[1]:.3f} and {clean[2]:.3f}"),
+        (noise_section, "share of the gap to MSRCR", gap),
+        ("report/sections/conclusion_body.tex", "share of the gap to MSRCR", gap),
+        (paper, "share of the gap to MSRCR", gap),
+        (paper, "share of clean inputs that skip RTV",
+         f"for {min(share.values())} to {max(share.values())}\\% of the clean inputs, where it lowers LPIPS by "
+         f"{min(clean):.3f} to {max(clean):.3f}"),
+        (walk, "the default on LOL and LOL-v2 real",
+         f"SSIM {switch_mean('msrcr-auto', 'lol', 'SSIM'):.3f} on the LOL test photos and "
+         f"{switch_mean('msrcr-auto', 'v2real', 'SSIM'):.3f} on LOL-v2 real"),
+        (walk, "share of the gap to MSRCR", f"{round(100 * lo)} to {round(100 * hi)}\\% of the gap"),
+        ("README.md", "share of the gap to MSRCR", f"{round(100 * lo)} to {round(100 * hi)}% of the gap"),
+    ]
 
 
 def main():
