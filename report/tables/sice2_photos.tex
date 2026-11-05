@@ -1,8 +1,8 @@
 \begin{figure}[tbp]
 \centering
 \photopair[0.40]{\figdir/photos/sice2_204_1_input.jpg}{input (mean 0.241)}{\figdir/photos/sice2_204_1_reference.jpg}{reference}\\[3pt]
-\photopair[0.40]{\figdir/photos/sice2_204_1_msrcr-n.jpg}{first stage with N (default): SSIM 0.397, LPIPS 0.475}{\figdir/photos/sice2_204_1_zero-dce.jpg}{Zero-DCE: SSIM 0.423, LPIPS 0.273}\\[3pt]
+\photopair[0.40]{\figdir/photos/sice2_204_1_msrcr-n.jpg}{first stage with N (\texttt{msrcr-n}): SSIM 0.397, LPIPS 0.475}{\figdir/photos/sice2_204_1_zero-dce.jpg}{Zero-DCE: SSIM 0.423, LPIPS 0.273}\\[3pt]
 \photopair[0.40]{\figdir/photos/sice2_204_1_pipeline-n.jpg}{pipeline with N, noise-aware $t$: SSIM 0.421, LPIPS 0.457}{\figdir/photos/sice2_204_1_sun2022.jpg}{paper's pipeline (ABC): SSIM 0.390, LPIPS 0.548}
-\caption{SICE Part 2, shot \texttt{sice2/204/1}: the shot with the median SSIM difference between the command's default and Zero-DCE (−0.026), so the panels are typical.}
+\caption{SICE Part 2, shot \texttt{sice2/204/1}: the shot with the median SSIM difference between the first stage with N and Zero-DCE (−0.026), so the panels are typical.}
 \label{fig:sice2_photos}
 \end{figure}

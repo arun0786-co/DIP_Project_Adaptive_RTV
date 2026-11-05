@@ -1,20 +1,20 @@
 \begin{figure}[tbp]
 \centering
-\photopair[0.21]{\figdir/photos/variants_eval15_778_input_x4.jpg}{input, brightened four times for display}{\figdir/photos/variants_eval15_778_reference.jpg}{normal-light reference}\\[3pt]
-\photopair[0.21]{\figdir/photos/variants_eval15_778_default.jpg}{paper's RTV (0.01, 3): SSIM 0.5401, LPIPS 0.3342}{\figdir/photos/variants_eval15_778_tuned.jpg}{tuned fixed RTV (0.001, 0.5): SSIM 0.5502, LPIPS 0.3145}\\[3pt]
-\photopair[0.21]{\figdir/photos/variants_eval15_778_A.jpg}{A (illumination-adaptive): SSIM 0.5504, LPIPS 0.3140}{\figdir/photos/variants_eval15_778_B.jpg}{B (texture-adaptive): SSIM 0.5501, LPIPS 0.3159}\\[3pt]
-\photopair[0.21]{\figdir/photos/variants_eval15_778_C.jpg}{C (multi-scale, confidence): SSIM 0.5497, LPIPS 0.3138}{\figdir/photos/variants_eval15_778_C0.jpg}{C0 (multi-scale, equal weights): SSIM 0.5508, LPIPS 0.3103}\\[3pt]
-\photopair[0.21]{\figdir/photos/variants_eval15_778_D.jpg}{D (B inside C): SSIM 0.5497, LPIPS 0.3143}{\figdir/photos/variants_eval15_778_none.jpg}{no RTV: SSIM 0.5241, LPIPS 0.3261}
-\caption{The variants of the proposal and the two baselines on the 160 $\times$ 160 pixel region of \texttt{eval15/778} (rows 129 to 288, columns 294 to 453) where the paper's setting and the tuned fixed RTV differ most, enlarged twice. Final outputs with ABC re-run (seed 0); the scores are for the whole image. The image is the one with the median SSIM gain of the tuned fixed RTV over the paper's setting in \texttt{eval15}.}
+\photopair[0.20]{\figdir/photos/variants_eval15_778_default.jpg}{paper: 0.5401 / 0.3342}{\figdir/photos/variants_eval15_778_tuned.jpg}{tuned: 0.5502 / 0.3145}\\[3pt]
+\photopair[0.20]{\figdir/photos/variants_eval15_778_A.jpg}{A: 0.5504 / 0.3140}{\figdir/photos/variants_eval15_778_B.jpg}{B: 0.5501 / 0.3159}\\[3pt]
+\photopair[0.20]{\figdir/photos/variants_eval15_778_C.jpg}{C: 0.5497 / 0.3138}{\figdir/photos/variants_eval15_778_C0.jpg}{C0: 0.5508 / 0.3103}\\[3pt]
+\photopair[0.20]{\figdir/photos/variants_eval15_778_D.jpg}{D: 0.5497 / 0.3143}{\figdir/photos/variants_eval15_778_none.jpg}{no RTV: 0.5241 / 0.3261}
+\caption{The variants of the proposal and the two baselines on the 160 $\times$ 160 pixel region of \texttt{eval15/778} (rows 129 to 288, columns 294 to 453) where the paper's setting and the tuned fixed RTV differ most, enlarged twice. Final outputs with ABC re-run (seed 0); labels give SSIM / LPIPS of the whole image. The image is the one with the median SSIM gain of the tuned fixed RTV over the paper's setting in \texttt{eval15}. A: illumination-adaptive $\lambda$; B: texture-adaptive $\lambda$; C: three scales fused by edge confidence; C0: the same with equal weights; D: B inside C. All build on the tuned fixed RTV (tuned, 0.001, 0.5); paper: the paper's RTV setting (0.01, 3).}
 \label{fig:qual_variants}
 \end{figure}
 
 \begin{figure}[tbp]
 \centering
-\photopair[0.21]{\figdir/photos/variants_eval15_778_default_rtv_x4.jpg}{RTV output: paper's RTV (0.01, 3)}{\figdir/photos/variants_eval15_778_tuned_rtv_x4.jpg}{RTV output: tuned fixed RTV (0.001, 0.5)}\\[3pt]
-\photopair[0.21]{\figdir/photos/variants_eval15_778_A_rtv_x4.jpg}{RTV output: A (illumination-adaptive)}{\figdir/photos/variants_eval15_778_B_rtv_x4.jpg}{RTV output: B (texture-adaptive)}\\[3pt]
-\photopair[0.21]{\figdir/photos/variants_eval15_778_C_rtv_x4.jpg}{RTV output: C (multi-scale, confidence)}{\figdir/photos/variants_eval15_778_C0_rtv_x4.jpg}{RTV output: C0 (multi-scale, equal weights)}\\[3pt]
-\photopair[0.21]{\figdir/photos/variants_eval15_778_D_rtv_x4.jpg}{RTV output: D (B inside C)}{\figdir/photos/variants_eval15_778_none_rtv_x4.jpg}{no RTV: the input itself}
-\caption{What the compensation layer of each method in Figure~\ref{fig:qual_variants} starts from: the RTV output on the same region, brightened four times for display.}
+\photopair[0.20]{\figdir/photos/variants_eval15_778_input_x4.jpg}{input, brightened}{\figdir/photos/variants_eval15_778_reference.jpg}{normal-light reference}\\[3pt]
+\photopair[0.20]{\figdir/photos/variants_eval15_778_default_rtv_x4.jpg}{RTV output: paper}{\figdir/photos/variants_eval15_778_tuned_rtv_x4.jpg}{RTV output: tuned}\\[3pt]
+\photopair[0.20]{\figdir/photos/variants_eval15_778_A_rtv_x4.jpg}{RTV output: A}{\figdir/photos/variants_eval15_778_B_rtv_x4.jpg}{RTV output: B}\\[3pt]
+\photopair[0.20]{\figdir/photos/variants_eval15_778_C_rtv_x4.jpg}{RTV output: C}{\figdir/photos/variants_eval15_778_C0_rtv_x4.jpg}{RTV output: C0}\\[3pt]
+\photopair[0.20]{\figdir/photos/variants_eval15_778_D_rtv_x4.jpg}{RTV output: D}{\figdir/photos/variants_eval15_778_none_rtv_x4.jpg}{no RTV: the input}
+\caption{The input and the reference on the region of Figure~\ref{fig:qual_variants}, and what the compensation layer of each method starts from: its RTV output. The input and the RTV outputs are brightened four times for display.}
 \label{fig:qual_variants_rtv}
 \end{figure}

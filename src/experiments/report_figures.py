@@ -664,38 +664,47 @@ def photos_variants(image_id, size=160):
     return i, j
 
 
+VARIANT_SHORT = {"default": "paper", "tuned": "tuned", "A": "A", "B": "B", "C": "C", "C0": "C0", "D": "D",
+                 "none": "no RTV"}
+
+
 def variants_tex(image_id, why, corner, size=160):
-    """report/tables/qual_variants.tex: the final outputs and the RTV outputs, two crops per row."""
+    """report/tables/qual_variants.tex: the final outputs, then the input, the reference and the RTV
+    outputs, two crops per row with short labels (the captions name the variants)."""
     tag = image_id.replace("/", "_")
     rows = {r["method"]: r for r in read_csv(RESULTS / "evaluate" / "rerun_eval15.csv")
             if r["image"] == image_id and r["seed"] == 0}
 
     def label(m):
-        return f"{VARIANT_NAMES[m]}: SSIM {rows[m]['SSIM']:.4f}, LPIPS {rows[m]['LPIPS']:.4f}"
+        return f"{VARIANT_SHORT[m]}: {rows[m]['SSIM']:.4f} / {rows[m]['LPIPS']:.4f}"
 
-    def pair(width, a, la, b, lb):
+    def pair(a, la, b, lb, width="0.20"):
         return f"\\photopair[{width}]{{\\figdir/photos/variants_{tag}_{a}.jpg}}{{{la}}}" \
                f"{{\\figdir/photos/variants_{tag}_{b}.jpg}}{{{lb}}}"
 
     texname = image_id.replace("_", "\\_")
+    names = ("A: illumination-adaptive $\\lambda$; B: texture-adaptive $\\lambda$; C: three scales fused by edge "
+             "confidence; C0: the same with equal weights; D: B inside C. All build on the tuned fixed RTV "
+             "(tuned, 0.001, 0.5); paper: the paper's RTV setting (0.01, 3)")
     where = (f"the {size} $\\times$ {size} pixel region of \\texttt{{{texname}}} (rows {corner[0]} to "
              f"{corner[0] + size - 1}, columns {corner[1]} to {corner[1] + size - 1}) where the paper's setting and "
              f"the tuned fixed RTV differ most, enlarged twice")
-    outputs = "\\\\[3pt]\n".join([
-        pair("0.21", "input_x4", "input, brightened four times for display", "reference", "normal-light reference"),
-        *[pair("0.21", a, label(a), b, label(b)) for a, b in (("default", "tuned"), ("A", "B"), ("C", "C0"),
-                                                              ("D", "none"))]])
+    pairs = (("default", "tuned"), ("A", "B"), ("C", "C0"), ("D", "none"))
+    outputs = "\\\\[3pt]\n".join(pair(a, label(a), b, label(b)) for a, b in pairs)
     rtv = "\\\\[3pt]\n".join(
-        pair("0.21", f"{a}_rtv_x4", f"RTV output: {VARIANT_NAMES[a]}", f"{b}_rtv_x4",
-             f"RTV output: {VARIANT_NAMES[b]}" if b != "none" else "no RTV: the input itself")
-        for a, b in (("default", "tuned"), ("A", "B"), ("C", "C0"), ("D", "none")))
-    text = (f"\\begin{{figure}}[tbp]\n\\centering\n{outputs}\n\\caption{{The variants of the proposal and the two "
-            f"baselines on {where}. Final outputs with ABC re-run (seed 0); the scores are for the whole image. "
-            f"The image is the one with the {why.split(' (')[0]} in \\texttt{{eval15}}.}}\n"
+        [pair("input_x4", "input, brightened", "reference", "normal-light reference")]
+        + [pair(f"{a}_rtv_x4", f"RTV output: {VARIANT_SHORT[a]}", f"{b}_rtv_x4",
+                f"RTV output: {VARIANT_SHORT[b]}" if b != "none" else "no RTV: the input")
+           for a, b in pairs])
+    text = (f"\\begin{{figure}}[tbp]\n\\centering\n{outputs}\n\\caption{{The variants of the proposal and the "
+            f"two baselines on {where}. Final outputs with ABC re-run (seed 0); labels give SSIM / LPIPS of the whole "
+            f"image. "
+            f"The image is the one with the {why.split(' (')[0]} in \\texttt{{eval15}}. {names}.}}\n"
             f"\\label{{fig:qual_variants}}\n\\end{{figure}}\n\n"
-            f"\\begin{{figure}}[tbp]\n\\centering\n{rtv}\n\\caption{{What the compensation layer of each method in "
-            f"Figure~\\ref{{fig:qual_variants}} starts from: the RTV output on the same region, brightened four "
-            f"times for display.}}\n\\label{{fig:qual_variants_rtv}}\n\\end{{figure}}\n")
+            f"\\begin{{figure}}[tbp]\n\\centering\n{rtv}\n\\caption{{The input and the reference on the region "
+            f"of Figure~\\ref{{fig:qual_variants}}, and what the compensation layer of each method starts from: "
+            f"its RTV output. The input and the RTV outputs are brightened four times for display.}}\n"
+            f"\\label{{fig:qual_variants_rtv}}\n\\end{{figure}}\n")
     (ROOT / "report" / "tables" / "qual_variants.tex").write_text(text)
     print(f"  wrote report/tables/qual_variants.tex ({image_id}, {why})")
 
@@ -795,7 +804,7 @@ def photos_sice():
 
 SICE2_SERIES = [("sun2022", "paper's pipeline (ABC)", "#9a9a9a", "--", "s"),
                 ("pipeline N (ABC)", "pipeline with N (ABC)", ACCENT, "-", "o"),
-                ("msrcr-n", "first stage with N (default)", "#0d3a6e", "-.", "v"),
+                ("msrcr-n", "first stage with N (msrcr-n)", "#0d3a6e", "-.", "v"),
                 ("msrcr", "MSRCR", INK, "-", "D"),
                 ("lime", "LIME", "#5e5e5e", "--", "x"),
                 ("zero-dce", "Zero-DCE", "#5e5e5e", ":", "^")]
@@ -847,7 +856,7 @@ def photos_sice2():
 
     pairs = [(f"{tag}_input.jpg", f"input (mean {by[(pick, 'msrcr-n')]['brightness']:.3f})",
               f"{tag}_reference.jpg", "reference"),
-             (f"{tag}_msrcr-n.jpg", lab("msrcr-n", "first stage with N (default)"),
+             (f"{tag}_msrcr-n.jpg", lab("msrcr-n", "first stage with N (\\texttt{msrcr-n})"),
               f"{tag}_zero-dce.jpg", lab("zero-dce", "Zero-DCE")),
              (f"{tag}_pipeline-n.jpg", lab("pipeline-n", "pipeline with N, noise-aware $t$"),
               f"{tag}_sun2022.jpg", lab("sun2022", "paper's pipeline (ABC)"))]
@@ -856,7 +865,7 @@ def photos_sice2():
     name = pick.replace("_", "\\_")
     d = f"{diff[pick]:+.3f}".replace("-", "\u2212")
     tex = (f"\\begin{{figure}}[tbp]\n\\centering\n{body}\n\\caption{{SICE Part 2, shot \\texttt{{{name}}}: the "
-           f"shot with the median SSIM difference between the command's default and Zero-DCE "
+           f"shot with the median SSIM difference between the first stage with N and Zero-DCE "
            f"({d}), so the panels are typical.}}\n\\label{{fig:sice2_photos}}\n\\end{{figure}}\n")
     (ROOT / "report" / "tables" / "sice2_photos.tex").write_text(tex)
     print(f"  wrote report/tables/sice2_photos.tex ({pick})")
@@ -940,8 +949,28 @@ def console_image(text, name, width_chars=100):
     print(f"  wrote report/figures/console/{name}")
 
 
+def console_tests():
+    """console/tests.png: the unit tests run verbosely, one line per test (file, test, result)."""
+    import re
+    import subprocess
+    import sys
+    cmd = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"]
+    out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True).stderr
+    lines = ["$ .venv/bin/python -m unittest discover -s tests -v"]
+    tests = []
+    for line in out.splitlines():
+        m = re.match(r"(\w+) \((\w+)\.(\w+)\.\w+\)(?: \.\.\.)? (.+)$", line)
+        if m:
+            tests.append((m.group(2), f"{m.group(3)}.{m.group(1)}", m.group(4)))
+    lines += [f"{module:<21}{name:<76}{result}" for module, name, result in sorted(tests)]
+    tail = out[out.index("-" * 20):].strip().splitlines()
+    lines += [""] + [tail[0][:70]] + tail[1:]
+    console_image("\n".join(lines), "tests.png", width_chars=100)
+
+
 def run(workers):
     print("report figures:")
+    console_tests()
     fig_reproduction()
     photos_pipeline_stages()
     fig_sensitivity()
