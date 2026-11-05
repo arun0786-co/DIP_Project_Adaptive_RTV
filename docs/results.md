@@ -784,9 +784,10 @@ Means (767 shots; ABC with seed 0):
 `results/final/` (selected.json, per_image.csv, agreement.csv, log.txt), table
 `report/tables/command.tex`.
 
-- Default: msrcr-n (tune SSIM 0.7550 against 0.6444 for pipeline-n), chosen by the rule in
-  `variants_and_protocol.md` ("default method of the `lowlight` command"), which was set after the stage
-  ablation, so it is not blind to test results.
+- Default until the fifth amendment: msrcr-n (tune SSIM 0.7550 against 0.6444 for pipeline-n), chosen
+  by the rule in `variants_and_protocol.md` ("default method of the `lowlight` command"), which was set
+  after the stage ablation, so it is not blind to test results. "The default" in this section means
+  msrcr-n; since section 24 the default is msrcr-auto.
 - Agreement: the default run through `lowlight.api` on all 421 test images of LOL, LOL-v2 and SICE Part
   1 gives the experiments' SSIM exactly (largest difference 0); every other method was checked on five
   images of each set (two for sun2022 and sun2022-tuned, which run ABC), also with difference 0. On SICE
@@ -798,3 +799,50 @@ Means (767 shots; ABC with seed 0):
   Zero-DCE's 150 to 226.
 - Time per 400 x 600 image (section 7): msrcr-n 2.2 s, pipeline-n 2.5 s, sun2022 and sun2022-tuned 26 s,
   the reference methods under 0.5 s.
+
+## 24. whether to smooth at all: the noise switch (fifth amendment)
+
+`results/switch/` (selected.json, tune_grid.csv, tune_per_image.csv, per_image.csv, means.csv,
+comparisons.csv, runtime.csv, log_tune.txt, log.txt, log_runtime.txt), table `report/tables/switch.tex`.
+Protocol: fifth amendment in `variants_and_protocol.md`, committed before the clean tune images were
+downloaded. The idea came from the test results of sections 20, 22 and 23 (plain MSRCR has a lower LPIPS
+than msrcr-n on every clean set and a higher SSIM on two of them), so every test below is a post-hoc check on test sets already seen.
+
+- msrcr-auto: MSRCR of the input when the noise of the exposure-normalised input is below tau,
+  msrcr-n otherwise (and when the estimate is undefined).
+- Mixed tune set: the 40 LOL tune images and 40 LOL-v2 synthetic training pairs (seed 2026 of the 900;
+  `tools/download_lolv2_test.py --tune`, 17 MB). No training name occurs in the synthetic test set, and no
+  chosen reference matches a test reference (thumbnail correlation below 0.95, `tests/test_data.py`).
+  Noise of the clean pairs: median 0.0046, maximum 0.0172; of the LOL tune images: minimum 0.0050, only
+  one below 0.015.
+- Selection (grid {0} and s_ref 2^(k/4), k = -16..4): mean SSIM peaks at tau = s_ref / 2 = 0.01541 (0.7911,
+  one grid value; msrcr-n 0.7839 at tau = 0; LPIPS 0.2701 against 0.2771). There 39 of the 40 clean pairs
+  and 2 of the 40 LOL tune images skip RTV. Default rule on the mixed tune set: msrcr-auto 0.7911,
+  msrcr-n 0.7839, pipeline-n 0.6962, so msrcr-auto is the default.
+- Agreement: msrcr-auto run through `lowlight.api` on all 1,188 test images equals the stored output of
+  the method each image was routed to (largest SSIM difference 0).
+
+Means and the paired difference msrcr-auto - msrcr-n (images better/worse; Holm over the five sets):
+
+| set | n | skipped | msrcr-n SSIM / LPIPS | msrcr-auto SSIM / LPIPS | MSRCR SSIM / LPIPS | SSIM diff | LPIPS diff |
+|---|---|---|---|---|---|---|---|
+| LOL-v1 test | 115 | 6 | 0.7530 / 0.3238 | 0.7507 / 0.3250 | 0.5691 / 0.4612 | -0.0023 (0/6), p 0.06 | +0.0013 (1/5), p 0.13 |
+| LOL-v2 real | 91 | 4 | 0.7195 / 0.3386 | 0.7148 / 0.3415 | 0.5771 / 0.3799 | -0.0047 (0/4), p 0.13 | +0.0030 (0/4), p 0.13 |
+| LOL-v2 synthetic | 100 | 85 | 0.7535 / 0.2867 | 0.7760 / 0.2662 | 0.7992 / 0.2426 | +0.0225 (75/10), p 6e-13 | -0.0205 (74/11), p 3e-12 |
+| SICE Part 1 | 115 | 105 | 0.7187 / 0.2910 | 0.7269 / 0.2775 | 0.7346 / 0.2711 | +0.0082 (60/45), p 0.054 | -0.0135 (63/42), p 0.005 |
+| SICE Part 2 | 767 | 609 | 0.6050 / 0.3388 | 0.6052 / 0.3258 | 0.6047 / 0.3059 | +0.0002 (228/381), p 0.005 | -0.0129 (445/164), p 7e-38 |
+
+- Noisy sets: the 6 LOL-v1 and 4 LOL-v2 real images that skip RTV (noise 0.0023 to 0.0151) are all worse
+  by SSIM than with RTV; the means fall by 0.002 and 0.005 SSIM, not significant after Holm.
+- Clean sets: LPIPS falls by 0.021, 0.013 and 0.013. SSIM rises by 0.023 on synthetic LOL-v2; on SICE Part
+  1 the gain (0.008) is not significant, and on Part 2 the mean is unchanged while more shots are worse
+  (381 against 228; rank-biserial -0.15, so the significant Wilcoxon test points to a loss).
+- Share of the msrcr-n to MSRCR gap closed: synthetic LOL-v2 49% (SSIM) and 47% (LPIPS), SICE Part 1 51%
+  and 68%, SICE Part 2 39% (LPIPS; no SSIM gap). Against MSRCR of the input, msrcr-auto is worse on every
+  clean image that keeps RTV by SSIM on synthetic LOL-v2 (15 of 15) and by LPIPS on SICE Part 2 (155 of
+  158). Those images have noise 0.015 to 0.067, inside the range of the LOL images (0.002 to 0.091): the
+  estimate separates the collections better than it separates images.
+- Against the other methods on SICE Part 2: LIME 0.620 / 0.194, Zero-DCE 0.640 / 0.189, msrcr-auto
+  0.605 / 0.326.
+- Time (`switch_runtime`, one process, 600 x 400): 2.10 s on eval15/22 (keeps RTV), 0.34 s on eval15/1
+  (skips RTV; its noise 0.0151 is just below tau).
