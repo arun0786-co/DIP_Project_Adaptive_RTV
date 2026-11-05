@@ -19,9 +19,11 @@ stage, MSRCR of the RTV output, is closer to the reference than its final output
 SSIM on every test set and by LPIPS on all but SICE Part~2, and the later stages, which the paper's
 statistics reward, cost 0.03 to 0.24 SSIM. Fourth, the ABC search, 90\% of the run time, can be
 replaced by a fusion ratio set from the same noise estimate, which raises SSIM by 0.09 to 0.13 on real
-low-light images and stays within 0.015 SSIM of ABC on clean ones. We release the code as a command-line tool. Its default, the first stage with N, chosen
-on the tuning images, takes 2.2 s per image and has the highest SSIM of the eight methods it offers on
-the noisy real captures of LOL, but a high lightness-order error and a washed-out look; on the clean,
-held-out shots of SICE Part~2, Zero-DCE, a learned method, is better by SSIM, LPIPS and lightness
-order.
+low-light images and stays within 0.015 SSIM of ABC on clean ones. We release the code as a command-line tool. Its default runs the first stage with N, or MSRCR alone
+when the noise estimate is below a threshold chosen on tuning images that include clean ones; skipping
+RTV this way lowers LPIPS by 0.013 to 0.021 on the clean test sets and costs at most 0.005 SSIM on the
+noisy ones. The default takes 2.1 s per image (0.3 s without RTV) and, on the noisy real captures of
+LOL and LOL-v2, has a higher SSIM than every reference method and every version of the full pipeline,
+but a high lightness-order error and a washed-out look; on the clean, held-out shots of SICE Part~2,
+Zero-DCE, a learned method, is better by SSIM, LPIPS and lightness order.
 \end{abstract}

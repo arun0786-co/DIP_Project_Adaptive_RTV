@@ -9,7 +9,9 @@ only. This section measures the noise directly, uses it to set RTV's strength (v
 fusion ratio, and tests both on two parts of a dataset with several real exposures of every scene. N
 and the noise-aware ratio were designed after we had seen these test results, so they are not a blind
 test of the idea; their parameters were chosen on the tune set only, and the new data were used for no
-decision (third and fourth amendments in \texttt{docs/variants\_and\_protocol.md}).
+decision (third and fourth amendments in \texttt{docs/variants\_and\_protocol.md}). The last test, a
+switch that skips RTV on clean inputs, was also designed after seeing test results; its threshold was
+chosen on a tune set extended with clean images (fifth amendment).
 
 \subsection{A noise estimate}
 
@@ -197,13 +199,13 @@ the darker shot (Table~\ref{tab:sice2_drop}).}
 \label{fig:sice2}
 \end{figure}
 
-\paragraph{The command's default against the reference methods.} On these held-out shots Zero-DCE is
+\paragraph{The first stage with N against the reference methods.} On these held-out shots Zero-DCE is
 the best method we ran (Table~\ref{tab:sice2}): SSIM 0.640, LPIPS 0.189 and LOE 226, against 0.605, 0.339
-and 438 for the command's default, the first stage with N. In the pre-registered paired test the
-default is worse than Zero-DCE by 0.035 SSIM (on 529 of 767 shots), 0.150 LPIPS (on 755) and 212 LOE
-(Holm $p < 10^{-35}$ for each). LIME is second (SSIM 0.620, LPIPS 0.194) and also better than the default
-on both. Plain MSRCR without any smoothing has the same mean SSIM as the default (0.605; the default is
-better on 497 shots, worse on 270) and a lower LPIPS (0.306). The default's lead on LOL therefore does
+and 438 for the first stage with N, \texttt{msrcr-n}, the command's default until the fifth amendment
+(Section~\ref{sec:res-switch}). In the pre-registered paired test \texttt{msrcr-n} is worse than Zero-DCE by 0.035 SSIM (on 529 of 767 shots), 0.150 LPIPS (on 755) and 212 LOE
+(Holm $p < 10^{-35}$ for each). LIME is second (SSIM 0.620, LPIPS 0.194) and also better than \texttt{msrcr-n}
+on both. Plain MSRCR without any smoothing has the same mean SSIM as \texttt{msrcr-n} (0.605; \texttt{msrcr-n} is
+better on 497 shots, worse on 270) and a lower LPIPS (0.306). The lead of \texttt{msrcr-n} on LOL therefore does
 not carry over. The Part~2 shots are clean (median $\hat s$ 0.0083) and, as on synthetic LOL-v2, RTV's
 smoothing removes detail there; with the tuned fixed RTV or with E the first stage is worse still (SSIM
 0.557), so N's reduced smoothing goes in the right direction but not far enough. Zero-DCE's LPIPS lead on
@@ -212,8 +214,8 @@ Part~1 selection (median mean $\max(R, G, B)$ 0.211 against 0.140), because Zero
 shot darker than the middle exposure, including the one just below it. Across the 767 shots every method
 has a higher SSIM on the darker quarters (Figure~\ref{fig:sice2}), but that compares different scenes:
 within a sequence most methods score lower on the darker shot (below). On the darkest quarter (median
-0.095, close to LOL's exposure) the default is still behind: LIME has SSIM 0.771 and LPIPS 0.157, MSRCR
-0.750 and 0.227, Zero-DCE 0.748 and 0.152, and the default 0.731 and 0.269.
+0.095, close to LOL's exposure) \texttt{msrcr-n} is still behind: LIME has SSIM 0.771 and LPIPS 0.157, MSRCR
+0.750 and 0.227, Zero-DCE 0.748 and 0.152, and \texttt{msrcr-n} 0.731 and 0.269.
 
 \paragraph{The pipelines.} With ABC, N is again the best of the four RTV settings: against the tuned
 fixed RTV it raises SSIM by 0.006 (better on 477 of 767 shots) and lowers LPIPS by 0.021 (better on 614),
@@ -227,15 +229,15 @@ $p = 4 \times 10^{-6}$). Part~2 is the only test set on which the full pipeline 
 pipeline is far behind Zero-DCE and LIME.
 
 \paragraph{The clipped-window rule on held-out data.} The rule moves the estimate by more than 1\% for
-122 shots. The default's scores are almost unchanged, but the change is consistently against the rule:
+122 shots. The scores of \texttt{msrcr-n} are almost unchanged, but the change is consistently against the rule:
 LPIPS rises by 0.0005 (worse on 212 shots, better on 15) and SSIM falls by less than $10^{-4}$, as on
 synthetic LOL-v2. The rule prevents the failure on mostly black images and costs a negligible amount
 elsewhere.
 
 \paragraph{Exposure within a sequence.} From the brightest to the darkest selected shot of a sequence
 (229 sequences, a median exposure ratio of 2.34), Zero-DCE loses 0.076 SSIM, HE 0.030, LIME 0.023 and
-the RTV pipelines 0.011 to 0.020, while MSRCR and the default gain SSIM (0.021 and 0.009); by LPIPS the
-default loses 0.004 and MSRCR gains 0.010 (Table~\ref{tab:sice2_drop}). The two MSRCR-based outputs
+the RTV pipelines 0.011 to 0.020, while MSRCR and \texttt{msrcr-n} gain SSIM (0.021 and 0.009); by LPIPS
+\texttt{msrcr-n} loses 0.004 and MSRCR gains 0.010 (Table~\ref{tab:sice2_drop}). The two MSRCR-based outputs
 are the only ones whose SSIM does not fall on the darker shot. Among the pipelines E loses the least
 (0.011 SSIM and 0.015 LPIPS against 0.019 and 0.038 for the tuned fixed RTV; on Part~1 it also had the
 smallest LPIPS drop), and N lies between the two. Figure~\ref{fig:sice2_photos} shows a typical shot.
@@ -278,38 +280,82 @@ fitted on the tune set.}
 \label{fig:noise}
 \end{figure}
 
+\subsection{Whether to smooth at all}\label{sec:res-switch}
+
+On every clean test set, MSRCR of the input without any smoothing had a lower LPIPS than the first
+stage with N, \texttt{msrcr-n}, and a higher SSIM on two of the three (on SICE Part~2 both have 0.605;
+Table~\ref{tab:command}); on the noisy LOL sets it was far worse.
+N lowers $\lambda$ on clean inputs but never below $\lambda_0 / 100$, so it always smooths a little. We
+therefore tested a switch, \texttt{msrcr-auto}: MSRCR of the input when $\hat s < \tau$, and
+\texttt{msrcr-n} otherwise or when $\hat s$ is undefined. The idea came from the test results above, so
+this is a post-hoc check on test sets we had already seen. The rule, the tuning data and the tests were
+written down before anything was run (fifth amendment of the protocol).
+
+Only one of the 40 LOL tune images has $\hat s$ below 0.015, so $\tau$ cannot be placed on them. We
+chose it on a mixed tune set: the 40 LOL tune images and 40 pairs drawn at random from the 900
+synthetic LOL-v2 training pairs, which no other experiment used (none shares a name or a reference
+image with the synthetic test set). Over the grid $\tau \in \{0\} \cup \{s_\mathrm{ref}\, 2^{k/4} : k =
+-16, \dots, 4\}$ the highest mean SSIM is at $\tau = s_\mathrm{ref} / 2 = 0.0154$: 0.791, against 0.784
+for \texttt{msrcr-n} ($\tau = 0$). At this threshold 39 of the 40 clean tune pairs and 2 of the 40 LOL
+tune images skip RTV. The third amendment's rule for the command's default, applied to the mixed tune
+set with \texttt{msrcr-auto} as a third candidate, selects \texttt{msrcr-auto} (\texttt{pipeline-n}:
+0.696).
+
+\input{tables/switch.tex}
+
+Table~\ref{tab:switch} gives the results. Run through the package, every output equals the stored output
+of the method it was routed to (1,188 images). On the noisy collections the switch sends 6 of 115
+LOL-v1 and 4 of 91 LOL-v2 real images to MSRCR, and each of them has a lower SSIM than with RTV; the
+means fall by 0.002 and 0.005 SSIM, not significant after the Holm correction. On the clean collections
+it skips RTV for 85 of 100 synthetic LOL-v2 images, 105 of 115 SICE Part~1 shots and 609 of 767 Part~2
+shots. Against \texttt{msrcr-n} it lowers LPIPS by 0.021, 0.013 and 0.013 (Holm $p \le 0.005$) and
+raises SSIM by 0.023 on synthetic LOL-v2. On SICE Part~1 the SSIM gain (0.008) is not significant, and on
+Part~2 the mean SSIM does not change (+0.0002) while more shots are worse than better (381 against 228;
+the signed-rank test, Holm $p = 0.005$, points the same way).
+
+The switch closes 39 to 68\% of the gap between \texttt{msrcr-n} and plain MSRCR on the clean sets, not
+all of it, because the noise estimate separates the collections better than it separates images. The
+clean images that keep RTV have $\hat s$ between 0.015 and 0.067, inside the range of the LOL images,
+and MSRCR without smoothing is still better on every one of the 15 such synthetic images and by LPIPS on
+155 of the 158 such Part~2 shots. In the other direction, LOL images with $\hat s$ as low as 0.002 still
+gain from smoothing. On SICE Part~2, LIME and Zero-DCE remain far ahead by LPIPS (0.194 and 0.189 against
+0.326).
+
 \subsection{A command-line tool}\label{sec:tool}
 
 The code is packaged as an installable Python library with a command-line front end. The command
-\texttt{lowlight enhance photo.jpg -o out.png} runs one of eight methods (Table~\ref{tab:command}):
+\texttt{lowlight enhance photo.jpg -o out.png} runs one of nine methods (Table~\ref{tab:command}):
 the reproduced pipeline with the paper's and with the tuned RTV setting (ABC, seed 0), the pipeline
-with N and the noise-aware ratio, its first stage alone, and the four reference methods. Larger inputs
+with N and the noise-aware ratio, its first stage alone, the switch of Section~\ref{sec:res-switch},
+and the four reference methods. Larger inputs
 are area-downscaled to a 600-pixel long side by default, the size at which every setting was chosen,
 since RTV's window is measured in pixels. \texttt{lowlight metrics} scores an output with the
 metrics of Section~\ref{sec:metrics}.
 
-The default method was chosen by a rule fixed before the results it depends on were computed: of
+The default method was first chosen by a rule fixed before the results it depends on were computed: of
 the two methods built on N, the one with the higher mean SSIM on the tune images. The first stage
 alone (0.755) beat the full pipeline with the noise-aware ratio (0.645). The rule was set after the
 stage ablation had shown the first stage scoring well on the test sets, so the choice is not blind
-to test data. E's first stage, which was not a candidate, scores slightly higher on the tune images
+to test data. Since the fifth amendment the same rule, applied to the mixed tune set with the switch as
+a third candidate, makes \texttt{msrcr-auto} the default (Section~\ref{sec:res-switch}). E's first stage, which was not a candidate, scores slightly higher on the tune images
 (0.759) and on the real test sets (Table~\ref{tab:ablation}), but much lower on the clean ones (SICE
 Part~1: 0.626 against 0.719; Part~2: 0.557 against 0.605). Every method of the command was run through
-the installed package and compared with the experiment that scored it: the default on all 421 test
-images of LOL, LOL-v2 and SICE Part~1, the other methods on five images of each set (two for the
+the installed package and compared with the experiment that scored it: \texttt{msrcr-n} on all 421
+test images of LOL, LOL-v2 and SICE Part~1, the other methods on five images of each set (two for the
 methods that run ABC). The outputs agree exactly (largest SSIM difference 0; \texttt{results/final}).
-On SICE Part~2 the methods were run through the package to begin with.
+On SICE Part~2 the methods were run through the package to begin with, and \texttt{msrcr-auto} on every
+test image.
 
 \input{tables/command.tex}
 
-Table~\ref{tab:command} compares the eight methods on the five test collections. The default has the
-best SSIM and LPIPS on the LOL test sets and the best SSIM on LOL-v2 real, and it costs 2.2 s per image
-against 26 s for the reproduced pipeline. It is not the best method everywhere. On SICE Part~2, held out
-for every method, Zero-DCE has the best SSIM, LPIPS and LOE (Section~\ref{sec:res-sice2}). It also
-has the best LPIPS on LOL-v2 real, LOL-v2 synthetic and SICE Part~1 (on which it was trained). On LOL-v2
-synthetic and SICE Part~1 plain MSRCR has a higher SSIM than the default (on Part~2 the two are equal),
-and on LOL-v2 synthetic so do Zero-DCE and LIME. The default's LOE is high on every set (327 to 668,
-against 150 to 226 for Zero-DCE). On noisy real
-captures, the two LOL collections, it is the closest to the references by SSIM of all eight methods;
-on clean inputs it is not, and a user with clean photos is better served by \texttt{zero-dce} or
-\texttt{lime}.
+Table~\ref{tab:command} compares the nine methods on the five test collections. On the two LOL
+collections \texttt{msrcr-n} has the best SSIM and, on LOL-v1, the best LPIPS; the default,
+\texttt{msrcr-auto}, is within 0.005 SSIM and 0.003 LPIPS of it there and ahead of every other method by
+SSIM. It costs 2.1 s per image, 0.3 s when it skips RTV, against 26 s for the reproduced pipeline. It
+is not the best method everywhere. On SICE Part~2, held out for every method, Zero-DCE has the best
+SSIM, LPIPS and LOE (Section~\ref{sec:res-sice2}). It also has the best LPIPS on LOL-v2 real, LOL-v2
+synthetic and SICE Part~1 (on which it was trained). On LOL-v2 synthetic and SICE Part~1 plain MSRCR
+still has a higher SSIM than the default, and on LOL-v2 synthetic so does Zero-DCE. The default's LOE is
+high on every set (322 to 653, against 150 to 226 for Zero-DCE). On noisy real captures, the two LOL
+collections, the two first-stage methods are the closest to the references by SSIM; on clean inputs they
+are not, and a user with clean photos is better served by \texttt{zero-dce} or \texttt{lime}.

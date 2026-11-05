@@ -44,7 +44,7 @@ so tuning sees only the effect of the RTV step.
   noise-aware ratio (Eq.~\ref{eq:tnoise}), each by mean SSIM.
 \end{itemize}
 
-The protocol was amended four times. The first two came from tune-set results only, before any test
+The protocol was amended five times. The first two came from tune-set results only, before any test
 result of the affected methods existed. The first $\lambda$ sweep of fixed RTV started at 0.003 and had its
 optimum at that edge, so we extended it to 0.0003 and let every variant build on either the tuned or
 the paper's setting (a variant that only redistributes $\lambda$ has little to adapt around a
@@ -55,7 +55,9 @@ SICE Part~1 (Section~\ref{sec:noise}). Their parameters were chosen on the tune 
 design was motivated by test results, and we report them as such. A fourth, after the first SICE
 results, left clipped windows out of the noise estimate and added SICE Part~2 as a held-out test,
 with its methods and tests fixed before the data were downloaded and its shot rule before any method
-was run.
+was run. A fifth, after the SICE Part~2 results, added a switch that skips RTV when the noise estimate is
+low and 40 clean LOL-v2 synthetic training pairs to the tune set on which its threshold was chosen
+(Section~\ref{sec:res-switch}); every test set had been seen before, so it is a post-hoc check.
 
 \subsection{Evaluation settings}
 

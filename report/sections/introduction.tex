@@ -59,8 +59,9 @@ contributions are:
   Part~1 and, as a test no decision depended on, the 767 shots of Part~2 on which the authors of
   Zero-DCE tested their method (it was trained on Part~1).
 \item \textbf{A command-line tool} (Section~\ref{sec:tool}) that runs the reproduced pipeline, the
-  new variants and the reference methods. Its default was chosen on the tuning images, and every
-  method of the tool reproduces the outputs evaluated here exactly.
+  new variants and the reference methods. Its default, chosen on tuning images, skips RTV when the
+  noise estimate is low (Section~\ref{sec:res-switch}), and every method of the tool reproduces the
+  outputs evaluated here exactly.
 \end{itemize}
 
 Code, result tables, logs and figures are in the project repository; every number in this report

@@ -47,11 +47,12 @@ than the full pipeline on real low-light images, and better on SSIM than every r
 ran (it ties Zero-DCE on LPIPS on two of three real test sets), at about a tenth of the cost (no ABC,
 no second layer). With N's smoothing the shorter pipeline beats the full one by SSIM on every test
 set, including the clean ones, and by LPIPS on all but SICE Part~2, where the full pipeline is better by
-0.002; it is the default of our tool. It is not a finished method: it looks
+0.002; with RTV skipped on clean inputs, it is the default of our tool. It is not a finished method: it looks
 washed out, its LOE is high because MSRCR's local contrast normalisation reorders lightness, and its
 advantage is specific to noisy captures. On the clean, held-out shots of SICE Part~2 it is worse than
 Zero-DCE and LIME by SSIM and LPIPS and no better than MSRCR without smoothing
-(Section~\ref{sec:res-sice2}); a learned method trained on other data generalises better there than
+(Section~\ref{sec:res-sice2}); skipping RTV below a noise threshold recovers part of the gap to MSRCR,
+not all of it (Section~\ref{sec:res-switch}). A learned method trained on other data generalises better there than
 any classical method we ran. What it shows is that the later stages, which
 a contrast-based criterion favours, are where the pipeline loses fidelity; a colour and contrast
 correction designed against a full-reference criterion would be the natural replacement.

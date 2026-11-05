@@ -25,8 +25,10 @@ fusion ratio set from the input's noise level; that ratio raises SSIM on real lo
 comes within 0.015 SSIM of ABC on clean ones.
 
 \paragraph{Future work.} On clean inputs no RTV variant beat MSRCR without smoothing, and on the
-held-out SICE Part~2 shots Zero-DCE was better than every classical method we ran; deciding from the
-noise estimate whether to smooth at all, rather than only how much, is the obvious next step. The
+held-out SICE Part~2 shots Zero-DCE was better than every classical method we ran. Deciding from the
+noise estimate whether to smooth at all recovers 39 to 68\% of the gap to plain MSRCR on the clean sets
+at a small cost on the noisy ones, but the estimate places some clean images among the noisy captures;
+a better predictor of whether smoothing will help is the next step. The
 estimate itself still reads low where flat, quantised dark regions give exactly zero responses, which
 a noise model that accounts for 8-bit quantisation would avoid. The noise-aware fusion ratio was fitted
 on tuning images whose noise is mostly at LOL-like levels, and a tuning set that also contains clean
