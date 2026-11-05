@@ -348,7 +348,7 @@ def sice_table():
     return "\n".join(lines)
 
 
-COMMAND = ["sun2022", "sun2022-tuned", "pipeline-n", "msrcr-n", "he", "msrcr", "lime", "zero-dce"]
+COMMAND = ["sun2022", "sun2022-tuned", "pipeline-n", "msrcr-n", "msrcr-auto", "he", "msrcr", "lime", "zero-dce"]
 COMMAND_SETS = [("LOL-v1 test", ("eval15", "holdout")), ("LOL-v2 real", ("v2real",)),
                 ("LOL-v2 synth.", ("v2syn",)), ("SICE Part 1", ("sice",)), ("SICE Part 2", ("sice2",))]
 
@@ -382,7 +382,18 @@ def command_rows():
         rows2 = read_csv(path2)
         for name in COMMAND:
             add(name, [r for r in rows2 if r["method"] == name], "sice2")
+    for r in _switch_rows():  # fifth amendment, run through lowlight.api on every test set
+        add("msrcr-auto", [r], _switch_split(r["image"]))
     return out
+
+
+def _switch_rows():
+    path = RESULTS / "switch" / "per_image.csv"
+    return read_csv(path) if path.exists() else []
+
+
+def _switch_split(image_id):
+    return {"our485": "holdout"}.get(image_id.split("/")[0], image_id.split("/")[0])
 
 
 def command_table(default):
@@ -399,6 +410,7 @@ def command_table(default):
             mean[(name, title)]["n"] = len(sel)
     seconds = {r["stage"].split()[-1]: r["seconds"] for r in read_csv(RESULTS / "runtime" / "stages.csv")
                if r["stage"].startswith("lowlight enhance")}
+    switch_time = {r["routed"]: r["seconds"] for r in read_csv(RESULTS / "switch" / "runtime.csv")}
     sizes = {title: {mean[(name, title)]["n"] for name in COMMAND} for title, _ in sets}
     if any(len(v) != 1 for v in sizes.values()):
         raise RuntimeError(f"methods were scored on different images: {sizes}")
@@ -409,10 +421,12 @@ def command_table(default):
              "\\caption{Every method of the \\texttt{lowlight} command on every test set (means; ABC with seed 0, as "
              f"the command runs it): \\texttt{{sun2022}}, the reproduced pipeline with the paper's RTV; "
              "\\texttt{sun2022-tuned}, with the tuned fixed RTV; \\texttt{pipeline-n}, with N and the noise-aware "
-             "fusion ratio; \\texttt{msrcr-n}, its first stage alone; and the four reference methods. The default, "
-             f"\\texttt{{{default}}}, was selected on the LOL tune images. Zero-DCE was trained on SICE Part~1, "
-             "from which our Part 1 shots come; Part 2 is held out for every method. Time: seconds for one $600 \\times 400$ image, one process. Bold: "
-             "best in the column.}",
+             "fusion ratio; \\texttt{msrcr-n}, its first stage alone; \\texttt{msrcr-auto}, \\texttt{msrcr-n} or, "
+             "for inputs whose noise is below the threshold, MSRCR of the input; and the four reference methods. "
+             f"The default, \\texttt{{{default}}}, was selected on the mixed tune set of the fifth amendment. Zero-DCE "
+             "was trained on SICE Part~1, from which our Part 1 shots come; Part 2 is held out for every method. "
+             "Time: seconds for one $600 \\times 400$ image, one process (\\texttt{msrcr-auto}: on an image that "
+             "keeps RTV / one that skips it). Bold: best in the column.}",
              "\\label{tab:command}",
              "\\begin{tabular}{@{}lr" + "r" * len(metrics) * len(sets) + "@{}}\n\\toprule",
              f"& & {head1} \\\\", rules,
@@ -426,7 +440,10 @@ def command_table(default):
                 s_ = FMT[k].format(v)
                 best = _best((mean[(other, title)][k] for other in COMMAND), k)
                 cells.append(f"\\textbf{{{s_}}}" if v == best else s_)
-        time = f"{seconds[name]:.1f}" if seconds[name] >= 0.1 else "$<$0.1"
+        if name == "msrcr-auto":
+            time = f"{switch_time['msrcr-n']:.1f} / {switch_time['msrcr']:.1f}"
+        else:
+            time = f"{seconds[name]:.1f}" if seconds[name] >= 0.1 else "$<$0.1"
         lines.append(f"\\texttt{{{name}}} & {time} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule\n\\end{tabular}\n\\end{table}\n"]
     return "\n".join(lines)
@@ -469,6 +486,7 @@ def paper_rows():
         rows2 = read_csv(path2)
         for key, name in PAPER_SICE2.items():
             add(key, [r for r in rows2 if r["method"] == name])
+    add("msrcr-auto", _switch_rows())
     return out
 
 
@@ -478,8 +496,10 @@ def paper_table():
     groups = [("pipeline, ABC run per method", ["default", "tuned", "C0", "E", "N", "NC0"]),
               ("pipeline with N, fusion ratio from the noise level", ["pipeline-n"]),
               ("first stage only: MSRCR of N's RTV output", ["msrcr-n"]),
+              ("the same, RTV skipped below a noise threshold", ["msrcr-auto"]),
               ("reference methods", ["MSRCR", "LIME", "Zero-DCE"])]
-    label = {**LABEL, "pipeline-n": "N, noise-aware $t$", "msrcr-n": "MSRCR of N"}
+    label = {**LABEL, "pipeline-n": "N, noise-aware $t$", "msrcr-n": "MSRCR of N",
+             "msrcr-auto": "MSRCR of N or of the input"}
     mean, size = {}, {}
     for _, names in groups:
         for m in names:
@@ -492,7 +512,8 @@ def paper_table():
         raise RuntimeError(f"methods were scored on different images: {size}")
     lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize",
              "\\caption{Mean SSIM and LPIPS on the test collections; every setting chosen on the 40 LOL tune "
-             "images. Pipelines: ABC with seed 0; C0 and N+C0 were not run on SICE. Zero-DCE was trained on SICE "
+             "images, the noise threshold on these and 40 clean LOL-v2 synthetic training pairs. Pipelines: ABC with "
+             "seed 0; C0 and N+C0 were not run on SICE. Zero-DCE was trained on SICE "
              "Part~1, from which our Part 1 shots come; Part 2 is held out for every method. Bold: best in the "
              "column.}",
              "\\label{tab:paper_main}",
@@ -690,8 +711,8 @@ def run(workers):
         _write("noise_fix.tex", noise_fix_table())
     if (RESULTS / "tune_noise" / "summary.csv").exists():
         _write("tune_n.tex", tune_noise_table())
-    if (RESULTS / "final" / "selected.json").exists():
-        default = json.loads((RESULTS / "final" / "selected.json").read_text())["method"]
+    if (RESULTS / "switch" / "per_image.csv").exists():
+        default = json.loads((RESULTS / "switch" / "selected.json").read_text())["default"]
         _write("command.tex", command_table(default))
         _write("paper_main.tex", paper_table())
     _write("tune_ad.tex", tune_variants_table())

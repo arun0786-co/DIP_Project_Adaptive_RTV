@@ -1,6 +1,6 @@
 \begin{table}[tbp]
 \centering\scriptsize\setlength{\tabcolsep}{2pt}
-\caption{Every method of the \texttt{lowlight} command on every test set (means; ABC with seed 0, as the command runs it): \texttt{sun2022}, the reproduced pipeline with the paper's RTV; \texttt{sun2022-tuned}, with the tuned fixed RTV; \texttt{pipeline-n}, with N and the noise-aware fusion ratio; \texttt{msrcr-n}, its first stage alone; and the four reference methods. The default, \texttt{msrcr-n}, was selected on the LOL tune images. Zero-DCE was trained on SICE Part~1, from which our Part 1 shots come; Part 2 is held out for every method. Time: seconds for one $600 \times 400$ image, one process. Bold: best in the column.}
+\caption{Every method of the \texttt{lowlight} command on every test set (means; ABC with seed 0, as the command runs it): \texttt{sun2022}, the reproduced pipeline with the paper's RTV; \texttt{sun2022-tuned}, with the tuned fixed RTV; \texttt{pipeline-n}, with N and the noise-aware fusion ratio; \texttt{msrcr-n}, its first stage alone; \texttt{msrcr-auto}, \texttt{msrcr-n} or, for inputs whose noise is below the threshold, MSRCR of the input; and the four reference methods. The default, \texttt{msrcr-auto}, was selected on the mixed tune set of the fifth amendment. Zero-DCE was trained on SICE Part~1, from which our Part 1 shots come; Part 2 is held out for every method. Time: seconds for one $600 \times 400$ image, one process (\texttt{msrcr-auto}: on an image that keeps RTV / one that skips it). Bold: best in the column.}
 \label{tab:command}
 \begin{tabular}{@{}lrrrrrrrrrrrrrrrr@{}}
 \toprule
@@ -12,6 +12,7 @@ method & time & SSIM$\uparrow$ & LPIPS$\downarrow$ & LOE$\downarrow$ & SSIM$\upa
 \texttt{sun2022-tuned} & 26.1 & 0.5115 & 0.4568 & 302 & 0.4792 & 0.4433 & 318 & 0.7220 & 0.3515 & 242 & 0.6519 & 0.4003 & 490 & 0.5713 & 0.3577 & 299 \\
 \texttt{pipeline-n} & 2.5 & 0.6430 & 0.3886 & 526 & 0.5820 & 0.4603 & 608 & 0.7123 & 0.3450 & 236 & 0.6610 & 0.3622 & 520 & 0.5691 & 0.3598 & 322 \\
 \texttt{msrcr-n} & 2.2 & \textbf{0.7530} & \textbf{0.3238} & 561 & \textbf{0.7195} & 0.3386 & 604 & 0.7535 & 0.2867 & 327 & 0.7187 & 0.2910 & 668 & 0.6050 & 0.3388 & 438 \\
+\texttt{msrcr-auto} & 2.1 / 0.3 & 0.7507 & 0.3250 & 560 & 0.7148 & 0.3415 & 604 & 0.7760 & 0.2662 & 322 & 0.7269 & 0.2775 & 653 & 0.6052 & 0.3258 & 434 \\
 \texttt{he} & $<$0.1 & 0.3832 & 0.5550 & 165 & 0.3670 & 0.5233 & 208 & 0.7479 & 0.2842 & \textbf{74} & 0.6469 & 0.3609 & \textbf{148} & 0.5752 & 0.2945 & \textbf{105} \\
 \texttt{msrcr} & 0.4 & 0.5691 & 0.4612 & 509 & 0.5771 & 0.3799 & 496 & 0.7992 & 0.2426 & 312 & \textbf{0.7346} & 0.2711 & 645 & 0.6047 & 0.3059 & 418 \\
 \texttt{lime} & 0.4 & 0.4015 & 0.4898 & 287 & 0.4125 & 0.4130 & 301 & 0.7596 & 0.1967 & 265 & 0.6436 & 0.2734 & 356 & 0.6203 & 0.1942 & 352 \\

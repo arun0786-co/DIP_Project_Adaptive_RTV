@@ -1,6 +1,6 @@
 \begin{table}[tbp]
 \centering\footnotesize
-\caption{Mean SSIM and LPIPS on the test collections; every setting chosen on the 40 LOL tune images. Pipelines: ABC with seed 0; C0 and N+C0 were not run on SICE. Zero-DCE was trained on SICE Part~1, from which our Part 1 shots come; Part 2 is held out for every method. Bold: best in the column.}
+\caption{Mean SSIM and LPIPS on the test collections; every setting chosen on the 40 LOL tune images, the noise threshold on these and 40 clean LOL-v2 synthetic training pairs. Pipelines: ABC with seed 0; C0 and N+C0 were not run on SICE. Zero-DCE was trained on SICE Part~1, from which our Part 1 shots come; Part 2 is held out for every method. Bold: best in the column.}
 \label{tab:paper_main}
 \begin{tabular}{@{}lrrrrrrrrrr@{}}
 \toprule
@@ -19,6 +19,8 @@ method & SSIM$\uparrow$ & LPIPS$\downarrow$ & SSIM$\uparrow$ & LPIPS$\downarrow$
 \quad N, noise-aware $t$ & 0.6430 & 0.3886 & 0.5820 & 0.4603 & 0.7123 & 0.3450 & 0.6610 & 0.3622 & 0.5691 & 0.3598 \\
 \multicolumn{11}{@{}l}{\textit{first stage only: MSRCR of N's RTV output}} \\
 \quad MSRCR of N & \textbf{0.7530} & \textbf{0.3238} & \textbf{0.7195} & 0.3386 & 0.7535 & 0.2867 & 0.7187 & 0.2910 & 0.6050 & 0.3388 \\
+\multicolumn{11}{@{}l}{\textit{the same, RTV skipped below a noise threshold}} \\
+\quad MSRCR of N or of the input & 0.7507 & 0.3250 & 0.7148 & 0.3415 & 0.7760 & 0.2662 & 0.7269 & 0.2775 & 0.6052 & 0.3258 \\
 \multicolumn{11}{@{}l}{\textit{reference methods}} \\
 \quad MSRCR & 0.5691 & 0.4612 & 0.5771 & 0.3799 & 0.7992 & 0.2426 & \textbf{0.7346} & 0.2711 & 0.6047 & 0.3059 \\
 \quad LIME & 0.4015 & 0.4898 & 0.4125 & 0.4130 & 0.7596 & 0.1967 & 0.6436 & 0.2734 & 0.6203 & 0.1942 \\
