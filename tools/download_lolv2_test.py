@@ -6,17 +6,28 @@ The archive is the copy linked from the Retinexformer repository
 (github.com/caiyuanhao1998/Retinexformer). Each extracted file's CRC is
 checked by zipfile, and a sha256 list is written next to the images.
 
-usage: .venv/bin/python tools/download_lolv2_test.py"""
+With --tune it fetches instead the 40 synthetic training pairs of the fifth
+amendment (docs/variants_and_protocol.md): the sorted names of
+Synthetic/Train/Low, permuted with numpy.random.default_rng(2026), first 40,
+into data/lolv2/synthetic_train (about 20 MB).
+
+usage: .venv/bin/python tools/download_lolv2_test.py [--tune]"""
 
 import hashlib
 import io
+import sys
 import urllib.request
 import zipfile
 from pathlib import Path
 
+import numpy as np
+
 URL = "https://drive.usercontent.google.com/download?id=1Ou9EljYZW8o5dbDCf9R34FS8Pd8kEp2U&export=download&confirm=t"
 WANTED = {"LOLv2/Real_captured/Test/": "real", "LOLv2/Synthetic/Test/": "synthetic"}
 OUT = Path(__file__).resolve().parents[1] / "data" / "lolv2"
+TRAIN = "LOLv2/Synthetic/Train/"
+N_TUNE = 40
+TUNE_SEED = 2026
 
 
 class RangeFile(io.RawIOBase):
@@ -52,8 +63,33 @@ class RangeFile(io.RawIOBase):
         return len(data)
 
 
+def tune_names(archive):
+    """the 40 synthetic training pairs of the fifth amendment."""
+    names = sorted(i.filename[len(TRAIN + "Low/"):] for i in archive.infolist()
+                   if i.filename.startswith(TRAIN + "Low/") and not i.is_dir())
+    order = np.random.default_rng(TUNE_SEED).permutation(len(names))
+    return sorted(names[k] for k in order[:N_TUNE])
+
+
+def download_tune(archive):
+    out = OUT / "synthetic_train"
+    lines = []
+    for name in tune_names(archive):
+        for folder in ("Low", "Normal"):
+            data = archive.read(f"{TRAIN}{folder}/{name}")  # raises on a CRC mismatch
+            target = out / folder.lower() / name.lower()
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            lines.append(f"{hashlib.sha256(data).hexdigest()}  {target.relative_to(out)}")
+    (out / "SHA256SUMS").write_text("\n".join(sorted(lines, key=lambda s: s.split()[1])) + "\n")
+    print(f"LOL-v2 synthetic train (tune): {len(list((out / 'low').glob('*.png')))} pairs in {out}")
+
+
 def main():
     archive = zipfile.ZipFile(io.BufferedReader(RangeFile(URL), buffer_size=1 << 22))
+    if "--tune" in sys.argv[1:]:
+        download_tune(archive)
+        return
     lines = []
     for info in archive.infolist():
         prefix = next((p for p in WANTED if info.filename.startswith(p)), None)
