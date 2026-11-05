@@ -247,9 +247,10 @@ reference image.}
 \label{wt:fig:sice2rule}
 \end{figure}
 
-Zero-DCE is the best method on these photos (SSIM 0.640, LPIPS 0.189), LIME is second, and our
-default (0.605, 0.339) is worse than both. Zero-DCE beats it on 529 of the 767 photos by SSIM and on 755
-by LPIPS. Plain MSRCR, without any smoothing, has the same SSIM as our default and a better LPIPS.
+Zero-DCE is the best method on these photos (SSIM 0.640, LPIPS 0.189), LIME is second, and the first
+stage with N (0.605, 0.339), then our default, is worse than both. Zero-DCE beats it on 529 of the 767
+photos by SSIM and on 755 by LPIPS. Plain MSRCR, without any smoothing, has the same SSIM as the first
+stage with N and a better LPIPS.
 These photos are clean after shrinking, so smoothing removes detail; N smooths much less than E (whose
 first stage scores only 0.557), but not smoothing at all is better still. The first stage's lead on
 LOL therefore holds for noisy dark photos and not for clean ones, and on clean photos a method trained
@@ -284,21 +285,41 @@ to extrapolate to clean ones, whose best mix is 0.6 to 0.8, more than the rule p
 of photo the best mix does not follow the noise closely; most of the pattern is between noisy and clean
 datasets.
 
+\subsection{Smoothing only noisy photos}
+
+On every clean test set, plain MSRCR without any smoothing had a better LPIPS than the first stage with
+N (and on two of them a better SSIM), while on the noisy LOL photos it was far worse. N turns the smoothing down on clean photos but never off. So, after
+seeing those results, we tried a switch: if the measured noise is below a threshold, skip RTV and run
+MSRCR on the photo itself; otherwise run the first stage with N as before. Our 40 tuning photos are
+almost all noisy (only one measures below 0.015), so we added 40 clean computer-darkened photos from
+LOL-v2's training set, which no other step had used, and picked the threshold with the best average
+SSIM over the 80: half the typical noise, 0.0154. We wrote all of this down before running it on any
+test photo.
+
+The switch does what it should for most photos. It skips the smoothing for 85 of 100 computer-darkened
+LOL-v2 photos, 105 of 115 shots of SICE's first part and 609 of 767 of its second part, and on those
+sets it improves LPIPS by 0.013 to 0.021 over the first stage with N. It keeps the smoothing for all but
+6 of 115 LOL photos and 4 of 91 real LOL-v2 photos; those few lose a little, and SSIM drops by 0.002 and
+0.005 on average. On the clean sets it closes only 39 to 68\% of the gap to plain MSRCR, because some
+clean photos measure as noisy as a LOL photo and would still be better unsmoothed. Since it had the
+best SSIM on the 80 tuning photos, the switch (\texttt{msrcr-auto}) is now the program's default.
+
 \subsection{A program anyone can run}
 
 Finally we packaged everything as a Python program. After installing it from the repository,
 \begin{verbatim}
 lowlight enhance photo.jpg -o photo_bright.png
 \end{verbatim}
-brightens a photo, \texttt{lowlight methods} lists the eight methods, and \texttt{lowlight metrics}
-scores a result against a reference. The default method, picked on the tuning photos by a rule we
-wrote down beforehand, is the first stage with N (\texttt{msrcr-n}): 2.2 seconds per photo instead of
-26 for the paper's method. On the real dark photos of LOL and LOL-v2 it has the highest SSIM of all
-eight methods. It still looks washed out and has a high lightness-order error, and on clean photos
-plain MSRCR, LIME or Zero-DCE do better, so the program offers those too. As a final check we ran
-every method through the installed program and compared it with our results (the default on all 421
-test photos of LOL, LOL-v2 and SICE's first part, the others on samples): it gives exactly the images
-we scored.
+brightens a photo, \texttt{lowlight methods} lists the nine methods, and \texttt{lowlight metrics}
+scores a result against a reference. The default method, picked by a rule we wrote down beforehand,
+is the switch (\texttt{msrcr-auto}): the first stage with N for noisy photos and plain MSRCR for clean
+ones, 2.1 seconds per photo (0.3 when it skips the smoothing) instead of 26 for the paper's method. On
+the real dark photos of LOL and LOL-v2 only the first stage with N has a higher SSIM, by 0.002 to
+0.005. It still looks washed out and has a high lightness-order error, and on clean photos plain MSRCR,
+LIME or Zero-DCE still do better, so the program offers those too. As a final check we ran every method
+through the installed program and compared it with our results (the first stage with N on all 421
+test photos of LOL, LOL-v2 and SICE's first part, the switch on all 1,188 test photos, the others on
+samples): it gives exactly the images we scored.
 
 \section{The numbers to remember}\label{wt:numbers}
 
@@ -338,14 +359,17 @@ What happens on real exposures (SICE)? & On the first part, N is the best full p
   better than the tuned $\lambda$ on 106 of 115 shots). The first stage with N beats the full
   pipeline; plain MSRCR and Zero-DCE are better still on these clean shots. Zero-DCE loses three times
   as much SSIM as the RTV methods when a shot gets darker. \\
-Is our default better than Zero-DCE on a fair test? & No. On SICE's second part, which no method had
-  seen, Zero-DCE is best (SSIM 0.640, LPIPS 0.189), LIME second, our default 0.605 and 0.339. Our
-  default's lead holds on noisy dark photos (LOL), not on clean ones. N is still the best smoothing
+Is the first stage with N better than Zero-DCE on a fair test? & No. On SICE's second part, which no
+  method had seen, Zero-DCE is best (SSIM 0.640, LPIPS 0.189), LIME second, the first stage with N
+  0.605 and 0.339. Its lead holds on noisy dark photos (LOL), not on clean ones. N is still the best smoothing
   for the full pipeline there. \\
 Can the noise choose the mix? & Partly: as good as the fixed mix on dark photos, within 0.015 SSIM of
   the bee colony on clean ones, no search needed; on SICE's second part its LPIPS is 0.023 worse than
   the bee colony's. \\
-What does the program use by default? & The first stage with N (\texttt{msrcr-n}): 2.2 s per photo,
-  SSIM 0.753 on the LOL test photos and 0.720 on LOL-v2 real. \\
+Does skipping the smoothing on clean photos help? & Partly: LPIPS 0.013 to 0.021 better than the
+  first stage with N on the clean test sets, 39 to 68\% of the way to plain MSRCR; on LOL and LOL-v2
+  real it costs 0.002 to 0.005 SSIM. \\
+What does the program use by default? & The switch (\texttt{msrcr-auto}): 2.1 s per photo (0.3 s
+  without smoothing), SSIM 0.751 on the LOL test photos and 0.715 on LOL-v2 real. \\
 \bottomrule
 \end{longtable}}
