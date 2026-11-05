@@ -233,3 +233,59 @@ Tests (Wilcoxon, Holm within each family, per metric):
 2. N against the tuned fixed RTV and against E (pipelines with ABC);
 3. msrcr-n with the changed estimate against the same with the previous estimate;
 4. the within-sequence exposure test of SICE Part 1 (darkest against brightest selected shot).
+
+## fifth amendment: whether to smooth at all, with a tune set that includes clean images
+
+Written on 2026-11-05, before the clean tune images were downloaded and before the switch below had
+been run on any image.
+
+### why, and what it is not
+
+The idea comes from test results that are already reported (`results.md` section 23): MSRCR of the
+input beats the default `msrcr-n` on the clean test sets (LOL-v2 synthetic, SICE Part 1, SICE Part 2
+by LPIPS), and `msrcr-n` beats MSRCR by far on the noisy real captures (LOL-v1, LOL-v2 real). N lowers
+lambda on clean inputs but never below lambda_0 / 100, so it always smooths a little. Every test set
+below was seen when the idea came up, so the test checks a post-hoc idea; it does not confirm it on
+new data. The write-ups say so.
+
+### the switch (`msrcr-auto`)
+
+s = the noise of the exposure-normalised input (`variants.normalised_noise_std`, the estimate N
+uses). If s < tau, the output is MSRCR of the input (`retinex.msrcr`); otherwise, and when s is
+undefined, it is `msrcr-n`. Nothing else changes: N's settings, s_ref and MSRCR's settings stay.
+
+### the tune set with clean images
+
+Only 1 of the 40 LOL tune images has s below 0.015 (minimum 0.0050, median 0.0308), so tau cannot be
+chosen there. We add 40 pairs from the LOL-v2 synthetic training folder (900 pairs, never used so
+far): the sorted names of `Synthetic/Train/Low`, permuted with `numpy.random.default_rng(2026)`, first
+40. They are read from the same archive as the LOL-v2 test folders with range requests
+(`tools/download_lolv2_test.py --tune`, about 20 MB), and their SHA-256 values are recorded. None of
+the 900 training names occurs among the 100 synthetic test names; `tests/test_data.py` also checks that
+no chosen reference matches a synthetic test reference (correlation of 8 x 8 block thumbnails below
+0.95). The mixed tune set is the 40 LOL tune images plus these 40.
+
+### selection
+
+- tau from the grid {0} and s_ref x 2^(k/4), k = -16, ..., 4 (s_ref / 16 to 2 s_ref, s_ref = 0.0308).
+  tau = 0 never switches, so it is `msrcr-n`. The tau with the highest mean SSIM over the 80 mixed
+  tune images is chosen; when several grid values tie, the middle one of the tied values (the lower
+  of the two middle ones for an even count).
+- Default method of the `lowlight` command: the highest mean SSIM on the 80 mixed tune images among
+  `msrcr-n`, `pipeline-n` and `msrcr-auto` (the rule of the third amendment, on the new tune set).
+  Because tau = 0 is in the grid, `msrcr-auto` cannot score below `msrcr-n` there.
+- Nothing else is refitted. The noise-aware fusion ratio of `pipeline-n` keeps its (a, b), fitted on
+  the 40 LOL tune images.
+
+### test
+
+Test sets: LOL-v1 test (eval15 and holdout, 115), LOL-v2 real (91), LOL-v2 synthetic (100), SICE
+Part 1 (115) and SICE Part 2 (767), at the sizes used so far. `msrcr-auto` is run through
+`lowlight.api` on every image; each output must equal the stored output of `msrcr-n` or of MSRCR for
+that image, so its SSIM is checked against the stored rows.
+Tests (Wilcoxon signed-rank, Holm over the five sets within each family, per metric; SSIM and LPIPS,
+LOE reported):
+1. `msrcr-auto` against `msrcr-n`;
+2. `msrcr-auto` against MSRCR of the input.
+Also reported: the share of each set's images routed to MSRCR, and the means next to LIME and
+Zero-DCE (descriptive only).
