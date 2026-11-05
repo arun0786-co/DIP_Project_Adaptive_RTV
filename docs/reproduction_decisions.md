@@ -1,8 +1,9 @@
 # reproducing sun et al. (2022): what the paper leaves open and how we chose
 
 Every choice below is in `src/lowlight/pipeline.py` (`SunConfig`) or the module named. Numbers come
-from `results/reproduce_paper10/summary.txt` (`python src/run_experiments.py --experiment
-reproduce_paper10`), which runs the pipeline on the ten images of the paper's tables 3 to 5.
+from `results/reproduce_paper10/per_image.csv` and the summary the stage prints (`python
+src/run_experiments.py --experiment reproduce_paper10`), which runs the pipeline on the ten images of
+the paper's tables 3 to 5.
 
 ## what we could pin down exactly
 

@@ -17,3 +17,7 @@ results/*/images_frozen/
 report/*.log
 report/*.blg
 report/*.aux
+
+# run logs and text summaries the stages write; the numbers are in the .csv and .json files
+*.txt
+!requirements.txt

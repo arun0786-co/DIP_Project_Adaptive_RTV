@@ -1,12 +1,15 @@
 # results
 
-All numbers are read from the files under `results/` named in each section. Commands are in the
-README. Methods and protocol: `variants_and_protocol.md`. Reproduction choices:
+All numbers are read from the files under `results/` named in each section. Each stage also writes
+a log (`log*.txt`) and sometimes a text summary into its folder when it runs; those are not kept in
+git, and every number below is in a .csv or .json file or printed again by rerunning the stage named.
+Commands are in the README. Methods and protocol: `variants_and_protocol.md`. Reproduction choices:
 `reproduction_decisions.md`.
 
 ## 1. reproduction of Sun et al. (2022)
 
-`results/reproduce_paper10/summary.txt`, figure `results/figures/reproduction_vs_paper.png`.
+`results/reproduce_paper10/per_image.csv` and the stage's printed summary, figure
+`results/figures/reproduction_vs_paper.png`.
 
 - The paper's metric conventions and its ten table images (LOL our485 6, 26, 40, 44, 59, 80,
   101, 106, 112, 123) are recovered exactly: 29 of the 30 "Original Image" entries match to 4
@@ -22,7 +25,7 @@ README. Methods and protocol: `variants_and_protocol.md`. Reproduction choices:
 
 ## 2. the reproduced pipeline on LOL
 
-`results/baseline/log.txt` (default RTV lambda 0.01, sigma 3; ABC seed 0).
+`results/baseline/per_image.csv` and `input_metrics.csv` (default RTV lambda 0.01, sigma 3; ABC seed 0).
 
 | set | n | PSNR in -> out | SSIM in -> out | LPIPS in -> out | NIQE in -> out | LOE |
 |---|---|---|---|---|---|---|
@@ -131,7 +134,7 @@ all at (0.001, 0.5); C0 uses C's setting with equal weights.
 
 ## 5. comparison on the test sets
 
-`results/stats/summary.txt`, `results/stats/means.csv`, `results/stats/comparisons.csv`; figures
+`results/stats/means.csv`, `results/stats/comparisons.csv`; figures
 `results/figures/paired_differences_frozen.png` and `results/figures/paired_differences_rerun.png`.
 Methods (selected on the tune set): default = paper (0.01, 3); tuned = fixed (0.001, 0.5);
 no RTV; A kappa 0.5, B kappa 0.5, C and C0 rho 3, D rho 3 with B inside, all on (0.001, 0.5).
@@ -263,7 +266,7 @@ Bold: Holm p < 0.05. For LPIPS, NIQE and LOE a negative difference is an improve
 | LOE | -19.3 (p 0.06, 13/2) | **-20.4 (p 2.1e-12, 85/15)** | -0.5 (p 1, 11/4) | +1.2 (p 0.084, 67/33) |
 
 The Friedman test rejects "all methods equal" for SSIM, LPIPS, NIQE and LOE in every setting
-and split (p < 1e-5 on eval15 with frozen weights; see `results/stats/summary.txt`).
+and split (p < 1e-5 on eval15 with frozen weights; printed by the `stats` stage).
 
 What the tables say:
 
@@ -349,7 +352,7 @@ frozen weights, eval15 + holdout, n = 115) and `results/figures/qualitative_crop
 
 ## 9. post-hoc: variant A in the opposite direction
 
-`results/explore_reverse_A/summary.txt`. Not part of the planned comparison. Section 3 showed RTV
+`results/explore_reverse_A/` (tune_summary.csv, test_frozen.csv). Not part of the planned comparison. Section 3 showed RTV
 already smooths dark regions hardest, so we also tried A with kappa < 0 (less smoothing in dark
 regions), tuned the same way (kappa in {-0.5, -1, -2} at both operating points).
 
@@ -465,7 +468,7 @@ weights), figure `report/figures/exposure_sweep.pdf`, table `report/tables/sweep
 
 ## 15. reference methods and per-stage ablation
 
-`results/other_methods/`, `results/stage_ablation/` (test sets, and `log_tune.txt` for the tune set),
+`results/other_methods/`, `results/stage_ablation/` (test sets, and `tune_per_image.csv` for the tune set),
 table `report/tables/ablation.tex`. Means over the 115 LOL test images:
 
 | image | PSNR | SSIM | LPIPS | NIQE | LOE |
@@ -596,8 +599,8 @@ five seeds per image:
 
 ## 19. noise level and a noise-aware fusion ratio
 
-`results/fusion_analysis/noise.csv`, `noise_rule.json`, `per_image.csv` (rule "noise"),
-`log_noise_rule.txt`; `results/stats_extension/noise_levels.csv`, `noise_vs_oracle_t.csv`; figure
+`results/fusion_analysis/noise.csv`, `noise_rule.json`, `per_image.csv` (rule "noise");
+`results/stats_extension/noise_levels.csv`, `noise_vs_oracle_t.csv`; figure
 `report/figures/noise.pdf`, table `report/tables/fusion.tex`.
 
 - Noise of the exposure-normalised input, median (quartiles): tune 0.0308 (0.024, 0.040), LOL-v1 test
@@ -629,7 +632,7 @@ N's layers, mean SSIM / LPIPS by rule (ABC re-run seed 0):
 
 ## 20. SICE Part 1: real exposures of the same scenes
 
-`results/sice/` (per_image.csv, shots.json, log.txt), statistics in
+`results/sice/` (per_image.csv, shots.json), statistics in
 `results/stats_extension/sice_comparisons.csv` and `sice_exposure_drop.csv`, tables
 `report/tables/sice.tex` and `sice_drop.tex`, figure `report/figures/sice.pdf`. Nothing tuned on SICE.
 
@@ -676,7 +679,7 @@ Means (pipelines: ABC run per method, seed 0):
 
 ## 21. the noise estimate: leaving clipped windows out (fourth amendment)
 
-`results/noise_fix/` (before_per_image.csv, after_per_image.csv, compare.csv, log.txt), table
+`results/noise_fix/` (before_per_image.csv, after_per_image.csv, compare.csv), table
 `report/tables/noise_fix.tex`. The estimate before the change took the median over all windows; the
 results before the change are kept in `before_*` (and in git history before this amendment).
 
@@ -709,8 +712,7 @@ results before the change are kept in `before_*` (and in git history before this
 
 ## 22. SICE Part 2: the held-out multi-exposure test (fourth amendment)
 
-`results/sice2/` (per_image.csv, per_image_fast.csv, per_image_abc.csv, shots.json, log_fast.txt,
-log_abc.txt), statistics
+`results/sice2/` (per_image.csv, per_image_fast.csv, per_image_abc.csv, shots.json), statistics
 in `results/stats_extension/sice2_comparisons.csv` and `sice2_exposure_drop.csv`, tables
 `report/tables/sice2.tex` and `sice2_drop.tex`, figure `report/figures/sice2.pdf`. Planned before the
 data were downloaded (`variants_and_protocol.md`, fourth amendment); nothing tuned on it.
@@ -781,7 +783,7 @@ Means (767 shots; ABC with seed 0):
 
 ## 23. the `lowlight` command
 
-`results/final/` (selected.json, per_image.csv, agreement.csv, log.txt), table
+`results/final/` (selected.json, per_image.csv, agreement.csv), table
 `report/tables/command.tex`.
 
 - Default until the fifth amendment: msrcr-n (tune SSIM 0.7550 against 0.6444 for pipeline-n), chosen
@@ -803,7 +805,7 @@ Means (767 shots; ABC with seed 0):
 ## 24. whether to smooth at all: the noise switch (fifth amendment)
 
 `results/switch/` (selected.json, tune_grid.csv, tune_per_image.csv, per_image.csv, means.csv,
-comparisons.csv, runtime.csv, log_tune.txt, log.txt, log_runtime.txt), table `report/tables/switch.tex`.
+comparisons.csv, runtime.csv), table `report/tables/switch.tex`.
 Protocol: fifth amendment in `variants_and_protocol.md`, committed before the clean tune images were
 downloaded. The idea came from the test results of sections 20, 22 and 23 (plain MSRCR has a lower LPIPS
 than msrcr-n on every clean set and a higher SSIM on two of them), so every test below is a post-hoc check on test sets already seen.

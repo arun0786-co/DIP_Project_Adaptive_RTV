@@ -113,8 +113,8 @@ E grid: lambda_0 in {0.003, 0.01, 0.03, 0.05, 0.1, 0.2} x sigma_0 in {0.5, 1, 3}
 
 The first sweep put E's SSIM optimum at its smallest lambda_0 (0.003, sigma_0 3; SSIM 0.4855).
 As with fixed RTV, the sweep was extended to lambda_0 0.0003 and 0.001 before going further. The
-optimum stayed at (0.003, 3) and is now inside the grid (0.001: 0.4839, 0.01: 0.4851). The log of
-the first sweep is kept in `results/tune_exposure/log_first_sweep.txt`.
+optimum stayed at (0.003, 3) and is now inside the grid (0.001: 0.4839, 0.01: 0.4851). The rows of
+the first sweep are kept in `results/tune_exposure/per_image.csv` (lambda_0 of 0.003 and above).
 
 ### further tests
 

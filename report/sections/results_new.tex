@@ -96,7 +96,7 @@ on LOL-v2 real). With the tuned fixed RTV, HE lowers SSIM by about 0.10 and the 
 another 0.04; the bilateral filter restores 0.04, and the fusion with the main layer, whose own SSIM
 is 0.41, brings the output to about 0.51. HE doubles SD (from 36 to 75), which is what the paper's
 fitness and evaluation reward. The ranking of the stages is the same on the tune set
-(\texttt{results/stage\_ablation/log\_tune.txt}: SSIM 0.759 for MSRCR of E's RTV output against
+(\texttt{results/stage\_ablation/tune\_per\_image.csv}: SSIM 0.759 for MSRCR of E's RTV output against
 0.625 after the bilateral filter), so stopping the pipeline after MSRCR is a choice that could have
 been made without test data. We noticed it on the test sets first and report it as a post-hoc
 finding. It has two weaknesses. Its LOE is high: MSRCR rearranges local lightness, and on the real
