@@ -180,3 +180,28 @@ def run(workers):
                            [[c["comparison"], c["metric"], SET_NAMES[c["set"]],
                              f"{c['mean_diff']:+.4f} [{c['ci_low']:+.4f}, {c['ci_high']:+.4f}]", f"{c['p_holm']:.3g}",
                              f"{c['wins']}/{c['ties']}/{c['losses']}"] for c in comparisons]))
+
+
+def run_runtime(workers):
+    """single-process time of msrcr-auto on two 600 x 400 eval15 images, the first that keeps RTV and the
+    first that skips it; run on an idle machine."""
+    import time
+    d = out_dir("switch")
+    with Tee(d / "log_runtime.txt"):
+        rows = []
+        lows = {i: load_pair(i)[0] for i in splits()["eval15"]}
+        routes = {i: skips_rtv(_noise(low), presets.SWITCH_TAU) for i, low in lows.items()}
+        for skip in (False, True):
+            image_id = next(i for i in lows if routes[i] == skip)
+            low = lows[image_id]
+            api.enhance(low, "msrcr-auto")  # warm-up
+            times = []
+            for _ in range(5):
+                t0 = time.perf_counter()
+                api.enhance(low, "msrcr-auto")
+                times.append(time.perf_counter() - t0)
+            routed = "msrcr" if skip else "msrcr-n"
+            rows.append({"image": image_id, "shape": "x".join(map(str, low.shape[:2])), "routed": routed,
+                         "seconds": float(np.median(times))})
+            print(f"  {image_id} ({rows[-1]['shape']}, routed to {routed}): {rows[-1]['seconds']:.2f} s (median of 5)")
+        write_csv(d / "runtime.csv", rows)

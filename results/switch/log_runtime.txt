@@ -1,0 +1,2 @@
+  eval15/22 (400x600, routed to msrcr-n): 2.10 s (median of 5)
+  eval15/1 (400x600, routed to msrcr): 0.34 s (median of 5)

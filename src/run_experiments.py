@@ -64,6 +64,7 @@ EXPERIMENTS = {
     # fifth amendment: skip RTV on clean inputs, chosen on a tune set with clean images
     "tune_switch": switch.run_tune,
     "switch": switch.run,
+    "switch_runtime": switch.run_runtime,
 }
 
 
