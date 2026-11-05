@@ -540,6 +540,46 @@ def paper_table():
     return "\n".join(lines)
 
 
+SWITCH_SETS = [("lol", "LOL-v1 test"), ("v2real", "LOL-v2 real"), ("v2syn", "LOL-v2 synth."), ("sice", "SICE Part 1"),
+               ("sice2", "SICE Part 2")]
+
+
+def switch_table():
+    """fifth amendment: routing of msrcr-auto, its means next to msrcr-n and MSRCR of the input, and the
+    planned paired tests against msrcr-n."""
+    rows = read_csv(RESULTS / "switch" / "per_image.csv")
+    means = {(r["set"], r["method"]): r for r in read_csv(RESULTS / "switch" / "means.csv")}
+    tests = {(r["set"], r["metric"]): r for r in read_csv(RESULTS / "switch" / "comparisons.csv")
+             if r["comparison"] == "msrcr-auto - msrcr-n"}
+    lines = ["\\begin{table}[tbp]\n\\centering\\footnotesize\\setlength{\\tabcolsep}{3pt}",
+             "\\caption{Skipping RTV below a noise threshold ($\\tau = 0.0154$, chosen on the mixed tune set). "
+             "Skipped: images sent to MSRCR of the input. Means of \\texttt{msrcr-n} (MSRCR of N's RTV output), "
+             "\\texttt{msrcr-auto} and MSRCR of the input, and the paired difference \\texttt{msrcr-auto} minus "
+             "\\texttt{msrcr-n} (in brackets: images better/worse; bold: Holm-adjusted Wilcoxon $p < 0.05$ over "
+             "the five sets).}",
+             "\\label{tab:switch}",
+             "\\begin{tabular}{@{}lrrrrrrrrrr@{}}\n\\toprule",
+             "& & & \\multicolumn{2}{c}{\\texttt{msrcr-n}} & \\multicolumn{2}{c}{\\texttt{msrcr-auto}} & "
+             "\\multicolumn{2}{c}{MSRCR} & \\multicolumn{2}{c}{difference} \\\\",
+             "\\cmidrule(lr){4-5} \\cmidrule(lr){6-7} \\cmidrule(lr){8-9} \\cmidrule(lr){10-11}",
+             "set & n & skipped & SSIM & LPIPS & SSIM & LPIPS & SSIM & LPIPS & SSIM & LPIPS \\\\",
+             "\\midrule"]
+    for key, title in SWITCH_SETS:
+        sel = [r for r in rows if r["split"] == key]
+        cells = [title, str(len(sel)), str(sum(r["routed"] == "msrcr" for r in sel))]
+        for m in ("msrcr-n", "msrcr-auto", "msrcr"):
+            cells += [FMT[k].format(means[(key, m)][k]) for k in ("SSIM", "LPIPS")]
+        for k in ("SSIM", "LPIPS"):
+            t = tests[(key, k)]
+            d = _minus(float(t["mean_diff"]) if abs(float(t["mean_diff"])) >= 5e-5 else 0.0)
+            d = d if d.startswith("\u2212") else "+" + d
+            d = f"\\textbf{{{d}}}" if float(t["p_holm"]) < 0.05 else d
+            cells.append(f"{d} ({int(t['wins'])}/{int(t['losses'])})")
+        lines.append(" & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule\n\\end{tabular}\n\\end{table}\n"]
+    return "\n".join(lines)
+
+
 def _minus(x, d=4):
     return f"{x:.{d}f}".replace("-", "\u2212")
 
@@ -712,6 +752,7 @@ def run(workers):
     if (RESULTS / "tune_noise" / "summary.csv").exists():
         _write("tune_n.tex", tune_noise_table())
     if (RESULTS / "switch" / "per_image.csv").exists():
+        _write("switch.tex", switch_table())
         default = json.loads((RESULTS / "switch" / "selected.json").read_text())["default"]
         _write("command.tex", command_table(default))
         _write("paper_main.tex", paper_table())
