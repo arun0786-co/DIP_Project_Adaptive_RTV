@@ -643,7 +643,7 @@ SICE2_GROUPS = [("pipelines with ABC (seed 0)", [("sun2022", LABEL["default"]), 
                 ("pipeline with N, fusion ratio from the noise level", [("pipeline-n", "N, noise-aware $t$")]),
                 ("first stage only: MSRCR of the RTV output", [("first stage tuned", LABEL["tuned"]),
                                                                ("first stage E", LABEL["E"]),
-                                                               ("msrcr-n", "N (the command's default)"),
+                                                               ("msrcr-n", "N (\\texttt{msrcr-n})"),
                                                                ("msrcr-n, previous estimate", "N, estimate before the fix")]),
                 ("reference methods", [("he", "HE"), ("msrcr", "MSRCR"), ("lime", "LIME"), ("zero-dce", "Zero-DCE")])]
 

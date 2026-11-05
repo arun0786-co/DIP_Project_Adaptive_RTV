@@ -837,8 +837,8 @@ def fig_sice2():
 
 
 def photos_sice2():
-    """the SICE Part 2 shot with the median SSIM difference between the command's default and Zero-DCE, so the
-    panels are typical: input, reference, the default, Zero-DCE, the pipeline with N and the paper's pipeline."""
+    """the SICE Part 2 shot with the median SSIM difference between the first stage with N and Zero-DCE, so the
+    panels are typical: input, reference, msrcr-n, Zero-DCE, the pipeline with N and the paper's pipeline."""
     rows = read_csv(RESULTS / "sice2" / "per_image.csv")
     by = {(r["image"], r["method"]): r for r in rows}
     images = sorted({r["image"] for r in rows})
