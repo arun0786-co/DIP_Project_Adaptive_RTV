@@ -9,8 +9,10 @@ an experiment, before rebuilding the PDFs:
 
 It covers the abstracts of the report and the paper, the paper's results, the
 SICE Part 2 and noise switch sections of the report, the method table of the
-README and, when the local walkthrough exists (it is not in git), its numbers; the report's tables are generated
-from results/ by src/experiments/report_tables.py."""
+README and the walkthrough. Claims in a file that is not present (the local
+walkthrough, or the LaTeX sources in a clone without them) are skipped, and the
+script names the files it skipped. The report's tables are generated from
+results/ by src/experiments/report_tables.py."""
 
 import csv
 import json
@@ -258,10 +260,7 @@ def claims():
     for method in ("msrcr-auto", "msrcr-n", "pipeline-n", "sun2022", "sun2022-tuned", "he", "msrcr", "lime",
                    "zero-dce"):
         out.append(("README.md", f"README table row of {method}", readme_row(method)))
-    out += switch_claims(abstract, paper, noise_section, walk)
-    # the walkthrough is a local document (not in git): check it only where it exists
-    out += [c for c in local if (ROOT / c[0]).exists()]
-    return [c for c in out if c[0] != walk or (ROOT / walk).exists()]
+    return out + switch_claims(abstract, paper, noise_section, walk) + local
 
 
 def switch_claims(abstract, paper, noise_section, walk):
@@ -299,13 +298,19 @@ def switch_claims(abstract, paper, noise_section, walk):
 
 
 def main():
+    every = claims()
+    # a file that is not here (the local walkthrough, or the LaTeX sources in a clone without them) is skipped
+    absent = sorted({path for path, _, _ in every if not (ROOT / path).exists()})
+    present = [c for c in every if c[0] not in absent]
     failed = 0
-    for path, what, text in claims():
+    for path, what, text in present:
         body = re.sub(r"\s+", " ", (ROOT / path).read_text())
         ok = re.sub(r"\s+", " ", text) in body
         failed += not ok
         print(f"{'ok  ' if ok else 'MISS'} {path}: {what}: {text}")
-    print(f"{failed} of {len(claims())} claims missing")
+    if absent:
+        print(f"skipped {len(every) - len(present)} claims in files that are not here: {', '.join(absent)}")
+    print(f"{failed} of {len(present)} claims missing")
     sys.exit(1 if failed else 0)
 
 
