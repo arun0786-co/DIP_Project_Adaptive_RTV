@@ -2,7 +2,7 @@
 line (lowlight.cli).
 
     from lowlight.api import enhance
-    out = enhance(low)                     # h x w x 3 uint8 RGB in and out
+    out = enhance(low)                     # h x w x 3 uint8 RGB in and out (msrcr-auto)
     out = enhance(low, method="sun2022")   # the paper's pipeline as reproduced
 
 The settings are in lowlight.presets. They were selected on 600 x 400 LOL
@@ -20,7 +20,7 @@ from lowlight.fusion import fuse, noise_aware_ratio, ratio_weights
 from lowlight.lime import lime
 from lowlight.pipeline import SunConfig, compensation_layer, main_layer, optimise_weights
 from lowlight.retinex import msrcr
-from lowlight.variants import normalised_noise_std, structure
+from lowlight.variants import normalised_noise_std, skips_rtv, structure
 
 CFG = SunConfig()
 
@@ -45,6 +45,12 @@ def _first_stage(low, seed):
     return msrcr(to_uint8(255.0 * structure(low, presets.N_RTV)))
 
 
+def _switch(low, seed):
+    if skips_rtv(normalised_noise_std(low / 255.0), presets.SWITCH_TAU):
+        return msrcr(low)
+    return _first_stage(low, seed)
+
+
 def _zero_dce(low, seed):
     from lowlight.zero_dce import zero_dce  # needs torch and the authors' weights
     return zero_dce(low)
@@ -52,6 +58,8 @@ def _zero_dce(low, seed):
 
 # name: (function of (low, seed), description)
 METHODS = {
+    "msrcr-auto": (_switch, "MSRCR of the input when it is clean (noise below the tuned threshold), "
+                            "otherwise msrcr-n"),
     "msrcr-n": (_first_stage, "MSRCR of the noise-aware RTV structure image (the pipeline's first stage)"),
     "pipeline-n": (_noise_pipeline, "the full pipeline with noise-aware RTV; fusion ratio from the noise "
                                     "level instead of ABC"),

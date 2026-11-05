@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from lowlight import api, cli, presets
 from lowlight.data import read_rgb, write_rgb
 from lowlight.fusion import fuse, noise_aware_ratio, ratio_weights
+from lowlight.retinex import msrcr
 
 
 def _low(h=48, w=64, seed=0):
@@ -55,6 +56,15 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(out.dtype, np.uint8)
                 self.assertEqual(out.shape, low.shape)
                 self.assertGreater(out.mean(), low.mean())
+
+    def test_switch_skips_rtv_only_on_clean_inputs(self):
+        noisy = _low()
+        clean = _low()
+        clean[:] = np.round(np.median(_low().reshape(-1, 3), axis=0))  # flat: no noise at all
+        clean[:, :32] //= 2
+        self.assertTrue(np.array_equal(api.enhance(clean, "msrcr-auto"), msrcr(clean)))
+        self.assertTrue(np.array_equal(api.enhance(noisy, "msrcr-auto"), api.enhance(noisy, "msrcr-n")))
+        self.assertFalse(np.array_equal(msrcr(noisy), api.enhance(noisy, "msrcr-n")))
 
     def test_abc_methods_are_deterministic_for_a_seed(self):
         low = _low(seed=3)

@@ -29,9 +29,15 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(presets.N_RATIO, expected)
         self.assertEqual(presets.N_RATIO["s_ref"], presets.N_RTV["sigma_ref"])
 
+    def test_switch_threshold(self):
+        self.assertEqual(presets.SWITCH_TAU, _json("switch", "selected.json")["tau"])
+        self.assertEqual(_json("switch", "selected.json")["s_ref"], presets.N_RTV["sigma_ref"])
+
     def test_default_method(self):
-        self.assertEqual(presets.DEFAULT_METHOD, _json("final", "selected.json")["method"])
+        self.assertEqual(presets.DEFAULT_METHOD, _json("switch", "selected.json")["default"])
         self.assertEqual(api.DEFAULT, presets.DEFAULT_METHOD)
+        # the choice before the fifth amendment, among the two methods built on N
+        self.assertEqual(_json("final", "selected.json")["method"], "msrcr-n")
 
 
 if __name__ == "__main__":
