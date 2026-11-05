@@ -34,7 +34,7 @@ sh tools/download_zero_dce.sh                               # optional: the Zero
 ```
 
 ```text
-.venv/bin/lowlight enhance photo.jpg -o photo_out.png            # the default method, msrcr-n
+.venv/bin/lowlight enhance photo.jpg -o photo_out.png            # the default method, msrcr-auto
 .venv/bin/lowlight enhance photos/ -o out/ --method pipeline-n   # every image in a folder
 .venv/bin/lowlight methods                                       # list the methods
 .venv/bin/lowlight metrics out.png --reference normal.png --input photo.jpg
@@ -56,7 +56,8 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 
 | method | what it runs | s / image | LOL SSIM | LOL LPIPS | SICE Part 2 SSIM | SICE Part 2 LPIPS |
 |---|---|---|---|---|---|---|
-| `msrcr-n` (default) | noise-aware RTV (N), then MSRCR: the pipeline's first stage | 2.2 | 0.753 | 0.324 | 0.605 | 0.339 |
+| `msrcr-auto` (default) | `msrcr-n`, or MSRCR of the input when its noise is below a threshold | 2.1 / 0.3 | 0.751 | 0.325 | 0.605 | 0.326 |
+| `msrcr-n` | noise-aware RTV (N), then MSRCR: the pipeline's first stage | 2.2 | 0.753 | 0.324 | 0.605 | 0.339 |
 | `pipeline-n` | the full pipeline with N; fusion ratio from the noise level, no ABC | 2.5 | 0.643 | 0.389 | 0.569 | 0.360 |
 | `sun2022` | Sun et al. (2022) as reproduced: RTV (0.01, 3), ABC | 25.9 | 0.495 | 0.497 | 0.550 | 0.387 |
 | `sun2022-tuned` | the same with RTV (0.001, 0.5), tuned on LOL | 26.1 | 0.512 | 0.457 | 0.571 | 0.358 |
@@ -65,20 +66,27 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 | `lime` | LIME (Guo et al. 2017), without its denoising step | 0.4 | 0.402 | 0.490 | 0.620 | 0.194 |
 | `zero-dce` | Zero-DCE (Guo et al. 2020), the authors' weights | 0.4 | 0.508 | 0.418 | 0.640 | 0.189 |
 
-- The default was chosen on the 40 LOL tune images, by a rule fixed beforehand (the higher mean SSIM
-  of the two methods built on N). On real low-light captures (LOL, LOL-v2 real) it is the closest to
-  the references by SSIM of all eight methods. It looks washed out and its lightness-order error is
-  high. On clean inputs it is not the best: on SICE Part 2 Zero-DCE and LIME are better by SSIM and
-  LPIPS, and plain `msrcr` matches its SSIM with a better LPIPS. On synthetic LOL-v2 and SICE Part 1,
-  `msrcr` and `zero-dce` also do better (Zero-DCE was trained on SICE Part 1).
+- The default skips RTV when the input's noise, measured after exposure normalisation, is below
+  0.0154, and otherwise runs `msrcr-n` (time: 2.1 s with RTV, 0.3 s without). The threshold and the
+  choice of default were made on 80 tune images, the 40 LOL tune images and 40 clean LOL-v2 synthetic
+  training pairs, by a rule fixed beforehand (fifth amendment in `docs/variants_and_protocol.md`).
+  The idea came from test results, so on these test sets it is a post-hoc check.
+- On real low-light captures (LOL, LOL-v2 real) the default keeps RTV for almost every image; only
+  `msrcr-n` has a higher SSIM there (by 0.002 to 0.005). On clean inputs it skips RTV for 79 to 91%
+  of the images and lowers LPIPS by 0.013 to 0.021 against `msrcr-n`, but it is still not the best: on
+  SICE Part 2 Zero-DCE and LIME are better by SSIM and LPIPS and plain `msrcr` has a better LPIPS; on
+  synthetic LOL-v2 and SICE Part 1, `msrcr` does better on both and `zero-dce` on LPIPS (Zero-DCE was
+  trained on SICE Part 1). It looks washed out and its lightness-order error is high.
 - Inputs larger than 600 px on the long side are area-downscaled first, because every setting was
   chosen at LOL's size and RTV's window is in pixels. `--max-side 0` keeps the full size (slow: RTV
   solves a sparse system per channel).
 - Install in editable mode (`-e`) as above: the Zero-DCE weights (`data/weights/`) and the LPIPS cache
   (`data/torch_cache/`) are looked up in the repository.
-- Run through the package, the default reproduces the scores of the study exactly on all 421 test
+- Run through the package, `msrcr-n` reproduces the scores of the study exactly on all 421 test
   images of LOL, LOL-v2 and SICE Part 1, and every other method on a sample of each set
-  (`results/final/log.txt`, `agreement.csv`). SICE Part 2 was run through the package to begin with.
+  (`results/final/log.txt`, `agreement.csv`). SICE Part 2 was run through the package to begin with,
+  and `msrcr-auto` on all 1,188 test images; each of its outputs equals the stored output of `msrcr-n`
+  or `msrcr` (`results/switch/log.txt`).
 
 ## Reproducing the study
 
@@ -88,6 +96,7 @@ uv pip install --python .venv/bin/python -r requirements.txt     # pinned versio
 uv pip install --python .venv/bin/python -e .
 sh tools/download_lol.sh               # LOL (347 MB) into data/lol_dataset, sha256 checked
 .venv/bin/python tools/download_lolv2_test.py   # LOL-v2 test folders only (117 MB) into data/lolv2
+.venv/bin/python tools/download_lolv2_test.py --tune   # 40 LOL-v2 synthetic training pairs (17 MB), the clean tune images
 .venv/bin/python tools/download_sice_test.py    # SICE Part 1 test scenes (244 MB) into data/sice, pinned, sha256 checked
 .venv/bin/python tools/download_sice_part2.py   # SICE Part 2 (4.9 GB archive; 767 shots, 229 references) into data/sice2, sha256 checked
 sh tools/download_zero_dce.sh          # Zero-DCE weights (320 kB) into data/weights, sha256 checked
@@ -99,7 +108,7 @@ All commands run from the repository root, in this order. Each writes tables, lo
 to `results/<experiment>/`; times are for a 12-core M4 Pro.
 
 ```text
-.venv/bin/python -m unittest discover -s tests -v                           # 85 tests
+.venv/bin/python -m unittest discover -s tests -v                           # 89 tests
 .venv/bin/python src/run_experiments.py --experiment reproduce_paper10       # ~6 min
 .venv/bin/python src/run_experiments.py --experiment baseline                # ~33 min
 .venv/bin/python src/run_experiments.py --experiment grid                    # ~50 min, lambda x sigma
@@ -129,7 +138,11 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment noise_fix_compare       # N before (kept in results/noise_fix) and after
 .venv/bin/python src/run_experiments.py --experiment sice2                   # ~36 min, the methods without ABC
 .venv/bin/python src/run_experiments.py --experiment sice2_abc               # ~4.5 h, the four outputs that run ABC
+# added in the fifth amendment: skip RTV on clean inputs
+.venv/bin/python src/run_experiments.py --experiment tune_switch             # ~1 min, the threshold on the mixed tune set
+.venv/bin/python src/run_experiments.py --experiment switch                  # ~5 min, msrcr-auto on every test set
 .venv/bin/python src/run_experiments.py --experiment runtime                 # ~5 min, run on an idle machine
+.venv/bin/python src/run_experiments.py --experiment switch_runtime          # <1 min, idle machine
 .venv/bin/python src/run_experiments.py --experiment stats_extension
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
@@ -153,7 +166,7 @@ src/lowlight/            the command: api (enhance), cli (lowlight), presets (se
 src/experiments/         reproduce (paper's ten images), study (baseline, grid, tune_variants,
                          evaluate, runtime), stats_tables, figures
 src/experiments/         (added) exposure (variant E, LOL-v2, sweeps), noise (variant N), sice,
-                         other_methods, ablation, fusion_analysis, final, stats_extension,
+                         other_methods, ablation, fusion_analysis, final, switch, stats_extension,
                          report_figures, report_tables
 src/run_experiments.py   entry point
 pyproject.toml           package metadata and the lowlight script
@@ -234,3 +247,13 @@ Added in the fourth amendment (`docs/results.md` sections 21 to 23):
   best of the four RTV settings (LPIPS -0.021 against the tuned fixed lambda, -0.031 against E), but
   every pipeline is far behind Zero-DCE. The first stage keeps its SSIM lead over the full pipeline
   there (0.605 against 0.578) but not its LPIPS lead (0.339 against 0.337).
+
+Added in the fifth amendment (`docs/results.md` section 24):
+
+- Plain MSRCR had a lower LPIPS than `msrcr-n` on every clean test set, so we tested a switch that skips RTV when the
+  noise estimate is below a threshold, chosen on the LOL tune images plus 40 clean LOL-v2 synthetic
+  training pairs (0.0154, half the typical LOL noise). It skips RTV for 6 of 115 LOL and 4 of 91 LOL-v2
+  real images (SSIM -0.002 and -0.005, not significant) and for 79 to 91% of the clean images, where
+  it lowers LPIPS by 0.013 to 0.021. That is 39 to 68% of the gap to plain MSRCR: some clean images
+  measure as noisy as LOL captures and would still be better unsmoothed. The switch is now the
+  command's default.
