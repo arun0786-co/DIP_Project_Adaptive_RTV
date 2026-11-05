@@ -18,6 +18,20 @@ report/*.log
 report/*.blg
 report/*.aux
 
+# local-only documents, not in the repo: the walkthrough, the detailed workflow document
+# and the diagrams and photos only they use
+report/walkthrough.tex
+report/walkthrough.pdf
+report/walkthrough/
+report/workflow.tex
+report/workflow.pdf
+report/workflow/
+report/diagrams/map.tex
+report/diagrams/noise.tex
+report/diagrams/scaling.tex
+report/diagrams/sice2rule.tex
+report/figures/photos/first_eval15_1_*.jpg
+
 # run logs and text summaries the stages write; the numbers are in the .csv and .json files
 *.txt
 !requirements.txt
