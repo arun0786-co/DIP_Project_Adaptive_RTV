@@ -136,6 +136,12 @@ def noise_lambda_scale(s, sigma_ref, gamma=2.0, clip=NOISE_CLIP):
     return float(np.clip((max(s, 1e-6) / sigma_ref) ** gamma, *clip))
 
 
+def skips_rtv(s, tau):
+    """the switch of the fifth amendment: True when the noise level s is below tau, so the
+    input is clean enough to skip RTV; an undefined level (nan) keeps RTV."""
+    return bool(np.isfinite(s) and s < tau)
+
+
 def noise_normalised(img, lam, sigma, sigma_ref, gamma=2.0, spread=None, exclude_clipped=True):
     """variant N on an h x w x 3 image in [0, 1]."""
     c = exposure_scale(img)
