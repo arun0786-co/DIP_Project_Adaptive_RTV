@@ -1,6 +1,7 @@
 """Flag stock phrases, dashes and filler in the write-ups.
 
-Scans the LaTeX sources of the report, the paper and the walkthrough, the README,
+Scans the LaTeX sources of the report and the paper (and of the local walkthrough
+and workflow documents where they exist), the README,
 docs/ and notes/, and lists every match with its file and line. Code, commands,
 math, citations and verbatim blocks are skipped. Run it after editing prose:
 
@@ -18,7 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (sorted((ROOT / "report").glob("*.tex")) + sorted((ROOT / "report" / "sections").glob("*.tex"))
-         + sorted((ROOT / "report" / "walkthrough").glob("*.tex")) + [ROOT / "README.md"] + sorted((ROOT / "docs").glob("*.md")) + sorted((ROOT / "notes").glob("*.md")))
+         + sorted((ROOT / "report" / "walkthrough").glob("*.tex"))
+         + sorted((ROOT / "report" / "workflow").glob("*.tex")) + [ROOT / "README.md"] + sorted((ROOT / "docs").glob("*.md")) + sorted((ROOT / "notes").glob("*.md")))
 SKIP = {"preamble.tex"}
 
 WORDS = (r"delve[sd]?|crucial(ly)?|pivotal|intricate|intricacies|tapestry|testament|showcas\w*|underscor\w*|"

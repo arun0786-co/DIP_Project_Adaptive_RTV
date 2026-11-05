@@ -8,8 +8,8 @@ an experiment, before rebuilding the PDFs:
     .venv/bin/python tools/check_claims.py
 
 It covers the abstracts of the report and the paper, the paper's results, the
-SICE Part 2 section of the report, the walkthrough's pipeline stages and noise
-levels, and the method table of the README; the report's tables are generated
+SICE Part 2 and noise switch sections of the report, the method table of the
+README and, when the local walkthrough exists (it is not in git), its numbers; the report's tables are generated
 from results/ by src/experiments/report_tables.py."""
 
 import csv
@@ -236,7 +236,7 @@ def claims():
     ssim, main, final = stages_e()
     noise = {r["sets"]: float(r["median"]) for r in _read("stats_extension/noise_levels.csv")}
     walk = "report/walkthrough/part2.tex"
-    out += [
+    local = [
         (walk, "SSIM lost and regained by the stages after the first, E on LOL",
          f"HE then takes off {ssim['MSRCR'] - ssim['+HE']:.2f} SSIM and the gamma another "
          f"{ssim['+HE'] - ssim['+gamma']:.2f}; the bilateral filter gives {ssim['+BF'] - ssim['+gamma']:.2f} back, and "
@@ -259,7 +259,9 @@ def claims():
                    "zero-dce"):
         out.append(("README.md", f"README table row of {method}", readme_row(method)))
     out += switch_claims(abstract, paper, noise_section, walk)
-    return out
+    # the walkthrough is a local document (not in git): check it only where it exists
+    out += [c for c in local if (ROOT / c[0]).exists()]
+    return [c for c in out if c[0] != walk or (ROOT / walk).exists()]
 
 
 def switch_claims(abstract, paper, noise_section, walk):

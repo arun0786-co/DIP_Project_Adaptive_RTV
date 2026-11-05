@@ -1,4 +1,4 @@
-"""Figures and image panels for report/report.tex and report/walkthrough.tex.
+"""Figures and image panels for report/report.tex and report/paper.tex.
 
 Every plot has at most two panels side by side, and photographs are written as
 separate files so the LaTeX source places at most two per row. Plots follow

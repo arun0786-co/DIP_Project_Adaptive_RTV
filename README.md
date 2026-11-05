@@ -11,8 +11,7 @@ RTV), a noise-aware RTV (variant N) and a fusion ratio set from the same noise e
 cross-dataset test on LOL-v2, a test on real exposures of the same scenes (SICE), an input-exposure
 sweep, reference methods (HE, MSRCR, LIME, Zero-DCE), a stage-by-stage ablation and a test of whether
 the ABC search is needed. The code is packaged as a command, `lowlight`, that runs every method on
-your own images. The full write-up is `report/report.pdf`; `report/walkthrough.pdf` explains every
-step in plain language; `report/paper.pdf` is an 8-page version of the main results, not yet in any
+your own images. The full write-up is `report/report.pdf`; `report/paper.pdf` is an 8-page version of the main results, not yet in any
 venue's template.
 
 Every algorithm is implemented here with NumPy: RTV, histogram equalization, the bilateral
@@ -84,9 +83,9 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
   (`data/torch_cache/`) are looked up in the repository.
 - Run through the package, `msrcr-n` reproduces the scores of the study exactly on all 421 test
   images of LOL, LOL-v2 and SICE Part 1, and every other method on a sample of each set
-  (`results/final/log.txt`, `agreement.csv`). SICE Part 2 was run through the package to begin with,
+  (`results/final/agreement.csv`). SICE Part 2 was run through the package to begin with,
   and `msrcr-auto` on all 1,188 test images; each of its outputs equals the stored output of `msrcr-n`
-  or `msrcr` (`results/switch/log.txt`).
+  or `msrcr` (`results/switch/per_image.csv`).
 
 ## Reproducing the study
 
@@ -104,8 +103,8 @@ sh tools/download_zero_dce.sh          # Zero-DCE weights (320 kB) into data/wei
 
 The first LPIPS call downloads AlexNet weights (233 MB) into `data/torch_cache/`.
 
-All commands run from the repository root, in this order. Each writes tables, logs and figures
-to `results/<experiment>/`; times are for a 12-core M4 Pro.
+All commands run from the repository root, in this order. Each writes tables and figures to
+`results/<experiment>/`, and a log (`log*.txt`, not kept in git); times are for a 12-core M4 Pro.
 
 ```text
 .venv/bin/python -m unittest discover -s tests -v                           # 89 tests
@@ -120,7 +119,7 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment figures                 # ~2 min
 # added after the proposal's study
 .venv/bin/python src/run_experiments.py --experiment tune_exposure           # ~13 min, variant E grid
-.venv/bin/python src/run_experiments.py --experiment rtv_exposure            # ~6 min, RTV alone under gains (+ facts.txt)
+.venv/bin/python src/run_experiments.py --experiment rtv_exposure            # ~6 min, RTV alone under gains
 .venv/bin/python src/run_experiments.py --experiment evaluate_exposure       # ~48 min, E0/E/EC0 on the test sets
 .venv/bin/python src/run_experiments.py --experiment cross_dataset           # ~96 min, LOL-v2
 .venv/bin/python src/run_experiments.py --experiment other_methods           # ~12 min with 2 workers; HE, MSRCR, LIME, Zero-DCE
@@ -146,9 +145,9 @@ to `results/<experiment>/`; times are for a 12-core M4 Pro.
 .venv/bin/python src/run_experiments.py --experiment stats_extension
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
-.venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper, the walkthrough and this README
+.venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper and this README
 .venv/bin/python tools/check_prose.py        # stock phrases, dashes and filler in every write-up
-cd report && tectonic report.tex && tectonic walkthrough.tex && tectonic paper.tex   # the three PDFs
+cd report && tectonic report.tex && tectonic paper.tex   # the two PDFs
 ```
 
 `--workers N` sets the number of processes (default: cores - 2). The stage ablation, exposure sweep
@@ -173,9 +172,9 @@ pyproject.toml           package metadata and the lowlight script
 tests/                   unittest checks against analytic cases, brute force and library references
 notes/                   reading notes on the papers
 docs/                    reproduction decisions, variant design and protocol, results
-report/                  LaTeX sources and PDFs of the report and the walkthrough
+report/                  LaTeX sources and PDFs of the report and the paper
 papers/                  downloaded PDFs (not in git)
-results/                 tables (.csv/.txt), logs and figures
+results/                 tables (.csv, .json) and figures; the stages' logs (.txt) stay out of git
 tools/                   dataset and weight downloads, check_claims.py, check_prose.py
 ```
 
