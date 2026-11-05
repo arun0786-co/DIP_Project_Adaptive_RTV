@@ -1,5 +1,6 @@
 """LOL dataset access, the fixed image splits used in every experiment, the
-LOL-v2 test sets used for the cross-dataset check, and the SICE test shots."""
+LOL-v2 test sets used for the cross-dataset check, the clean LOL-v2 tune pairs
+of the fifth amendment, and the SICE test shots."""
 
 from pathlib import Path
 
@@ -10,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LOL_DIR = ROOT / "data" / "lol_dataset"
 LOLV2_DIR = ROOT / "data" / "lolv2"   # tools/download_lolv2_test.py
 LOLV2_SETS = {"v2real": "real", "v2syn": "synthetic"}
+# fifth amendment: 40 LOL-v2 synthetic training pairs, the clean half of the mixed tune set
+# (tools/download_lolv2_test.py --tune)
+LOLV2_TUNE = ("v2syntrain", "synthetic_train")
 SICE_DIR = ROOT / "data" / "sice"     # tools/download_sice_test.py
 SICE_LONG_SIDE = 600                  # SICE shots are up to 4000 x 3000; area-downscaled like LOL's size
 SICE2_DIR = ROOT / "data" / "sice2"   # tools/download_sice_part2.py: SICE Part 2, Zero-DCE's test shots
@@ -71,8 +75,8 @@ def load_pair(image_id):
         label = next((SICE2_DIR / "Label").glob(f"{sequence}.*"))  # .JPG, .jpg or .PNG
         return _sice_image(SICE2_DIR / sequence / f"{shot}.JPG"), _sice_image(label, SICE2_LABEL_TURN.get(sequence))
     split, stem = image_id.split("/")
-    if split in LOLV2_SETS:
-        folder = LOLV2_DIR / LOLV2_SETS[split]
+    if split in LOLV2_SETS or split == LOLV2_TUNE[0]:
+        folder = LOLV2_DIR / LOLV2_SETS.get(split, LOLV2_TUNE[1])
         return read_rgb(folder / "low" / f"{stem}.png"), read_rgb(folder / "normal" / f"{stem}.png")
     low = read_rgb(LOL_DIR / split / "low" / f"{stem}.png")
     high = read_rgb(LOL_DIR / split / "high" / f"{stem}.png")
@@ -105,6 +109,17 @@ def lolv2_sets():
         stems = sorted(f.stem for f in (LOLV2_DIR / folder / "low").glob("*.png"))
         out[name] = [f"{name}/{s}" for s in stems if s not in LOLV2_REAL_TUNE_SCENES or name != "v2real"]
     return out
+
+
+def lolv2_tune():
+    """the 40 clean LOL-v2 synthetic training pairs added to the tune set in the fifth amendment."""
+    name, folder = LOLV2_TUNE
+    return [f"{name}/{f.stem}" for f in sorted((LOLV2_DIR / folder / "low").glob("*.png"))]
+
+
+def mixed_tune():
+    """the fifth amendment's tune set: the 40 LOL tune images and the 40 clean LOL-v2 pairs."""
+    return splits()["tune"] + lolv2_tune()
 
 
 def sice_images():
