@@ -17,9 +17,13 @@ class FusionObjective:
     conventions as lowlight.metrics.paper. ABC calls this ~9000 times per
     image, so it works in place on float32 buffers. The pixel values are
     integers and the gradients half-integers, so float32 holds them exactly;
-    only the final square roots and sums carry float32 rounding (~1e-6)."""
+    only the final square roots and sums carry float32 rounding (~1e-6).
+    ag_weight multiplies AG: 1 is eq. 28 with the tables' AG (mean over the
+    channels); the paper's fig. 7 is matched only when AG weighs 3 to 4.2 times
+    as much (summed over the channels, lowlight.pipeline.PAPER)."""
 
-    def __init__(self, main, comp):
+    def __init__(self, main, comp, ag_weight=1.0):
+        self.ag_weight = float(ag_weight)
         self.M = np.asarray(main, dtype=np.float32)
         self.C = np.asarray(comp, dtype=np.float32)
         h, w, _ = self.M.shape
@@ -78,7 +82,7 @@ class FusionObjective:
         gx *= 0.5
         np.sqrt(gx, out=gx)
         ag = gx.sum(dtype=np.float64) / self.norm
-        return float((sd + ie + ag) / 3.0)
+        return float((sd + ie + self.ag_weight * ag) / 3.0)
 
 
 def ratio_weights(t):
