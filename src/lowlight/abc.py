@@ -39,7 +39,8 @@ def abc_maximize(f, lower, upper, n_pop=45, max_iter=100, limit=90, accel=1.0, s
     for _ in range(max_iter):
         for i in range(n_pop):  # employed bees
             try_move(i)
-        prob = fit / fit.sum()
+        total = fit.sum()
+        prob = fit / total if total > 0 else np.full(n_pop, 1.0 / n_pop)
         for i in rng.choice(n_pop, size=n_pop, p=prob):  # onlookers
             try_move(i)
         for i in np.flatnonzero(trials >= limit):  # scouts
