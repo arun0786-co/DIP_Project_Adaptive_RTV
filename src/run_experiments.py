@@ -16,7 +16,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECL
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from experiments import (ablation, exposure, figures, final, fusion_analysis, noise, other_methods,  # noqa: E402
-                         report_figures, report_tables, reproduce, sice, sice2, stats_extension, stats_tables, study,
+                         paper_pipeline, report_figures, report_tables, reproduce, sice, sice2, stats_extension, stats_tables, study,
                          switch)
 
 # in running order
@@ -65,6 +65,9 @@ EXPERIMENTS = {
     "tune_switch": switch.run_tune,
     "switch": switch.run,
     "switch_runtime": switch.run_runtime,
+    # after the audit of the reproduction: the setting the paper's own figures support
+    "reproduce_figures": paper_pipeline.run_figures,
+    "paper_pipeline": paper_pipeline.run,
 }
 
 
