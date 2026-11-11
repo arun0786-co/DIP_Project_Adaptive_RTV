@@ -67,22 +67,24 @@ def gaussian_blur(img, sigma, radius=None, border="reflect101"):
     return separable_filter(img, gaussian_kernel1d(sigma, radius), border)
 
 
+def _window_sum(x, r, axis):
+    """sum of x over i - r .. i + r along one axis, the window clipped to the array."""
+    n = x.shape[axis]
+    cum = np.cumsum(x, axis=axis)
+    idx = np.arange(n)
+    upper = np.take(cum, np.minimum(idx + r, n - 1), axis=axis)
+    lower = np.take(cum, np.maximum(idx - r - 1, 0), axis=axis)
+    shape = [1] * x.ndim
+    shape[axis] = n
+    return upper - lower * (idx - r - 1 >= 0).reshape(shape)
+
+
 def box_sum(img, r):
     """sum over the (2r+1)^2 window around every pixel, the window clipped to
-    the image (He et al.'s boxfilter). Works on 2-d or h x w x c arrays."""
+    the image (He et al.'s boxfilter). Works on 2-d or h x w x c arrays of any
+    size, also smaller than the window."""
     img = np.asarray(img, dtype=np.float64)
-    h, w = img.shape[:2]
-    cum = np.cumsum(img, axis=0)
-    out = np.empty_like(img)
-    out[:r + 1] = cum[r:2 * r + 1]
-    out[r + 1:h - r] = cum[2 * r + 1:h] - cum[:h - 2 * r - 1]
-    out[h - r:] = cum[h - 1:h] - cum[h - 2 * r - 1:h - r - 1]
-    cum = np.cumsum(out, axis=1)
-    res = np.empty_like(img)
-    res[:, :r + 1] = cum[:, r:2 * r + 1]
-    res[:, r + 1:w - r] = cum[:, 2 * r + 1:w] - cum[:, :w - 2 * r - 1]
-    res[:, w - r:] = cum[:, w - 1:w] - cum[:, w - 2 * r - 1:w - r - 1]
-    return res
+    return _window_sum(_window_sum(img, r, 0), r, 1)
 
 
 def box_mean(img, r):
