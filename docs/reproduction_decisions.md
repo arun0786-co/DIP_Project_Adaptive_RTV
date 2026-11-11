@@ -5,6 +5,49 @@ from `results/reproduce_paper10/per_image.csv` and the summary the stage prints 
 src/run_experiments.py --experiment reproduce_paper10`), which runs the pipeline on the ten images of
 the paper's tables 3 to 5.
 
+## audit of 2026-11: the paper's figures support another reading
+
+The choices below are the ones the study's experiments ran on (the "chain" reading). A later audit
+compared our intermediate images with the paper's own figures, extracted from its PDF and registered
+panel by panel, and found that they fit a different setting, `lowlight.pipeline.PAPER`:
+
+| step | study baseline | what the paper's figures show | evidence |
+|---|---|---|---|
+| how RTV feeds MSRCR | MSRCR of the RTV output | RTV gives one illumination map, the channel mean of its output, used inside MSRCR of the input | fig. 6: the MSRCR panel is detailed and its colours match only the shared map; the chain layer is blurred. The text also says the original image is processed by MSRCR |
+| gamma step | eq. 24 as printed (darkens by 22 levels) | no visible effect | fig. 6 panels C and D have the same tone curve to within 1.5 levels |
+| bilateral filter | d 9, sigma 75 | stronger, sigma about 150 to 200 | fig. 7 fit |
+| fitness | (SD + IE + AG) / 3 with the tables' AG | AG weighs 3 to 4.2 times as much (summed over the channels) | with the tables' AG no setting fits fig. 7 (rmse 4 to 6 on a 0 to 42 scale) |
+| weights | optimum on either edge of the box | main layer weight 1, compensation about 0.4, on every image | fig. 10: each printed output is closest to 0.7 M + 0.3 C |
+
+Unchanged and confirmed by the figures: RTV lambda 0.01 and sigma 3 (fig. 5 panel against ours:
+SSIM 0.988), per-channel HE (fig. 4: channel means equal).
+
+`python src/run_experiments.py --experiment reproduce_figures` compares both settings on the ten images
+(`results/reproduce_figures/summary.csv`):
+
+| | SD (rel. err) | IE | AG | fig. 7 rmse | fitness optimum | optimum on the main edge |
+|---|---|---|---|---|---|---|
+| paper | 65.70 | 7.785 | 7.52 | | 42.0534 (fig. 9) | |
+| study baseline | 68.99 (5.0%) | 7.833 (0.9%) | 6.61 (28.9%) | 6.11 | 32.7 to 34.8 | 5 of 10 |
+| figure-supported | 67.17 (3.5%) | 7.810 (0.8%) | 10.12 (34.4%) | 0.20 (our485/44) | 42.06 on our485/44 | 10 of 10 |
+
+Errors are means of the per-image relative errors. Fig. 7 was digitised from its colours
+(`src/experiments/paper_fig7.csv`); its W1 axis is read as the compensation layer ("Image_1" in fig. 2).
+What stays open: AG. The figure-supported output is sharper than table 5 says, and settings smooth
+enough to match AG lose the fit of fig. 7 and SD. The filter radius and diameter cannot be told apart
+from their strengths, and the AG weight trades off against the filter strength, so the setting is one
+point of a family. The earlier statement that the reproduction is "within 5, 1 and 12%" held for the
+ten-image means only; per image the baseline's AG is off by 29% on average.
+
+The paper's statistics, recomputed from its tables 3 to 5: Friedman chi-square 52.671 (IE) and 48.386
+(AG) as printed, 54.895 for SD against the printed 52.457; Wilcoxon Z 2.803 with asymptotic p 0.0051
+as printed (the exact p is 0.002). The abstract's means imply input means of SD 14.26, IE 5.30 and AG
+1.70; LOL's training split has 11.09, 4.72 and 1.44, so they are not means over 200 random LOL images.
+
+On the 115 LOL test images the figure-supported pipeline scores SSIM 0.447 and LPIPS 0.495, the study
+baseline 0.495 and 0.497 (`results/paper_pipeline`). The study's conclusions about RTV variants were
+drawn on the baseline and have not been re-run on the figure-supported setting.
+
 ## what we could pin down exactly
 
 | question | answer | evidence |

@@ -850,3 +850,33 @@ Means and the paired difference msrcr-auto - msrcr-n (images better/worse; Holm 
   0.605 / 0.326.
 - Time (`switch_runtime`, one process, 600 x 400): 2.10 s on eval15/22 (keeps RTV), 0.34 s on eval15/1
   (skips RTV; its noise 0.0151 is just below tau).
+
+## 25. the paper's pipeline in the setting its figures support (audit)
+
+`results/reproduce_figures/` and `results/paper_pipeline/` (stages `reproduce_figures`, `paper_pipeline`).
+Background and evidence: `reproduction_decisions.md`. Post hoc: added after every test set had been seen;
+no setting of our methods was changed.
+
+On the paper's ten images the figure-supported setting reproduces fig. 7 (rmse 0.20 on a 0 to 42 scale,
+image our485/44, where the fitness optimum is 42.06 against the paper's 42.0534), puts the optimum on
+the main edge for all ten images, and gives SD 67.17, IE 7.810, AG 10.12 against 65.70, 7.785, 7.52.
+
+LOL test images (n = 115), ABC seed 0, means:
+
+| method | PSNR | SSIM | LPIPS | NIQE | LOE |
+|---|---|---|---|---|---|
+| Sun et al., figure-supported | 15.68 | 0.447 | 0.495 | 8.08 | 323 |
+| Sun et al., study baseline (chain) | 15.74 | 0.495 | 0.497 | 8.00 | 301 |
+| msrcr-auto (the command's default) | 16.05 | 0.751 | 0.325 | 6.50 | 560 |
+| msrcr-n | 16.10 | 0.753 | 0.324 | 6.46 | 561 |
+| MSRCR | 15.42 | 0.569 | 0.461 | 7.94 | 509 |
+| LIME | 15.86 | 0.401 | 0.490 | 8.82 | 287 |
+| Zero-DCE | 13.61 | 0.508 | 0.418 | 8.27 | 151 |
+| HE | 15.12 | 0.383 | 0.555 | 8.68 | 165 |
+
+Paired against the figure-supported pipeline (Wilcoxon, Holm over 35 tests): msrcr-auto has a higher
+SSIM on 110 images (+0.303), a lower LPIPS on 97 (-0.170) and a lower NIQE on 102 (-1.58), all with
+p below 1e-13, and a higher LOE on 103 (+238). PSNR does not differ (+0.37, 57 against 58 images).
+The chain baseline's SSIM is 0.048 higher than the figure-supported pipeline's (108 images); LPIPS,
+PSNR and NIQE do not differ. The optimum is on the main edge for 104 of 115 images.
+
