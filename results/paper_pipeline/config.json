@@ -1,0 +1,18 @@
+{
+  "rtv_lambda": 0.01,
+  "rtv_sigma": 3.0,
+  "wgif_radius": 16,
+  "wgif_lambda": 0.0078125,
+  "wgif_smooth": 1.0,
+  "gamma_sign": 0.0,
+  "bf_d": 9,
+  "bf_sigma_color": 200.0,
+  "bf_sigma_space": 200.0,
+  "abc_pop": 45,
+  "abc_iter": 100,
+  "abc_limit": 90,
+  "abc_accel": 1.0,
+  "correction": "normalize",
+  "reading": "shared",
+  "fitness_ag": 4.242640687119286
+}
