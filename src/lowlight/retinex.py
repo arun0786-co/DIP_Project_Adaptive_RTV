@@ -37,7 +37,7 @@ def simplest_color_balance(img, low_clip, high_clip):
     for c in range(img.shape[2]):
         levels, counts = np.unique(img[..., c], return_counts=True)
         before = (np.cumsum(counts) - counts) / total
-        low = levels[np.flatnonzero(before < low_clip)[-1]]
+        low = levels[max(np.flatnonzero(before < low_clip).size - 1, 0)]
         high = levels[np.flatnonzero(before < high_clip)[-1]]
         out[..., c] = np.clip(img[..., c], low, high)
     return out
@@ -61,11 +61,17 @@ def msrcr(img, sigmas=(15, 80, 250), **kwargs):
     return msrcr_from_log(img, msr_log(img_f, sigmas), **kwargs)
 
 
-def msrcr_rtv(img, illumination, **kwargs):
+def msrcr_rtv(img, illumination, shared=False, **kwargs):
     """MSRCR with the surround replaced by an RTV structure image of the input
     (values in [0, 1], same shape as img). One illumination map stands in for
-    every Gaussian scale, so the scale average is a single term."""
+    every Gaussian scale, so the scale average is a single term. shared=True
+    uses one map for the three channels, the channel mean of the structure
+    image, so the reflectance keeps the colour of the input; this is what the
+    figures of Sun et al. show (docs/reproduction_decisions.md)."""
     img_f = np.asarray(img, dtype=np.float64) + 1.0
-    surround = 255.0 * np.asarray(illumination, dtype=np.float64) + 1.0
+    illumination = np.asarray(illumination, dtype=np.float64)
+    if shared:
+        illumination = illumination.mean(axis=2, keepdims=True)
+    surround = 255.0 * illumination + 1.0
     retinex = np.log10(img_f) - np.log10(np.maximum(surround, 1e-6))
     return msrcr_from_log(img, retinex, **kwargs)
