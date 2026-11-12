@@ -930,6 +930,6 @@ Against the tuned setting no variant has a higher SSIM after Holm's correction o
 (differences within 0.0034), and B, C and D have a higher LPIPS on the holdout (+0.0018 to +0.0053,
 worse on 84 to 93 of 100 images). The tuned setting beats the paper's on the holdout (+0.0087 SSIM,
 64 images) but not on eval15 (-0.0055 SSIM, LPIPS 0.0103 higher on 12 of 15). Removing RTV costs
-0.048 to 0.050 SSIM on both. So the answer to the proposal's question is the same on both pipelines:
+0.048 to 0.050 SSIM on both. Both pipelines answer the proposal's question the same way:
 with the fusion re-optimised, adaptive RTV variants do not beat a tuned fixed setting.
 
