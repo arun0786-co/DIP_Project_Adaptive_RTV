@@ -884,8 +884,7 @@ PSNR and NIQE do not differ. The optimum is on the main edge for 104 of 115 imag
 
 `results_paper/` (stages baseline, grid, tune_variants, evaluate run with `LOWLIGHT_PIPELINE=paper
 LOWLIGHT_RESULTS=results_paper`). Same tune set, grids, selection rule (mean SSIM, frozen weights) and
-test images as sections 2 to 5. Post hoc: every test image had been seen before. Frozen weights only
-so far; the ABC re-run is still computing.
+test images as sections 2 to 5. Post hoc: every test image had been seen before.
 
 Selected on the tune set: lambda 0.05, sigma 6, the largest values of the grid, so the optimum may lie
 beyond it (tune SSIM 0.4622 against 0.4449 for the paper's setting and 0.4013 without RTV). In this
@@ -912,4 +911,25 @@ raise SSIM by 0.0032, 0.0052 and 0.0071 (95, 105 and 103 images, p below 1e-12);
 no variant lowers LPIPS (differences of 0.0005 or less). Removing RTV costs 0.0525 SSIM. So in the
 figure-supported pipeline the adaptive variants help a little, which they did not in the baseline, but
 the pipeline's SSIM stays near 0.46, far below the 0.751 of `msrcr-auto` (section 25).
+
+With ABC re-run per method (`results_paper/stats/`; eval15 mean of 5 seeds, holdout seed 0) the small
+gains of the variants disappear. SSIM / LPIPS means:
+
+| method | eval15 (n = 15) | holdout (n = 100) |
+|---|---|---|
+| paper's RTV | 0.4509 / 0.4286 | 0.4468 / 0.5046 |
+| tuned fixed | 0.4453 / 0.4389 | 0.4555 / 0.4999 |
+| no RTV | 0.3958 / 0.4856 | 0.4074 / 0.5577 |
+| A | 0.4455 / 0.4383 | 0.4557 / 0.4995 |
+| B | 0.4441 / 0.4427 | 0.4558 / 0.5017 |
+| C | 0.4424 / 0.4460 | 0.4557 / 0.5033 |
+| C0 | 0.4455 / 0.4386 | 0.4566 / 0.4985 |
+| D | 0.4419 / 0.4483 | 0.4555 / 0.5052 |
+
+Against the tuned setting no variant has a higher SSIM after Holm's correction on either set
+(differences within 0.0034), and B, C and D have a higher LPIPS on the holdout (+0.0018 to +0.0053,
+worse on 84 to 93 of 100 images). The tuned setting beats the paper's on the holdout (+0.0087 SSIM,
+64 images) but not on eval15 (-0.0055 SSIM, LPIPS 0.0103 higher on 12 of 15). Removing RTV costs
+0.048 to 0.050 SSIM on both. So the answer to the proposal's question is the same on both pipelines:
+with the fusion re-optimised, adaptive RTV variants do not beat a tuned fixed setting.
 
