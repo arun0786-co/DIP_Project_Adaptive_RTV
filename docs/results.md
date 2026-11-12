@@ -880,3 +880,36 @@ p below 1e-13, and a higher LOE on 103 (+238). PSNR does not differ (+0.37, 57 a
 The chain baseline's SSIM is 0.048 higher than the figure-supported pipeline's (108 images); LPIPS,
 PSNR and NIQE do not differ. The optimum is on the main edge for 104 of 115 images.
 
+## 26. the proposal's study repeated on the figure-supported pipeline (audit)
+
+`results_paper/` (stages baseline, grid, tune_variants, evaluate run with `LOWLIGHT_PIPELINE=paper
+LOWLIGHT_RESULTS=results_paper`). Same tune set, grids, selection rule (mean SSIM, frozen weights) and
+test images as sections 2 to 5. Post hoc: every test image had been seen before. Frozen weights only
+so far; the ABC re-run is still computing.
+
+Selected on the tune set: lambda 0.05, sigma 6, the largest values of the grid, so the optimum may lie
+beyond it (tune SSIM 0.4622 against 0.4449 for the paper's setting and 0.4013 without RTV). In this
+pipeline RTV estimates the illumination, and a smoother estimate is better; in the study's baseline,
+where RTV smooths the image before MSRCR, the smallest lambda won. Variants: A kappa 0.5, B kappa 2,
+C and C0 spread 3, D = B inside C, all at (0.05, 6).
+
+LOL test images (n = 115), frozen weights of the paper's setting, means:
+
+| method | PSNR | SSIM | LPIPS | NIQE | LOE |
+|---|---|---|---|---|---|
+| paper's RTV (0.01, 3) | 15.68 | 0.4473 | 0.4946 | 8.08 | 323 |
+| tuned fixed (0.05, 6) | 15.71 | 0.4625 | 0.4856 | 8.06 | 293 |
+| no RTV | 15.70 | 0.4100 | 0.5486 | 8.38 | 330 |
+| A | 15.70 | 0.4625 | 0.4858 | 8.06 | 295 |
+| B | 15.74 | 0.4657 | 0.4854 | 8.08 | 287 |
+| C | 15.76 | 0.4677 | 0.4851 | 8.07 | 267 |
+| C0 | 15.75 | 0.4633 | 0.4851 | 8.06 | 282 |
+| D | 15.77 | 0.4696 | 0.4858 | 8.10 | 264 |
+
+Paired tests (Wilcoxon, Holm within each reference and metric): the tuned setting beats the paper's
+by +0.0152 SSIM (105 of 115 images) and -0.0090 LPIPS (77). Against the tuned setting, B, C and D
+raise SSIM by 0.0032, 0.0052 and 0.0071 (95, 105 and 103 images, p below 1e-12); A does not differ;
+no variant lowers LPIPS (differences of 0.0005 or less). Removing RTV costs 0.0525 SSIM. So in the
+figure-supported pipeline the adaptive variants help a little, which they did not in the baseline, but
+the pipeline's SSIM stays near 0.46, far below the 0.751 of `msrcr-auto` (section 25).
+

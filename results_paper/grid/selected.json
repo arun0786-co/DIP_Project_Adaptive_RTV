@@ -1,0 +1,8 @@
+{
+  "tuned": {
+    "kind": "fixed",
+    "lam": 0.05,
+    "sigma": 6.0
+  },
+  "criterion": "max mean SSIM on tune"
+}
