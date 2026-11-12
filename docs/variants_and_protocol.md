@@ -289,3 +289,13 @@ LOE reported):
 2. `msrcr-auto` against MSRCR of the input.
 Also reported: the share of each set's images routed to MSRCR, and the means next to LIME and
 Zero-DCE (descriptive only).
+
+## note added in the audit (2026-11): scenes shared between the LOL splits
+
+The tune and holdout sets are image-level draws from `our485`, and LOL has several images per scene.
+With the thumbnail correlation of `tests/test_data.py` (0.95 or more between references): 8 of the 100
+holdout images show a scene of the tune set (2 with the identical reference), 5 of the 15 eval15 images
+show a scene of the tune or holdout set, and 34 holdout images share a scene with another holdout
+image. Nothing was changed; the paired tests treat images as independent, so their p-values are
+optimistic. The LOL-v2 real overlap was handled earlier (second amendment).
+

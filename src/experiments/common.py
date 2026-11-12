@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RESULTS = ROOT / "results"
+# LOWLIGHT_RESULTS names another output folder, so a study on another pipeline setting keeps its own files
+RESULTS = ROOT / os.environ.get("LOWLIGHT_RESULTS", "results")
 
 
 def out_dir(name):

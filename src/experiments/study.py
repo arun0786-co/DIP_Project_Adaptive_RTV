@@ -18,6 +18,7 @@ The main feature layer does not depend on RTV, so `baseline` caches it and
 every later stage reads it. Run the stages in this order."""
 
 import json
+import os
 import time
 
 import numpy as np
@@ -27,11 +28,12 @@ from lowlight.color import to_uint8
 from lowlight.data import load_pair, read_rgb, splits, write_rgb
 from lowlight.fusion import fuse
 from lowlight.metrics.suite import HIGHER_IS_BETTER, METRICS, all_metrics
-from lowlight.pipeline import SunConfig, compensation_layer, main_layer, optimise_weights
+from lowlight.pipeline import PAPER, SunConfig, compensation_layer, main_layer, optimise_weights
 from lowlight.retinex import msrcr
 from lowlight.variants import label, multiscale_pair, structure
 
-CFG = SunConfig()
+# LOWLIGHT_PIPELINE=paper runs every stage on the figure-supported setting instead of the study's baseline
+CFG = PAPER if os.environ.get("LOWLIGHT_PIPELINE") == "paper" else SunConfig()
 CACHE = RESULTS / "cache"
 PRIMARY = "SSIM"
 DEFAULT = {"kind": "fixed", "lam": 0.01, "sigma": 3.0}

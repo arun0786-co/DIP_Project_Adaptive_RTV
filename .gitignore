@@ -12,6 +12,9 @@ __pycache__/
 results/cache/
 results/*/images/
 results/*/images_frozen/
+results_paper/cache/
+results_paper/*/images/
+results_paper/*/images_frozen/
 
 # latex build logs
 report/*.log
