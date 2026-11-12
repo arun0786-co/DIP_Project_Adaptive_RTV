@@ -260,7 +260,35 @@ def claims():
     for method in ("msrcr-auto", "msrcr-n", "pipeline-n", "sun2022", "sun2022-tuned", "he", "msrcr", "lime",
                    "zero-dce"):
         out.append(("README.md", f"README table row of {method}", readme_row(method)))
-    return out + switch_claims(abstract, paper, noise_section, walk) + local
+    return out + switch_claims(abstract, paper, noise_section, walk) + local + audit_claims()
+
+
+def audit_claims():
+    """the audit of the reproduction: the figure-supported pipeline against the command's default (LOL test)."""
+    fig = one("paper_pipeline/means.csv", method="figure-supported pipeline (PAPER)")
+    auto = one("paper_pipeline/means.csv", method="msrcr-auto")
+    test = {k: one("paper_pipeline/comparisons.csv", method="msrcr-auto", metric=k) for k in ("SSIM", "LPIPS", "LOE")}
+    rep = {r["config"]: r for r in _read("reproduce_figures/summary.csv")}
+    base, paper_cfg = rep["study baseline (chain)"], rep["figure-supported (PAPER)"]
+    readme = (f"SSIM {float(fig['SSIM']):.3f} and LPIPS {float(fig['LPIPS']):.3f}, the command's default (`msrcr-auto`) "
+              f"{float(auto['SSIM']):.3f} and {float(auto['LPIPS']):.3f}, better on {int(float(test['SSIM']['wins']))} "
+              f"and {int(float(test['LPIPS']['wins']))} images")
+    section = "report/sections/reproduction.tex"
+    return [
+        ("README.md", "audit: figure-supported pipeline against msrcr-auto", readme),
+        (section, "audit: msrcr-auto against the figure-supported pipeline",
+         f"has a higher SSIM on {int(float(test['SSIM']['wins']))} images (${float(test['SSIM']['mean_diff']):+.3f}$) and a "
+         f"lower LPIPS on {int(float(test['LPIPS']['wins']))} (${float(test['LPIPS']['mean_diff']):+.3f}$"),
+        (section, "audit: LOE", f"and a higher LOE on {int(float(test['LOE']['losses']))}"),
+        (section, "audit: table row of the baseline",
+         f"{float(base['SD_rel_err_pct']):.1f}\\% & {float(base['IE_rel_err_pct']):.1f}\\% & "
+         f"{float(base['AG_rel_err_pct']):.1f}\\% & {float(base['rmse_w1_comp']):.2f} & {int(float(base['main_edge']))} of 10"),
+        (section, "audit: table row of the figure-supported setting",
+         f"{float(paper_cfg['SD_rel_err_pct']):.1f}\\% & {float(paper_cfg['IE_rel_err_pct']):.1f}\\% & "
+         f"{float(paper_cfg['AG_rel_err_pct']):.1f}\\% & {float(paper_cfg['rmse_w1_comp']):.2f} & "
+         f"{int(float(paper_cfg['main_edge']))} of 10"),
+        (section, "audit: fitness optimum on the fig. 7 image", f"is {float(paper_cfg['fitness_min']):.2f} against"),
+    ]
 
 
 def switch_claims(abstract, paper, noise_section, walk):

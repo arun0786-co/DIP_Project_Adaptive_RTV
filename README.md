@@ -22,12 +22,12 @@ LOE and the paper's SD/IE/AG. Libraries are used for the sparse LU solve of RTV'
 in the tests (`scipy.ndimage`, `skimage`), Zero-DCE (PyTorch, the authors' weights) and LPIPS, a
 learned metric that needs the authors' `lpips` package and weights.
 
-> Audit note. A check of our intermediate images against the paper's own figures showed that the
-> study's baseline reads one step differently from the paper (how RTV feeds MSRCR). The setting the
-> figures support is `lowlight.pipeline.PAPER`; `docs/reproduction_decisions.md` has the evidence and
-> `docs/results.md` section 25 the comparison. On the 115 LOL test images that pipeline scores SSIM
-> 0.447 and LPIPS 0.495, the command's default (`msrcr-auto`) 0.751 and 0.325, better on 110 and 97
-> images. The RTV-variant results below were measured on the study's baseline.
+Audit note. A check of our intermediate images against the paper's own figures showed that the
+study's baseline reads one step differently from the paper (how RTV feeds MSRCR). The setting the
+figures support is `lowlight.pipeline.PAPER`; `docs/reproduction_decisions.md` has the evidence and
+`docs/results.md` section 25 the comparison. On the 115 LOL test images that pipeline scores SSIM
+0.447 and LPIPS 0.495, the command's default (`msrcr-auto`) 0.751 and 0.325, better on 110 and 97
+images. The RTV-variant results below were measured on the study's baseline.
 
 ## Using the `lowlight` command
 
