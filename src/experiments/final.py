@@ -66,7 +66,7 @@ AGREEMENT = {
                                                                                         "output": "reference"})]
        for name, ref in (("he", "HE"), ("msrcr", "MSRCR"), ("lime", "LIME"), ("zero-dce", "Zero-DCE"))},
 }
-ABC_METHODS = ("sun2022", "sun2022-tuned")
+ABC_METHODS = ("sun2022", "sun2022-tuned", "sun2022-figures")
 
 
 def _agreement_job(item):

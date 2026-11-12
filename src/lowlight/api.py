@@ -18,19 +18,19 @@ from lowlight.color import to_uint8
 from lowlight.enhance_ops import equalize_rgb
 from lowlight.fusion import fuse, noise_aware_ratio, ratio_weights
 from lowlight.lime import lime
-from lowlight.pipeline import SunConfig, compensation_layer, main_layer, optimise_weights
+from lowlight.pipeline import PAPER, SunConfig, compensation_layer, main_layer, optimise_weights
 from lowlight.retinex import msrcr
 from lowlight.variants import normalised_noise_std, skips_rtv, structure
 
 CFG = SunConfig()
 
 
-def _abc_pipeline(spec):
+def _abc_pipeline(spec, cfg=CFG):
     def run(low, seed):
-        main = main_layer(low, CFG)
-        comp = compensation_layer(low, structure(low, spec), CFG)
-        weights, _, _ = optimise_weights(main, comp, CFG, seed)
-        return fuse(main, comp, weights, CFG.correction)
+        main = main_layer(low, cfg)
+        comp = compensation_layer(low, structure(low, spec), cfg)
+        weights, _, _ = optimise_weights(main, comp, cfg, seed)
+        return fuse(main, comp, weights, cfg.correction)
     return run
 
 
@@ -63,8 +63,10 @@ METHODS = {
     "msrcr-n": (_first_stage, "MSRCR of the noise-aware RTV structure image (the pipeline's first stage)"),
     "pipeline-n": (_noise_pipeline, "the full pipeline with noise-aware RTV; fusion ratio from the noise "
                                     "level instead of ABC"),
-    "sun2022": (_abc_pipeline(presets.PAPER_RTV), "Sun et al. (2022) as reproduced: RTV lambda 0.01, sigma 3, "
-                                                  "fusion weights by ABC"),
+    "sun2022": (_abc_pipeline(presets.PAPER_RTV), "Sun et al. (2022), the study's baseline: MSRCR of the RTV output "
+                                                  "(lambda 0.01, sigma 3), fusion weights by ABC"),
+    "sun2022-figures": (_abc_pipeline(presets.PAPER_RTV, PAPER), "Sun et al. (2022) in the setting its figures support: "
+                                                                 "RTV as the illumination inside MSRCR"),
     "sun2022-tuned": (_abc_pipeline(presets.TUNED_RTV), "the same with RTV lambda 0.001, sigma 0.5 (grid-tuned)"),
     "he": (lambda low, seed: equalize_rgb(low), "histogram equalization of each channel"),
     "msrcr": (lambda low, seed: msrcr(low), "MSRCR (Jobson et al. 1997) of the input"),

@@ -65,8 +65,9 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 | `msrcr-auto` (default) | `msrcr-n`, or MSRCR of the input when its noise is below a threshold | 2.1 / 0.3 | 0.751 | 0.325 | 0.605 | 0.326 |
 | `msrcr-n` | noise-aware RTV (N), then MSRCR: the pipeline's first stage | 2.2 | 0.753 | 0.324 | 0.605 | 0.339 |
 | `pipeline-n` | the full pipeline with N; fusion ratio from the noise level, no ABC | 2.5 | 0.643 | 0.389 | 0.569 | 0.360 |
-| `sun2022` | Sun et al. (2022) as reproduced: RTV (0.01, 3), ABC | 25.9 | 0.495 | 0.497 | 0.550 | 0.387 |
+| `sun2022` | Sun et al. (2022), the study's baseline: RTV (0.01, 3), ABC | 25.9 | 0.495 | 0.497 | 0.550 | 0.387 |
 | `sun2022-tuned` | the same with RTV (0.001, 0.5), tuned on LOL | 26.1 | 0.512 | 0.457 | 0.571 | 0.358 |
+| `sun2022-figures` | Sun et al. (2022) in the setting its figures support (audit) | not timed | 0.447 | 0.495 | not run | not run |
 | `he` | histogram equalization of each channel | < 0.1 | 0.383 | 0.555 | 0.575 | 0.295 |
 | `msrcr` | MSRCR (Jobson et al. 1997) of the input | 0.4 | 0.569 | 0.461 | 0.605 | 0.306 |
 | `lime` | LIME (Guo et al. 2017), without its denoising step | 0.4 | 0.402 | 0.490 | 0.620 | 0.194 |
