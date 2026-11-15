@@ -288,7 +288,25 @@ def audit_claims():
          f"{float(paper_cfg['AG_rel_err_pct']):.1f}\\% & {float(paper_cfg['rmse_w1_comp']):.2f} & "
          f"{int(float(paper_cfg['main_edge']))} of 10"),
         (section, "audit: fitness optimum on the fig. 7 image", f"is {float(paper_cfg['fitness_min']):.2f} against"),
-    ]
+    ] + repeat_claims()
+
+
+def repeat_claims():
+    """the proposal's study repeated on the figure-supported pipeline (results_paper/), docs/results.md section 26."""
+    def read(path):
+        with open(ROOT / "results_paper" / path, newline="") as f:
+            return list(csv.DictReader(f))
+    means = {(r["setting"], r["split"], r["method"]): r for r in read("stats/means.csv")}
+    out = []
+    for m, name in (("default", "paper's RTV"), ("tuned", "tuned fixed"), ("none", "no RTV"), ("D", "D")):
+        cells = " | ".join(f"{float(means[('rerun', sp, m)]['SSIM']):.4f} / {float(means[('rerun', sp, m)]['LPIPS']):.4f}"
+                           for sp in ("eval15", "holdout"))
+        out.append(("docs/results.md", f"repeated study, re-run row of {name}", f"| {name} | {cells} |"))
+    ext = {(r["lam"], r["sigma"]): float(r["SSIM"]) for r in read("grid_extension/summary.csv")}
+    out.append(("docs/results.md", "repeated study, grid extension",
+                f"{ext[('0.05', '6.0')]:.4f} at 0.05, {ext[('0.1', '6.0')]:.4f} at 0.1, {ext[('0.2', '6.0')]:.4f} at 0.2 "
+                f"and {ext[('0.4', '6.0')]:.4f} at 0.4"))
+    return out
 
 
 def switch_claims(abstract, paper, noise_section, walk):

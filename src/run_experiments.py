@@ -68,6 +68,7 @@ EXPERIMENTS = {
     # after the audit of the reproduction: the setting the paper's own figures support
     "reproduce_figures": paper_pipeline.run_figures,
     "paper_pipeline": paper_pipeline.run,
+    "paper_grid_extension": paper_pipeline.run_grid_extension,
 }
 
 

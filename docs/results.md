@@ -933,3 +933,9 @@ worse on 84 to 93 of 100 images). The tuned setting beats the paper's on the hol
 0.048 to 0.050 SSIM on both. Both pipelines answer the proposal's question the same way:
 with the fusion re-optimised, adaptive RTV variants do not beat a tuned fixed setting.
 
+Past the grid's edge (`results_paper/grid_extension/summary.csv`, stage `paper_grid_extension`, tune
+set, frozen weights): the tune SSIM keeps rising slowly with lambda, 0.4622 at 0.05, 0.4670 at 0.1,
+0.4702 at 0.2 and 0.4721 at 0.4 (sigma 6; sigma 9 differs by 0.0002 at most), while LPIPS stays at
+0.479 to 0.481. The study above was not repeated at a larger lambda; the gain available there is about
+0.01 SSIM.
+

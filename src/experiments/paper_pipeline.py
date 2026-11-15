@@ -165,3 +165,31 @@ def run(workers):
         w = np.array([[r["w_main"], r["w_comp"]] for r in rows])
         print(f"\noptimum on the main edge for {int((w[:, 0] > 0.99).sum())} of {len(rows)} images")
         (d / "config.json").write_text(json.dumps(PAPER.__dict__, indent=2) + "\n")
+
+
+EXTRA_LAMBDAS = (0.05, 0.1, 0.2, 0.4)
+EXTRA_SIGMAS = (6.0, 9.0)
+
+
+def run_grid_extension(workers):
+    """the tune-set grid of the repeated study continued past its edge (lambda 0.05, sigma 6); run with
+    LOWLIGHT_PIPELINE=paper LOWLIGHT_RESULTS=results_paper, after the baseline stage of that study."""
+    from experiments import study
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("grid_extension")
+    with Tee(d / "log.txt"):
+        frozen = study._frozen_weights()
+        tune = splits()["tune"]
+        specs = [{"kind": "fixed", "lam": lam, "sigma": sig, "name": f"fixed_{lam:g}_{sig:g}"}
+                 for lam in EXTRA_LAMBDAS for sig in EXTRA_SIGMAS]
+        rows = [r for res in parallel_map(study._eval_job, [(i, sp, frozen[i], None) for sp in specs for i in tune],
+                                          workers, "grid extension") for r in res]
+        write_csv(d / "per_image.csv", rows)
+        summary = [{"lam": sp["lam"], "sigma": sp["sigma"],
+                    **{m: float(np.mean([r[m] for r in rows if r["method"] == sp["name"]])) for m in METRICS}}
+                   for sp in specs]
+        write_csv(d / "summary.csv", summary)
+        print(format_table(["lambda", "sigma"] + list(METRICS), [[r["lam"], r["sigma"]] + [r[m] for m in METRICS]
+                                                                 for r in summary]))
+
