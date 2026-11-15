@@ -306,6 +306,34 @@ def repeat_claims():
     out.append(("docs/results.md", "repeated study, grid extension",
                 f"{ext[('0.05', '6.0')]:.4f} at 0.05, {ext[('0.1', '6.0')]:.4f} at 0.1, {ext[('0.2', '6.0')]:.4f} at 0.2 "
                 f"and {ext[('0.4', '6.0')]:.4f} at 0.4"))
+    # section 27: the extensions on the same pipeline
+    ext_means = {(r["set"], r["method"]): r for r in read("extension_summary/means.csv")}
+    ext_tests = {(r["set"], r["method"], r["reference"], r["metric"]): r
+                 for r in read("extension_summary/comparisons.csv")}
+    for t in ext_tests.values():  # the counts copied from stats_extension are written as floats
+        t["wins"], t["losses"] = int(float(t["wins"])), int(float(t["losses"]))
+    for key, name in (("sice", "SICE Part 1"), ("sice2", "SICE Part 2")):
+        cells = ", ".join(f"{label} {float(ext_means[(key, m)]['SSIM']):.4f} / {float(ext_means[(key, m)]['LPIPS']):.4f}"
+                          for m, label in (("tuned", "tuned"), ("E", "E"), ("N", "N")))
+        out.append(("docs/results.md", f"extensions repeated, {name} means", cells))
+        for m in ("E", "N"):
+            t = ext_tests[(key, m, "tuned", "SSIM")]
+            out.append(("docs/results.md", f"extensions repeated, {name}, {m} against tuned",
+                        f"{m} - tuned SSIM {float(t['mean_diff']):+.4f} ({t['wins']}/{t['losses']})"))
+    for sp, label in (("holdout", "holdout"), ("v2syn", "LOL-v2 synthetic")):
+        t = ext_tests[(sp, "E", "tuned", "SSIM")]
+        out.append(("docs/results.md", f"extensions repeated, {label}, E against tuned",
+                    f"E SSIM {float(t['mean_diff']):+.4f} ({t['wins']}/{t['losses']}"))
+    for m, name in (("tuned", "tuned fixed"), ("E", "E"), ("N", "N")):
+        cells = " | ".join(f"{float(ext_means[(sp, m)]['SSIM']):.4f} / {float(ext_means[(sp, m)]['LPIPS']):.4f}"
+                           for sp in ("eval15", "holdout", "v2real", "v2syn"))
+        out.append(("docs/results.md", f"extensions repeated, re-run row of {name}", f"| {name} | {cells} |"))
+    out.append(("report/sections/reproduction.tex", "extensions repeated, N on both SICE parts",
+                f"worse on {ext_tests[('sice', 'E', 'tuned', 'SSIM')]['losses']} and "
+                f"{ext_tests[('sice', 'N', 'tuned', 'SSIM')]['losses']} of 115 shots"))
+    out.append(("report/sections/reproduction.tex", "extensions repeated, SICE Part 2 counts",
+                f"worse on {ext_tests[('sice2', 'E', 'tuned', 'SSIM')]['losses']} and "
+                f"{ext_tests[('sice2', 'N', 'tuned', 'SSIM')]['losses']} of 767 shots"))
     return out
 
 
