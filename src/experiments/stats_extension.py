@@ -8,7 +8,7 @@ import json
 import numpy as np
 from scipy import stats as st
 
-from experiments.common import RESULTS, Tee, format_table, out_dir, read_csv, write_csv
+from experiments.common import RESULTS, ROOT, Tee, format_table, out_dir, read_csv, write_csv
 from experiments.stats_tables import holm, paired
 from lowlight.color import max_channel
 from lowlight.data import load_pair
@@ -82,7 +82,9 @@ def run(workers):
         blocks = [("frozen", "eval15", lol_rows), ("frozen", "holdout", lol_rows), ("rerun", "eval15", lol_rows),
                   ("rerun", "holdout", lol_rows), ("frozen", "v2real", v2_rows), ("frozen", "v2syn", v2_rows),
                   ("rerun", "v2real", v2_rows), ("rerun", "v2syn", v2_rows)]
-        others = read_csv(RESULTS / "other_methods" / "per_image.csv")
+        # the reference methods do not use the pipeline, so a study in another folder reads the main one's
+        others = RESULTS / "other_methods" / "per_image.csv"
+        others = read_csv(others if others.exists() else ROOT / "results" / "other_methods" / "per_image.csv")
         for setting, split, source in blocks:
             rows = [r for r in source(setting) if r["split"] == split]
             data = per_image(rows)
@@ -151,6 +153,8 @@ def run(workers):
 
         # post hoc: the pipeline stopped after MSRCR of the RTV output (stage_ablation; the tune set
         # ranks the stages the same way, results/stage_ablation/log_tune.txt)
+        if not (RESULTS / "stage_ablation").exists():  # a study that stops at the pipelines
+            return
         stages = read_csv(RESULTS / "stage_ablation" / "per_image.csv")
         fused = read_csv(RESULTS / "fusion_analysis" / "per_image.csv")
         short_cmp, rows_txt = [], []
