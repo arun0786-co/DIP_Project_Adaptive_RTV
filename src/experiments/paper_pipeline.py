@@ -12,7 +12,12 @@ reproduce_figures  on the paper's ten images, for the study's baseline and for
                    its maximum against the 42.0534 of fig. 9; also the paper's
                    Friedman and Wilcoxon statistics recomputed from its tables
 paper_pipeline     PAPER with ABC (seed 0) on the LOL test images, all metrics,
-                   and paired tests of the command's methods against it"""
+                   and paired tests of the command's methods against it
+
+The proposal's study and its extensions repeated on PAPER use the ordinary
+stages with LOWLIGHT_PIPELINE=paper LOWLIGHT_RESULTS=results_paper. Three
+stages here belong to that repeat: paper_grid_extension, paper_sice2_baselines
+and paper_extension_summary."""
 
 import json
 from pathlib import Path
@@ -192,6 +197,86 @@ def run_grid_extension(workers):
         write_csv(d / "summary.csv", summary)
         print(format_table(["lambda", "sigma"] + list(METRICS), [[r["lam"], r["sigma"]] + [r[m] for m in METRICS]
                                                                  for r in summary]))
+
+
+def _sice2_baseline_job(item):
+    from experiments import sice2
+    image_id, chosen, base = item
+    low, high = load_pair(image_id)
+    return [{**base, "method": name, **all_metrics(out, low, high)}
+            for name, out in sice2._pipelines(low, chosen, sice2.BASELINES).items()]
+
+
+def run_sice2_baselines(workers):
+    """the default and tuned fixed RTV on the repeated study's setting for the SICE Part 2 shots. A sice2_abc
+    run made before experiments.sice2 built these two on CFG holds the command's outputs (the study's own
+    setting) under their names; this stage replaces those rows. Same environment as paper_grid_extension."""
+    from experiments import sice2, study
+    from experiments.exposure import selected_methods
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("sice2")
+    with Tee(d / "log_baselines.txt"):
+        chosen = selected_methods()
+        names = [n for n, _ in sice2.BASELINES]
+        old = sice2._read_phase(d / "per_image_abc.csv")
+        keep = [r for r in old if r["method"] not in names]
+        base = {r["image"]: {k: v for k, v in r.items() if k != "method" and k not in METRICS} for r in keep}
+        print(f"sice2 baselines on the figure-supported setting: {len(base)} shots, {workers} workers")
+        new = [r for res in parallel_map(_sice2_baseline_job, [(i, chosen, b) for i, b in base.items()], workers,
+                                         "sice2 baselines") for r in res]
+        cols = list(old[0])
+        rows = [{k: r[k] for k in cols} for r in new + keep]
+        write_csv(d / "per_image_abc.csv", rows)
+        write_csv(d / "per_image.csv", rows)
+        print(format_table(["method"] + list(METRICS),
+                           [[m] + [float(np.mean([r[k] for r in rows if r["method"] == m])) for k in METRICS]
+                            for m in sice2.ABC_OUTPUTS]))
+
+
+SUMMARY_PAIRS = [("E", "tuned"), ("N", "tuned"), ("tuned", "default")]
+SUMMARY_METRICS = ("SSIM", "LPIPS", "LOE")
+
+
+def run_extension_summary(workers):
+    """the extensions (E, EC0, N, NC0, C0) on the repeated study's setting, every test collection in one table:
+    means and paired differences to the tuned fixed RTV with ABC re-run per method. The LOL and LOL-v2 rows are
+    copied from stats_extension; the two SICE parts are tested here (Holm over SUMMARY_PAIRS, per metric)."""
+    from experiments import sice2, stats_extension as se, study
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("extension_summary")
+    with Tee(d / "log.txt"):
+        means = [{"set": r["split"], "method": r["method"], "n": int(r["n"]), **{k: r[k] for k in SUMMARY_METRICS}}
+                 for r in read_csv(RESULTS / "stats_extension" / "means.csv")
+                 if r["setting"] == "rerun" and r["method"] in ("default", "tuned", "C0", "E", "EC0", "N", "NC0")]
+        tests = [{"set": r["split"], **{k: r[k] for k in ("method", "reference", "metric", "mean_diff", "ci_low",
+                                                         "ci_high", "p_holm", "wins", "ties", "losses")}}
+                 for r in read_csv(RESULTS / "stats_extension" / "comparisons.csv")
+                 if r["setting"] == "rerun" and r["metric"] in SUMMARY_METRICS
+                 and (r["reference"] == "tuned" or (r["method"], r["reference"]) == ("tuned", "default"))]
+        part1 = {}
+        for r in read_csv(RESULTS / "sice" / "per_image.csv"):
+            if r["output"] == "pipeline":
+                part1.setdefault(r["method"], {})[r["image"]] = r
+        names = {name: key for name, key in sice2.BASELINES + sice2.ADAPTIVE}
+        part2 = {}
+        for r in read_csv(RESULTS / "sice2" / "per_image_abc.csv"):
+            part2.setdefault(names[r["method"]], {})[r["image"]] = r
+        for name, data in (("sice", part1), ("sice2", part2)):
+            images = sorted(data["tuned"])
+            means += [{"set": name, "method": m, "n": len(images),
+                       **{k: float(np.mean([data[m][i][k] for i in images])) for k in SUMMARY_METRICS}}
+                      for m in ("default", "tuned", "E", "N")]
+            tests += [{"set": name, **{k: c[k] for k in ("method", "reference", "metric", "mean_diff", "ci_low",
+                                                        "ci_high", "p_holm", "wins", "ties", "losses")}}
+                      for c in se.compare(data, images, SUMMARY_PAIRS, SUMMARY_METRICS)]
+        write_csv(d / "means.csv", means)
+        write_csv(d / "comparisons.csv", tests)
+        print(format_table(["set", "method", "n"] + list(SUMMARY_METRICS),
+                           [[r["set"], r["method"], r["n"]] + [r[k] for k in SUMMARY_METRICS] for r in means]))
+        print(format_table(["set", "comparison", "metric", "mean diff [95% CI], Holm p, wins/ties/losses"],
+                           [[c["set"], f"{c['method']} - {c['reference']}", c["metric"], se.cell(c)] for c in tests]))
 
 
 # ---------------------------------------------------------------- panels of the paper's figures
