@@ -939,3 +939,71 @@ set, frozen weights): the tune SSIM keeps rising slowly with lambda, 0.4622 at 0
 0.479 to 0.481. The study above was not repeated at a larger lambda; the gain available there is about
 0.01 SSIM.
 
+
+## 27. the extensions repeated on the figure-supported pipeline (audit)
+
+`results_paper/` (stages tune_exposure, evaluate_exposure, cross_dataset, tune_noise, evaluate_noise,
+exposure_sweep, sice, sice2_abc, stats_extension with `LOWLIGHT_PIPELINE=paper
+LOWLIGHT_RESULTS=results_paper`, then `paper_sice2_baselines` and `paper_extension_summary`). Same tune
+set, grids and selection rule as sections 12 to 22. Post hoc: every test image had been seen before, so
+this is a check of the earlier conclusions, not a new test.
+
+Selected on the tune set: E and EC0 lambda 0.2, sigma 3 (the largest lambda of E's grid; EC0 spread 3),
+E0 lambda 0.01, sigma 3 by definition, N and NC0 lambda 0.2, sigma 3, gamma 1, s_ref 0.0308. Tune SSIM:
+E 0.4568, EC0 0.4592, N 0.4531, NC0 0.4553, against 0.4622 for the tuned fixed RTV (section 26), so the
+fixed setting already leads on the tune set.
+
+Means with ABC re-run per method (eval15: 5 seeds; the rest: seed 0), SSIM / LPIPS:
+
+| method | eval15 (15) | holdout (100) | LOL-v2 real (91) | LOL-v2 synthetic (100) |
+|---|---|---|---|---|
+| paper's RTV | 0.4509 / 0.4286 | 0.4468 / 0.5046 | 0.4232 / 0.4635 | 0.6663 / 0.3827 |
+| tuned fixed | 0.4453 / 0.4389 | 0.4555 / 0.4999 | 0.4269 / 0.4645 | 0.7317 / 0.3335 |
+| C0 | 0.4455 / 0.4386 | 0.4566 / 0.4985 | 0.4273 / 0.4641 | 0.7419 / 0.3236 |
+| E0 | 0.4253 / 0.4741 | 0.4211 / 0.5585 | 0.4083 / 0.5025 | 0.6290 / 0.4068 |
+| E | 0.4443 / 0.4416 | 0.4543 / 0.5047 | 0.4234 / 0.4694 | 0.7428 / 0.3184 |
+| EC0 | 0.4440 / 0.4418 | 0.4552 / 0.5043 | 0.4242 / 0.4692 | 0.7515 / 0.3107 |
+| N | 0.4499 / 0.4377 | 0.4493 / 0.5092 | 0.4230 / 0.4705 | 0.6810 / 0.3723 |
+| NC0 | 0.4501 / 0.4373 | 0.4513 / 0.5084 | 0.4241 / 0.4697 | 0.7007 / 0.3548 |
+
+Paired against the tuned fixed RTV (`results_paper/stats_extension/comparisons.csv`; Wilcoxon, Holm as
+in sections 13 and 18; images better/worse):
+
+- LOL holdout: E SSIM -0.0012 (40/60), LPIPS +0.0048 (21/79, p 1e-7); EC0 LPIPS +0.0044 (16/84); N SSIM
+  -0.0062 (29/71), LPIPS +0.0093 (17/83); NC0 SSIM -0.0042, LPIPS +0.0085 (9/91). eval15: no difference
+  after Holm for E, EC0, N or NC0.
+- LOL-v2 real: E SSIM -0.0035 (32/59), LPIPS +0.0049 (22/69); EC0 -0.0028, +0.0047; N -0.0039 (32/59),
+  +0.0060 (14/77); NC0 -0.0029, +0.0052; all Holm p below 3e-5. EC0 and NC0 lower LOE by 10 and 13.
+- LOL-v2 synthetic: E SSIM +0.0111 (59/41, p 0.008), LPIPS -0.0151 (p 0.12); EC0 SSIM +0.0197 (64/36),
+  LPIPS -0.0229 (64/36, p 4e-5), LOE -111 (92/8); C0 SSIM +0.0102 (76/24), LPIPS -0.0100 (79/21); N SSIM
+  -0.0507 (7/93), LPIPS +0.0387 (13/87); NC0 -0.0310, +0.0213.
+- E0 against the paper's setting: worse on every set (SSIM -0.015 to -0.037, LPIPS +0.024 to +0.054).
+  In the baseline E0 had most of the tuning gain (section 13); here the paper's lambda on a normalised
+  input smooths the illumination map less than the tuned setting does.
+- Exposure sweep (frozen weights, gains 0.5 to 2): E - tuned SSIM -0.0061 at gain 0.5 to -0.0002 at
+  gain 2, LPIPS +0.0087 to +0.0049, worse on 97 or more of 115 images at every gain. The tuned fixed
+  RTV loses 0.016 SSIM from gain 1 to gain 0.5 (0.4625 to 0.4464), E 0.018 (0.4581 to 0.4403): E does
+  not make this pipeline less sensitive to the input's exposure.
+
+SICE Part 1 (115 shots, ABC seed 0; Holm over E, N and the paper's RTV against tuned), SSIM / LPIPS:
+paper's RTV 0.6293 / 0.3983, tuned 0.6729 / 0.3660, E 0.6645 / 0.3689, N 0.6236 / 0.4122. E - tuned
+SSIM -0.0085 (22/93), LPIPS +0.0029 (26/89), LOE -61 (82/33); N - tuned SSIM -0.0494 (9/106), LPIPS
++0.0462 (14/101), LOE +183. In the baseline N was the best pipeline here (section 20: SSIM +0.0140,
+LPIPS -0.0394 against tuned).
+
+SICE Part 2 (767 shots, ABC seed 0; same family), SSIM / LPIPS: paper's RTV 0.5526 / 0.3615, tuned
+0.5905 / 0.3246, E 0.5856 / 0.3278, N 0.5573 / 0.3593. E - tuned SSIM -0.0050 (208/559), LPIPS +0.0032
+(240/527), LOE -27 (480/287); N - tuned SSIM -0.0333 (81/686), LPIPS +0.0347 (134/633), LOE +168; tuned
+against the paper's RTV SSIM +0.0379 (679/88), LPIPS -0.0368 (609/158). In the baseline N led the tuned
+setting here (section 22: 0.578 / 0.337 against 0.571 / 0.358). The first sice2_abc run of this repeat
+took the two fixed-RTV rows from the command, which runs the study's baseline; `experiments.sice2` now
+builds them on the active setting and `paper_sice2_baselines` replaced those rows. Both SICE tables are
+in `results_paper/extension_summary/`.
+
+Reading. In the baseline RTV smooths the image that MSRCR then enhances, so smoothing less where the
+input is clean (N) or scaling the smoothing to the exposure (E) changes the output directly, and both
+helped. In the figure-supported pipeline RTV only gives the illumination map inside MSRCR of the
+input, a smoother map is better on every set (sections 26 and 27), and a variant that smooths less
+somewhere loses. The one gain that carries over is on LOL-v2 synthetic, where C0, E and EC0 beat the
+tuned fixed RTV by 0.010 to 0.020 SSIM. The conclusions of sections 12 to 22 therefore hold for the
+study's baseline only; on the figure-supported pipeline the tuned fixed RTV is the setting to use.
