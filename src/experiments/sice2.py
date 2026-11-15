@@ -28,7 +28,7 @@ from lowlight.color import max_channel, to_uint8
 from lowlight.data import load_pair, sice2_images, write_rgb
 from lowlight.fusion import fuse
 from lowlight.metrics.suite import METRICS, all_metrics
-from lowlight.pipeline import compensation_layer, main_layer, optimise_weights
+from lowlight.pipeline import SunConfig, compensation_layer, main_layer, optimise_weights
 from lowlight.retinex import msrcr
 from lowlight.variants import normalised_noise_std, structure
 
@@ -36,10 +36,23 @@ COMMAND = tuple(api.METHODS)
 EXTRA = ("pipeline E (ABC)", "pipeline N (ABC)", "first stage tuned", "first stage E",
          "msrcr-n, previous estimate")
 ABC_OUTPUTS = ("sun2022", "sun2022-tuned", "pipeline E (ABC)", "pipeline N (ABC)")
+BASELINES = (("sun2022", "default"), ("sun2022-tuned", "tuned"))
+ADAPTIVE = (("pipeline E (ABC)", "E"), ("pipeline N (ABC)", "N"))
 
 
 def _brightness(img):
     return float(max_channel(np.asarray(img) / 255.0).mean())
+
+
+def _pipelines(low, chosen, pairs):
+    """the pipeline on CFG with the RTV settings named in pairs, ABC seed 0."""
+    main = main_layer(low, CFG)
+    outputs = {}
+    for name, key in pairs:
+        comp = compensation_layer(low, structure(low, chosen[key]), CFG)
+        w, _, _ = optimise_weights(main, comp, CFG, seed=0)
+        outputs[name] = fuse(main, comp, w, CFG.correction)
+    return outputs
 
 
 def _job(item):
@@ -47,12 +60,11 @@ def _job(item):
     low, high = load_pair(image_id)
     tag = _tag(image_id)
     if abc:
-        outputs = {m: api.enhance(low, m) for m in ("sun2022", "sun2022-tuned")}
-        main = main_layer(low, CFG)
-        for name, key in (("pipeline E (ABC)", "E"), ("pipeline N (ABC)", "N")):
-            comp = compensation_layer(low, structure(low, chosen[key]), CFG)
-            w, _, _ = optimise_weights(main, comp, CFG, seed=0)
-            outputs[name] = fuse(main, comp, w, CFG.correction)
+        if CFG == SunConfig():
+            outputs = {m: api.enhance(low, m) for m in ("sun2022", "sun2022-tuned")}
+            outputs.update(_pipelines(low, chosen, ADAPTIVE))
+        else:  # the command's two baselines are on the study's own setting, so they are built on CFG here
+            outputs = _pipelines(low, chosen, BASELINES + ADAPTIVE)
     else:
         outputs = {m: api.enhance(low, m) for m in COMMAND if m not in ABC_OUTPUTS}
         outputs["first stage tuned"] = msrcr(to_uint8(255.0 * structure(low, chosen["tuned"])))
