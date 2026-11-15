@@ -37,11 +37,11 @@ noise do not count. The input scores 0.6 to 0.8 and an exact method (MSRCR, fig.
 | fig. 10, outputs (ten images) | study baseline (chain) | 17.9 |
 | | figure-supported, ABC weights | 6.2 |
 | | figure-supported layers at t = 0.3 / 0.5 / 0.7 / 0.9 | 16.4 / 9.8 / 5.7 / 9.2 |
-| fig. 5, RTV | lambda 0.01, sigma 3 | 0.6 (SSIM 0.988) |
+| fig. 5, RTV | lambda 0.01, sigma 3 | 0.6 (SSIM 0.987) |
 | fig. 4, HE | per channel | 2.4 |
 
 Unchanged and confirmed by the figures: RTV lambda 0.01 and sigma 3 (fig. 5 panel against ours:
-SSIM 0.988), per-channel HE (fig. 4: channel means equal).
+SSIM 0.987), per-channel HE (fig. 4: channel means equal).
 
 `python src/run_experiments.py --experiment reproduce_figures` compares both settings on the ten images
 (`results/reproduce_figures/summary.csv`):
