@@ -19,6 +19,27 @@ panel by panel, and found that they fit a different setting, `lowlight.pipeline.
 | fitness | (SD + IE + AG) / 3 with the tables' AG | AG weighs 3 to 4.2 times as much (summed over the channels) | with the tables' AG no setting fits fig. 7 (rmse 4 to 6 on a 0 to 42 scale) |
 | weights | optimum on either edge of the box | main layer weight 1, compensation about 0.4, on every image | fig. 10: each printed output is closest to 0.7 M + 0.3 C |
 
+The panel comparisons are the stage `reproduce_panels` (`results/reproduce_panels/summary.csv`; the
+figure images come from `tools/extract_paper_figures.py`, which needs PyMuPDF and the paper's PDF).
+Each panel is registered against our image by a small search over position and size; the number is
+the mean absolute difference after a Gaussian blur of sigma 3 ("tone difference"), so grain and JPEG
+noise do not count. The input scores 0.6 to 0.8 and an exact method (MSRCR, fig. 10) 1.5.
+
+| panel | candidate | tone difference |
+|---|---|---|
+| fig. 6, MSRCR | chain: MSRCR of the RTV output | 45.4 |
+| | RTV as illumination, per channel | 7.8 |
+| | RTV as illumination, shared map | 6.6 |
+| | MSRCR of the input, no RTV | 11.2 |
+| fig. 6, HE | chain / per channel / shared map / no RTV | 52.5 / 16.8 / 7.8 / 29.9 |
+| fig. 6, gamma | no gamma step / as printed / flipped | 7.9 / 21.9 / 21.8 |
+| fig. 6, bilateral filter | shared map, sigma 75 / 200; chain layer | 8.6 / 8.3; 49.7 |
+| fig. 10, outputs (ten images) | study baseline (chain) | 17.9 |
+| | figure-supported, ABC weights | 6.2 |
+| | figure-supported layers at t = 0.3 / 0.5 / 0.7 / 0.9 | 16.4 / 9.8 / 5.7 / 9.2 |
+| fig. 5, RTV | lambda 0.01, sigma 3 | 0.6 (SSIM 0.988) |
+| fig. 4, HE | per channel | 2.4 |
+
 Unchanged and confirmed by the figures: RTV lambda 0.01 and sigma 3 (fig. 5 panel against ours:
 SSIM 0.988), per-channel HE (fig. 4: channel means equal).
 

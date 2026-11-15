@@ -193,3 +193,127 @@ def run_grid_extension(workers):
         print(format_table(["lambda", "sigma"] + list(METRICS), [[r["lam"], r["sigma"]] + [r[m] for m in METRICS]
                                                                  for r in summary]))
 
+
+# ---------------------------------------------------------------- panels of the paper's figures
+
+FIGURE_DIR = Path(__file__).resolve().parents[2] / "papers" / "sun2022_core" / "figures"
+VASE = "our485/59"  # the image of the paper's figs. 4 and 6, third column of fig. 5
+
+
+def _figure(name):
+    from PIL import Image
+    return np.asarray(Image.open(FIGURE_DIR / f"{name}.png").convert("RGB")).astype(np.float64)
+
+
+def _resized(img, w, h):
+    from PIL import Image
+    return np.asarray(Image.fromarray(img).resize((w, h), Image.Resampling.LANCZOS)).astype(np.float64)
+
+
+def _register(fig, ours, x_nom, y_nom, widths, reach=6, margin=6):
+    """(x0, y0, w, h) of the panel showing `ours`: the box with the smallest mean absolute difference."""
+    best = None
+    for w in widths:
+        h = int(round(w * ours.shape[0] / ours.shape[1]))
+        o = _resized(ours, w, h)[margin:-margin, margin:-margin]
+        for x0 in range(max(0, x_nom - reach), x_nom + reach + 1):
+            for y0 in range(max(0, y_nom - reach), y_nom + reach + 1):
+                if y0 + h > fig.shape[0] or x0 + w > fig.shape[1]:
+                    continue
+                diff = float(np.abs(fig[y0 + margin:y0 + h - margin, x0 + margin:x0 + w - margin] - o).mean())
+                if best is None or diff < best[0]:
+                    best = (diff, x0, y0, w, h)
+    return best[1:]
+
+
+def _tone(fig, box, ours, margin=8):
+    """mean absolute difference between a panel and our image after a Gaussian blur of sigma 3 (grain and
+    JPEG noise do not count)."""
+    from lowlight.filters import gaussian_blur
+    x0, y0, w, h = box
+    a, b = fig[y0:y0 + h, x0:x0 + w], _resized(ours, w, h)
+    return float(np.abs(gaussian_blur(a, 3.0) - gaussian_blur(b, 3.0))[margin:-margin, margin:-margin].mean())
+
+
+def run_panels(workers):
+    """our images against the registered panels of the paper's figs. 4, 5, 6 and 10."""
+    from lowlight.enhance_ops import bilateral_filter, bilateral_gamma, equalize_rgb
+    from lowlight.fusion import ratio_weights
+    from lowlight.metrics.fullref import ssim
+    from lowlight.color import to_uint8
+    from lowlight.retinex import msrcr, msrcr_rtv
+    if not (FIGURE_DIR / "fig10.png").exists():
+        raise SystemExit(f"{FIGURE_DIR} is missing; run python tools/extract_paper_figures.py")
+    d = out_dir("reproduce_panels")
+    with Tee(d / "log.txt"):
+        rows = []
+        low, _ = load_pair(VASE)
+        structure = default_structure(low)
+        he_low = equalize_rgb(low)
+
+        fig5 = _figure("fig5")  # five columns, Gaussian surround above the RTV output
+        w5 = (fig5.shape[1] - 6) / 5
+        box = _register(fig5, to_uint8(255 * structure), int(3 + 2 * w5), 289, range(386, 394))
+        x0, y0, w, h = box
+        rows.append({"figure": "5, RTV panel", "candidate": "RTV lambda 0.01, sigma 3", "tone": _tone(fig5, box, to_uint8(255 * structure)),
+                     "ssim": ssim(fig5[y0:y0 + h, x0:x0 + w], _resized(to_uint8(255 * structure), w, h))})
+
+        fig4 = _figure("fig4")  # input, HE, WGIF
+        a = _register(fig4, low, 2, 46, range(532, 540))
+        b = _register(fig4, he_low, 597, 46, range(a[2], a[2] + 1))
+        rows.append({"figure": "4, input", "candidate": "input", "tone": _tone(fig4, a, low)})
+        rows.append({"figure": "4, HE", "candidate": "HE per channel", "tone": _tone(fig4, b, he_low)})
+        c = (b[0] + (b[0] - a[0]), b[1], b[2], b[3])
+        for name, cfg in CONFIGS.items():
+            rows.append({"figure": "4, WGIF", "candidate": f"main layer, {name}", "tone": _tone(fig4, c, main_layer(low, cfg))})
+
+        fig6 = _figure("fig6")  # input, MSRCR, HE, gamma, bilateral filter
+        a = _register(fig6, low, 4, 45, range(386, 394))
+        pitch = (fig6.shape[1] - 6) / 5
+        boxes = {k: (int(round(a[0] + n * pitch)), a[1], a[2], a[3]) for n, k in enumerate("ABCDE")}
+        rows.append({"figure": "6, input", "candidate": "input", "tone": _tone(fig6, boxes["A"], low)})
+        first = {"chain: MSRCR of the RTV output": msrcr(to_uint8(255 * structure)),
+                 "RTV as illumination, per channel": msrcr_rtv(low, structure),
+                 "RTV as illumination, shared map": msrcr_rtv(low, structure, shared=True),
+                 "MSRCR of the input, no RTV": msrcr(low)}
+        for name, img in first.items():
+            he = equalize_rgb(img)
+            rows.append({"figure": "6, MSRCR", "candidate": name, "tone": _tone(fig6, boxes["B"], img)})
+            rows.append({"figure": "6, HE", "candidate": name, "tone": _tone(fig6, boxes["C"], he)})
+        he = equalize_rgb(first["RTV as illumination, shared map"])
+        for name, img in (("no gamma step", he), ("gamma as printed", bilateral_gamma(he, 1.0)),
+                          ("gamma, flipped exponent", bilateral_gamma(he, -1.0))):
+            rows.append({"figure": "6, gamma", "candidate": name, "tone": _tone(fig6, boxes["D"], img)})
+        for sigma in (75.0, 200.0):
+            rows.append({"figure": "6, bilateral filter", "candidate": f"shared map, no gamma, sigma {sigma:g}",
+                         "tone": _tone(fig6, boxes["E"], bilateral_filter(he, 9, sigma, sigma))})
+        rows.append({"figure": "6, bilateral filter", "candidate": "compensation layer, study baseline (chain)",
+                     "tone": _tone(fig6, boxes["E"], compensation_layer(low, structure, SunConfig()))})
+
+        fig10 = _figure("fig10")  # ten rows; columns: input, SSR, MSR, MSRCR, Zhai, Wang, the paper's method
+        cols, tops = [73, 339, 603, 868, 1133, 1398, 1663], [43, 255, 466, 678, 889, 1101, 1313, 1525, 1735, 1948]
+        per = {}
+        for k, image_id in enumerate(PAPER_IMAGES):
+            low, _ = load_pair(image_id)
+            a = _register(fig10, low, cols[0], tops[k], range(256, 266))
+            dbox = _register(fig10, msrcr(low), cols[3], tops[k], range(a[2], a[2] + 1))
+            g = (int(round(a[0] + 2 * (dbox[0] - a[0]))), int(round((a[1] + dbox[1]) / 2)), a[2], a[3])
+            per.setdefault("input (column A)", []).append(_tone(fig10, a, low))
+            per.setdefault("MSRCR (column D), an exact method", []).append(_tone(fig10, dbox, msrcr(low)))
+            for name, cfg in CONFIGS.items():
+                main = main_layer(low, cfg)
+                comp = compensation_layer(low, default_structure(low, cfg), cfg)
+                w, _, _ = optimise_weights(main, comp, cfg, seed=0)
+                per.setdefault(f"output, {name}", []).append(_tone(fig10, g, fuse(main, comp, w, cfg.correction)))
+                if cfg == PAPER:
+                    for t in (0.3, 0.5, 0.7, 0.9):
+                        per.setdefault(f"figure-supported layers, fixed t = {t}", []).append(
+                            _tone(fig10, g, fuse(main, comp, ratio_weights(t), cfg.correction)))
+            print(f"  fig. 10 row {k} done", flush=True)
+        for name, v in per.items():
+            rows.append({"figure": "10, ten images", "candidate": name, "tone": float(np.mean(v)), "tone_min": min(v),
+                         "tone_max": max(v)})
+        write_csv(d / "summary.csv", rows)
+        print(format_table(["figure", "candidate", "tone difference"], [[r["figure"], r["candidate"], r["tone"]] for r in rows],
+                           floatfmt="{:.2f}"))
+

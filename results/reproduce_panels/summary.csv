@@ -1,0 +1,29 @@
+figure,candidate,tone,ssim,tone_min,tone_max
+"5, RTV panel","RTV lambda 0.01, sigma 3",0.5845271229478186,0.9874870990130727,,
+"4, input",input,0.6501470991466372,,,
+"4, HE",HE per channel,2.3805521556340636,,,
+"4, WGIF","main layer, study baseline (chain)",5.735949383681282,,,
+"4, WGIF","main layer, figure-supported (PAPER)",5.735949383681282,,,
+"6, input",input,0.7352146067710537,,,
+"6, MSRCR",chain: MSRCR of the RTV output,45.42690935057026,,,
+"6, HE",chain: MSRCR of the RTV output,52.500066021715924,,,
+"6, MSRCR","RTV as illumination, per channel",7.777982585284085,,,
+"6, HE","RTV as illumination, per channel",16.841111460204672,,,
+"6, MSRCR","RTV as illumination, shared map",6.618159978245571,,,
+"6, HE","RTV as illumination, shared map",7.792069740296321,,,
+"6, MSRCR","MSRCR of the input, no RTV",11.219457654884087,,,
+"6, HE","MSRCR of the input, no RTV",29.886179781380118,,,
+"6, gamma",no gamma step,7.9441717502342435,,,
+"6, gamma",gamma as printed,21.926841152611917,,,
+"6, gamma","gamma, flipped exponent",21.781041370974183,,,
+"6, bilateral filter","shared map, no gamma, sigma 75",8.555895823347013,,,
+"6, bilateral filter","shared map, no gamma, sigma 200",8.334620613646878,,,
+"6, bilateral filter","compensation layer, study baseline (chain)",49.73115357175079,,,
+"10, ten images",input (column A),0.7825235875222343,,0.6495140083184114,0.8747713021595176
+"10, ten images","MSRCR (column D), an exact method",1.4995538564300541,,1.225188753315621,2.3110245786273564
+"10, ten images","output, study baseline (chain)",17.92580640597028,,12.667807949867361,23.625022562828153
+"10, ten images","output, figure-supported (PAPER)",6.207969140663498,,3.8554817321963015,9.636214537843255
+"10, ten images","figure-supported layers, fixed t = 0.3",16.424709433245017,,11.072048464056792,21.05219067349343
+"10, ten images","figure-supported layers, fixed t = 0.5",9.825652058134992,,6.819675466769245,13.180259059985586
+"10, ten images","figure-supported layers, fixed t = 0.7",5.7086233588973565,,3.6569273406544616,9.18399098864787
+"10, ten images","figure-supported layers, fixed t = 0.9",9.157831311839884,,6.588955826270007,11.558752040222657

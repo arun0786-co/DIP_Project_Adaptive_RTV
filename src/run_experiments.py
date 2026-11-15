@@ -69,6 +69,7 @@ EXPERIMENTS = {
     "reproduce_figures": paper_pipeline.run_figures,
     "paper_pipeline": paper_pipeline.run,
     "paper_grid_extension": paper_pipeline.run_grid_extension,
+    "reproduce_panels": paper_pipeline.run_panels,
 }
 
 
