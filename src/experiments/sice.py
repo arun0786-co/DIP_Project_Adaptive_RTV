@@ -25,7 +25,7 @@ from lowlight.enhance_ops import equalize_rgb
 from lowlight.fusion import fuse
 from lowlight.lime import lime
 from lowlight.metrics.suite import METRICS, all_metrics
-from lowlight.pipeline import compensation_layer, main_layer, optimise_weights
+from lowlight.pipeline import compensation_layer, first_stage, main_layer, optimise_weights
 from lowlight.retinex import msrcr
 from lowlight.variants import label, structure
 from lowlight.zero_dce import zero_dce
@@ -68,7 +68,7 @@ def _job(item):
         write_rgb(RESULTS / "sice" / "images" / m / f"{tag}.png", out)
         rows.append({**base, "method": m, "output": "pipeline", "w1": float(w[0]), "w2": float(w[1]),
                      **all_metrics(out, low, high)})
-        first = msrcr(to_uint8(255.0 * s))
+        first = first_stage(low, s, CFG)
         write_rgb(RESULTS / "sice" / "images" / f"msrcr_{m}" / f"{tag}.png", first)
         rows.append({**base, "method": m, "output": "MSRCR stage", **all_metrics(first, low, high)})
     for name, fn in REFERENCE.items():
@@ -113,7 +113,7 @@ def _n_job(item):
     w, _, _ = optimise_weights(main, comp, CFG, seed=0)
     out = fuse(main, comp, w, CFG.correction)
     write_rgb(RESULTS / "sice" / "images" / "N" / f"{tag}.png", out)
-    first = msrcr(to_uint8(255.0 * s))
+    first = first_stage(low, s, CFG)
     write_rgb(RESULTS / "sice" / "images" / "msrcr_N" / f"{tag}.png", first)
     return (image_id, normalised_noise(image_id), {"w1": float(w[0]), "w2": float(w[1]), **all_metrics(out, low, high)},
             all_metrics(first, low, high))

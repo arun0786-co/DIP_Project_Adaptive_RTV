@@ -49,7 +49,7 @@ def _layers(image_id, method, spec):
 def _curve_job(item):
     image_id, method, spec = item
     _, high, main, comp = _layers(image_id, method, spec)
-    objective = FusionObjective(main, comp)
+    objective = FusionObjective(main, comp, CFG.fitness_ag)
     rows = []
     for t in T_GRID:
         out = blend(main, comp, t)
