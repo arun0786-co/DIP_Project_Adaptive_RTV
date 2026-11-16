@@ -334,6 +334,27 @@ def repeat_claims():
     out.append(("report/sections/reproduction.tex", "extensions repeated, SICE Part 2 counts",
                 f"worse on {ext_tests[('sice2', 'E', 'tuned', 'SSIM')]['losses']} and "
                 f"{ext_tests[('sice2', 'N', 'tuned', 'SSIM')]['losses']} of 767 shots"))
+    # section 30: first stage, switch and fusion ratio
+    first = {(r["set"], r["method"]): r for r in read("first_stage/means.csv")}
+    out.append(("docs/results.md", "first stage, switch SSIM per set",
+                ", ".join(f"{label} {float(first[(k, 'switch')]['SSIM']):.4f}"
+                          for k, label in (("lol", "LOL"), ("v2real", "LOL-v2 real"), ("v2syn", "LOL-v2 synthetic"),
+                                           ("sice", "SICE Part 1"), ("sice2", "SICE Part 2")))))
+    ftest = {(r["set"], r["method"], r["reference"], r["metric"]): r for r in read("first_stage/comparisons.csv")}
+    t = ftest[("lol", "first stage, tuned", "pipeline, tuned", "SSIM")]
+    out.append(("docs/results.md", "first stage against the pipeline on LOL",
+                f"SSIM {float(t['mean_diff']):+.4f} on LOL ({t['wins']}/{t['losses']})"))
+    t = ftest[("v2syn", "first stage, tuned", "MSRCR", "SSIM")]
+    out.append(("docs/results.md", "first stage against MSRCR on LOL-v2 synthetic",
+                f"LOL-v2 synthetic {float(t['mean_diff']):+.4f} ({t['wins']}/{t['losses']})"))
+    fus = {(r["split"], r["rule"], r["metric"]): r for r in read("stats_extension/fusion_comparisons.csv")
+           if r["method"] == "tuned"}
+    t = fus[("holdout", "noise", "SSIM")]
+    out.append(("docs/results.md", "noise-aware ratio against ABC on the holdout",
+                f"{float(t['mean_diff']):+.4f} (holdout, {int(float(t['wins']))}/{int(float(t['losses']))})"))
+    t = fus[("sice", "noise", "SSIM")]
+    out.append(("docs/results.md", "noise-aware ratio against ABC on SICE Part 1",
+                f"{float(t['mean_diff']):+.4f} (SICE Part 1, {int(float(t['wins']))}/{int(float(t['losses']))})"))
     # section 29: past the edge of the grids
     edge = {r["method"]: r for r in read("grid_edge/means.csv")}
     out.append(("docs/results.md", "grid edge, test means",
