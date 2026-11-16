@@ -1,0 +1,19 @@
+{
+  "fixed*": {
+    "kind": "fixed",
+    "lam": 3.2,
+    "sigma": 6.0
+  },
+  "E*": {
+    "kind": "E",
+    "lam": 3.2,
+    "sigma": 3.0
+  },
+  "N*": {
+    "kind": "N",
+    "lam": 3.2,
+    "sigma": 3.0,
+    "sigma_ref": 0.030815204552064518,
+    "gamma": 1.0
+  }
+}
