@@ -242,7 +242,8 @@ def run(workers):
 
         # SICE Part 2: the held-out multi-exposure test (fourth amendment; families fixed beforehand)
         sice2_path = RESULTS / "sice2" / "per_image.csv"
-        if sice2_path.exists():
+        # a study that ran only the ABC phase of sice2 has none of the command's methods to compare
+        if sice2_path.exists() and any(r["method"] == "msrcr-n" for r in read_csv(sice2_path)):
             s2 = {}
             for r in read_csv(sice2_path):
                 s2.setdefault(r["method"], {})[r["image"]] = r
