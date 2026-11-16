@@ -68,5 +68,14 @@ class RobustnessTests(unittest.TestCase):
             self.assertEqual(enhance(np.zeros((12, 14, 3), np.uint8), cfg=cfg)["output"].shape, (12, 14, 3))
 
 
+class SharpnessTests(unittest.TestCase):
+    def test_gradient_map_sums_to_ag(self):
+        from experiments.paper_pipeline import _gradient
+        rng = np.random.default_rng(1)
+        img = rng.integers(0, 256, size=(30, 41, 3)).astype(np.uint8)
+        h, w = img.shape[:2]
+        self.assertAlmostEqual(_gradient(img).sum() / ((h - 1) * (w - 1)), ag(img), places=9)
+
+
 if __name__ == "__main__":
     unittest.main()
