@@ -334,6 +334,29 @@ def repeat_claims():
     out.append(("report/sections/reproduction.tex", "extensions repeated, SICE Part 2 counts",
                 f"worse on {ext_tests[('sice2', 'E', 'tuned', 'SSIM')]['losses']} and "
                 f"{ext_tests[('sice2', 'N', 'tuned', 'SSIM')]['losses']} of 767 shots"))
+    # section 28: the sharpness of the figure-supported output
+    def plain(path):
+        with open(ROOT / "results" / "reproduce_sharpness" / path, newline="") as f:
+            return list(csv.DictReader(f))
+    ratio = {r["ratio to MSRCR"]: {"panels": r["paper's fig. 10 panels"], "ours": r["ours at panel size"],
+                                   "tables": r["paper's tables"]} for r in plain("panel_ratios.csv")}
+    out.append(("docs/results.md", "sharpness, output panels against MSRCR panels",
+                f"output panels {float(ratio['output']['panels']):.3f}, ours at panel size "
+                f"{float(ratio['output']['ours']):.3f}, table 5 over table 4 "
+                f"{float(ratio['output']['tables']):.3f}"))
+    out.append(("docs/results.md", "sharpness, SSR control",
+                f"SSR panels {float(ratio['SSR']['panels']):.3f}, ours at panel size "
+                f"{float(ratio['SSR']['ours']):.3f}, tables {float(ratio['SSR']['tables']):.3f}"))
+    sweep = {(r["wgif_radius"], round(1 / float(r["wgif_lambda"]))): r for r in plain("wgif_sweep.csv")}
+    for (radius, inv), label in ((("16", 128), "16, 1/128 (PAPER)"), (("4", 4), "4, 1/4")):
+        r = sweep[(radius, inv)]
+        out.append(("docs/results.md", f"sharpness, WGIF {label}",
+                    f"| {label} | {float(r['ag_weight']):.2f} | {float(r['fig7_rmse']):.2f} | {float(r['AG']):.2f} "
+                    f"({float(r['AG_err_pct']):.1f}%) | {float(r['SD_err_pct']):.1f}% | {float(r['t_mean']):.2f} | "
+                    f"{float(r['fig10_tone']):.1f} |"))
+    out.append(("report/sections/reproduction.tex", "sharpness, panel ratios",
+                f"the output column has {float(ratio['output']['panels']):.2f} times, our outputs at "
+                f"the same size {float(ratio['output']['ours']):.2f} times"))
     return out
 
 
