@@ -936,8 +936,7 @@ with the fusion re-optimised, adaptive RTV variants do not beat a tuned fixed se
 Past the grid's edge (`results_paper/grid_extension/summary.csv`, stage `paper_grid_extension`, tune
 set, frozen weights): the tune SSIM keeps rising slowly with lambda, 0.4622 at 0.05, 0.4670 at 0.1,
 0.4702 at 0.2 and 0.4721 at 0.4 (sigma 6; sigma 9 differs by 0.0002 at most), while LPIPS stays at
-0.479 to 0.481. The study above was not repeated at a larger lambda; the gain available there is about
-0.01 SSIM.
+0.479 to 0.481. Section 29 follows the grid further and tests its end point.
 
 
 ## 27. the extensions repeated on the figure-supported pipeline (audit)
@@ -1033,3 +1032,32 @@ extracted by `tools/extract_paper_figures.py`). Full account in `docs/reproducti
 
 The paper's printed outputs are as sharp as ours; its table 5 is not consistent with them. A stronger
 WGIF would match the table and fig. 7 but not fig. 10, so PAPER is unchanged.
+
+## 29. past the edge of the lambda grids on the figure-supported pipeline (audit)
+
+`results_paper/grid_edge/` (stage `paper_grid_edge`). Post hoc. In sections 26 and 27 the tune set chose
+the largest lambda of the grid for the fixed RTV (0.05), E (0.2) and N (0.2). Here each grid is
+continued to lambda 3.2 with its sigma kept (tune set, frozen weights), and the best setting of each
+family is run on the 115 LOL test images with ABC (seed 0).
+
+Tune SSIM / LPIPS by lambda:
+
+| lambda | fixed (sigma 6) | E (sigma 3) | N (sigma 3) |
+|---|---|---|---|
+| 0.05 | 0.4622 / 0.4799 | | |
+| 0.2 | 0.4702 / 0.4798 | 0.4568 / 0.4876 | 0.4531 / 0.4888 |
+| 0.4 | 0.4721 / 0.4809 | 0.4649 / 0.4842 | 0.4607 / 0.4867 |
+| 0.8 | 0.4732 / 0.4818 | 0.4699 / 0.4831 | 0.4665 / 0.4865 |
+| 1.6 | 0.4737 / 0.4828 | 0.4726 / 0.4826 | 0.4699 / 0.4862 |
+| 3.2 | 0.4740 / 0.4835 | 0.4739 / 0.4828 | 0.4723 / 0.4850 |
+
+All three families level off near SSIM 0.474, and the rule (largest tune SSIM) picks 3.2 for each. On
+the test images with ABC re-run, SSIM / LPIPS / LOE: tuned (0.05, 6) 0.4542 / 0.4919 / 256, fixed 3.2
+0.4512 / 0.5060 / 198, E 3.2 0.4511 / 0.5055 / 200, N 3.2 0.4502 / 0.5073 / 210. Against the tuned
+setting the fixed RTV at 3.2 is lower in SSIM by 0.0030 (worse on 91 of 115), higher in LPIPS by 0.0141
+(worse on 108) and lower in LOE by 58 (better on 112). E and N at 3.2 do not differ from the fixed RTV
+at 3.2 in SSIM (Holm p 0.47 and 0.8) and differ by 0.0013 or less in LPIPS.
+
+So nothing is gained past the edge: the tune-set gain with frozen weights (0.012 SSIM) does not survive
+the ABC re-run, and at a large lambda the three families give the same output. The tuned fixed RTV of
+section 26 stays the setting to use on this pipeline.
