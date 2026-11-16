@@ -299,6 +299,112 @@ def run_grid_edge(workers):
                            [[f"{c['method']} - {c['reference']}", c["metric"], se.cell(c)] for c in cmp]))
 
 
+FIRST_METHODS = ("default", "tuned", "E", "N")
+
+
+def _first_stage_job(item):
+    from lowlight.pipeline import first_stage
+    from lowlight.variants import normalised_noise_std, structure
+    image_id, chosen = item
+    low, high = load_pair(image_id)
+    noise = normalised_noise_std(low / 255.0)
+    return [{"image": image_id, "set": image_id.split("/")[0], "method": m, "noise": noise,
+             **all_metrics(first_stage(low, structure(low, chosen[m]), PAPER), low, high)} for m in FIRST_METHODS]
+
+
+def run_first_stage(workers):
+    """the first stage of the figure-supported pipeline (MSRCR of the input with RTV's shared illumination
+    map) on the SICE shots, for the paper's, the tuned, E's and N's RTV; stage_ablation has the LOL sets. The
+    sice stage run before experiments.sice followed the active setting stored MSRCR of the RTV output under
+    "MSRCR stage"; those rows of results_paper/sice/per_image.csv are replaced."""
+    from experiments import study
+    from experiments.exposure import selected_methods
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("first_stage")
+    with Tee(d / "log.txt"):
+        chosen = selected_methods()
+        shots = json.loads((RESULTS / "sice" / "shots.json").read_text()) + \
+            json.loads((RESULTS / "sice2" / "shots.json").read_text())
+        rows = [r for res in parallel_map(_first_stage_job, [(i, chosen) for i in shots], workers, "first stage")
+                for r in res]
+        write_csv(d / "per_image.csv", rows)
+        new = {(r["image"], r["method"]): r for r in rows}
+        part1 = read_csv(RESULTS / "sice" / "per_image.csv")
+        for r in part1:
+            if r["output"] == "MSRCR stage":
+                r.update({k: new[(r["image"], r["method"])][k] for k in METRICS})
+            for k in ("rank", "shots_in_scene"):
+                r[k] = int(r[k])
+        write_csv(RESULTS / "sice" / "per_image.csv", part1)
+        print(format_table(["set", "method"] + list(METRICS),
+                           [[s, m] + [float(np.mean([r[k] for r in rows if r["set"] == s and r["method"] == m]))
+                                      for k in METRICS] for s in ("sice", "sice2") for m in FIRST_METHODS]))
+
+
+def run_first_stage_summary(workers):
+    """the first stage of the figure-supported pipeline against plain MSRCR and against the whole pipeline on
+    every test collection, and the fifth amendment's switch applied to it: the first stage with the RTV setting
+    that has the largest tune SSIM, or MSRCR of the input when the noise estimate is below the study's
+    threshold (reused, not chosen again). After stage_ablation, stage_ablation_tune and paper_first_stage."""
+    from experiments import stats_extension as se, study
+    from lowlight.variants import skips_rtv
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    main = Path(__file__).resolve().parents[2] / "results"  # pipeline-independent rows of the main study
+    d = out_dir("first_stage")
+    with Tee(d / "log_summary.txt"):
+        tune = [r for r in read_csv(RESULTS / "stage_ablation" / "tune_per_image.csv") if r["stage"] == "MSRCR"]
+        tune_ssim = {m: float(np.mean([r["SSIM"] for r in tune if r["method"] == m])) for m in FIRST_METHODS}
+        best = max(tune_ssim, key=tune_ssim.get)
+        tau = json.loads((main / "switch" / "selected.json").read_text())["tau"]
+        print("first stage, tune SSIM: " + ", ".join(f"{m} {v:.4f}" for m, v in tune_ssim.items()) + f"; best: {best}")
+        noise = {r["image"]: r["noise"] for r in read_csv(main / "switch" / "per_image.csv")}
+        data = {}
+
+        def add(name, rows):
+            for r in rows:
+                data.setdefault(name, {})[r["image"]] = r
+        stages = [r for r in read_csv(RESULTS / "stage_ablation" / "per_image.csv") if r["stage"] == "MSRCR"]
+        stages += read_csv(d / "per_image.csv")
+        for m in FIRST_METHODS:
+            add(f"first stage, {m}", [r for r in stages if r["method"] == m])
+        add("MSRCR", [r for r in read_csv(main / "other_methods" / "per_image.csv") if r["method"] == "MSRCR"])
+        add("MSRCR", [r for r in read_csv(main / "sice" / "per_image.csv")
+                      if r["output"] == "reference" and r["method"] == "MSRCR"])
+        add("MSRCR", [r for r in read_csv(main / "sice2" / "per_image.csv") if r["method"] == "msrcr"])
+        add("pipeline, tuned", [r for sp in ("eval15", "holdout") for r in read_csv(RESULTS / "evaluate" / f"rerun_{sp}.csv")
+                                if r["method"] == "tuned" and r["seed"] == 0])
+        add("pipeline, tuned", [r for r in read_csv(RESULTS / "cross_dataset" / "rerun_per_image.csv") if r["method"] == "tuned"])
+        add("pipeline, tuned", [r for r in read_csv(RESULTS / "sice" / "per_image.csv")
+                                if r["output"] == "pipeline" and r["method"] == "tuned"])
+        add("pipeline, tuned", [r for r in read_csv(RESULTS / "sice2" / "per_image_abc.csv") if r["method"] == "sun2022-tuned"])
+        first = f"first stage, {best}"
+        data["switch"] = {i: data["MSRCR"][i] if skips_rtv(noise[i], tau) else r for i, r in data[first].items()}
+        sets = {"lol": ("eval15", "our485"), "v2real": ("v2real",), "v2syn": ("v2syn",), "sice": ("sice",),
+                "sice2": ("sice2",)}
+        names = [f"first stage, {m}" for m in FIRST_METHODS] + ["MSRCR", "switch", "pipeline, tuned"]
+        means, tests = [], []
+        for key, prefixes in sets.items():
+            images = sorted(i for i in data[first] if i.split("/")[0] in prefixes)
+            if any(set(images) - set(data[n]) for n in names):
+                raise RuntimeError(f"{key}: methods were scored on different images")
+            skipped = sum(skips_rtv(noise[i], tau) for i in images)
+            means += [{"set": key, "method": n, "n": len(images), "to_MSRCR": skipped if n == "switch" else "",
+                       **{k: float(np.mean([data[n][i][k] for i in images])) for k in METRICS}} for n in names]
+            pairs = [(first, "pipeline, tuned"), (first, "MSRCR"), ("switch", first), ("switch", "MSRCR")]
+            tests += [{"set": key, "n": len(images), **c} for c in se.compare(data, images, pairs, SUMMARY_METRICS)]
+        write_csv(d / "means.csv", means)
+        write_csv(d / "comparisons.csv", tests)
+        (d / "selected.json").write_text(json.dumps({"first_stage": best, "tune_SSIM": tune_ssim, "tau": tau,
+                                                     "tau_from": "results/switch/selected.json"}, indent=2) + "\n")
+        print(format_table(["set", "method", "n", "to MSRCR", "PSNR", "SSIM", "LPIPS", "LOE"],
+                           [[r["set"], r["method"], r["n"], r["to_MSRCR"], r["PSNR"], r["SSIM"], r["LPIPS"], r["LOE"]]
+                            for r in means]))
+        print(format_table(["set", "comparison", "metric", "mean diff [95% CI], Holm p, wins/ties/losses"],
+                           [[c["set"], f"{c['method']} - {c['reference']}", c["metric"], se.cell(c)] for c in tests]))
+
+
 SUMMARY_PAIRS = [("E", "tuned"), ("N", "tuned"), ("tuned", "default")]
 SUMMARY_METRICS = ("SSIM", "LPIPS", "LOE")
 
