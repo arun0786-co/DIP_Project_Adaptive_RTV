@@ -1,0 +1,11 @@
+{
+  "first_stage": "tuned",
+  "tune_SSIM": {
+    "default": 0.5719513173699554,
+    "tuned": 0.5890763564888336,
+    "E": 0.5697199030377155,
+    "N": 0.5685914755196586
+  },
+  "tau": 0.015407602276032259,
+  "tau_from": "results/switch/selected.json"
+}
