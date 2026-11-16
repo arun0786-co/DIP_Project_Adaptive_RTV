@@ -1007,3 +1007,29 @@ input, a smoother map is better on every set (sections 26 and 27), and a variant
 somewhere loses. The one gain that carries over is on LOL-v2 synthetic, where C0, E and EC0 beat the
 tuned fixed RTV by 0.010 to 0.020 SSIM. The conclusions of sections 12 to 22 therefore hold for the
 study's baseline only; on the figure-supported pipeline the tuned fixed RTV is the setting to use.
+
+## 28. why the figure-supported output is sharper than table 5 (audit)
+
+`results/reproduce_sharpness/` (stage `reproduce_sharpness`, the paper's ten images; needs the figures
+extracted by `tools/extract_paper_figures.py`). Full account in `docs/reproduction_decisions.md`.
+
+- Mean AG: normal-light reference 4.47, paper's table 5 7.52, our output 10.12; main layer 10.95,
+  compensation layer 8.50, HE of the input 11.63. Share of the gradient in the flatter half of the
+  scene: output 0.306, reference 0.122.
+- Main-layer smoothing with the AG weight refitted to fig. 7 and weights from the fitness grid:
+
+| WGIF radius, lambda | AG weight | fig. 7 rmse | AG (err) | SD err | share of main layer | fig. 10 tone |
+|---|---|---|---|---|---|---|
+| 16, 1/128 (PAPER) | 4.27 | 0.19 | 9.98 (32.5%) | 3.2% | 0.72 | 5.9 |
+| 16, 1/32 | 4.65 | 0.33 | 9.34 (23.9%) | 3.0% | 0.59 | 8.7 |
+| 16, 1/8 | 5.06 | 0.17 | 8.59 (13.9%) | 5.7% | 0.51 | 11.1 |
+| 4, 1/4 | 4.10 | 0.22 | 7.93 (8.6%) | 4.0% | 0.51 | 11.0 |
+| 4, 1/2 | 4.00 | 0.21 | 7.61 (7.2%) | 5.4% | 0.43 | 13.2 |
+
+- Fig. 4, AG of the WGIF panel over the HE panel: paper 0.798; ours 0.927 (16, 1/128), 0.837 (16, 1/32),
+  0.699 (16, 1/8).
+- Fig. 10, AG relative to the MSRCR column (mean of ten rows): SSR panels 1.053, ours at panel size
+  1.061, tables 1.058; output panels 2.262, ours at panel size 2.162, table 5 over table 4 1.331.
+
+The paper's printed outputs are as sharp as ours; its table 5 is not consistent with them. A stronger
+WGIF would match the table and fig. 7 but not fig. 10, so PAPER is unchanged.

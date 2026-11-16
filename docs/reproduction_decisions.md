@@ -54,10 +54,36 @@ SSIM 0.987), per-channel HE (fig. 4: channel means equal).
 
 Errors are means of the per-image relative errors. Fig. 7 was digitised from its colours
 (`src/experiments/paper_fig7.csv`); its W1 axis is read as the compensation layer ("Image_1" in fig. 2).
-What stays open: AG. The figure-supported output is sharper than table 5 says, and settings smooth
-enough to match AG lose the fit of fig. 7 and SD. The filter radius and diameter cannot be told apart
-from their strengths, and the AG weight trades off against the filter strength, so the setting is one
-point of a family. The earlier statement that the reproduction is "within 5, 1 and 12%" held for the
+The filter radius and diameter cannot be told apart from their strengths, and the AG weight trades off
+against the filter strength, so the setting is one point of a family.
+
+AG is the one statistic the figure-supported output misses: 10.12 against table 5's 7.52. The stage
+`reproduce_sharpness` (`results/reproduce_sharpness/`) looks at why.
+
+- What AG measures here. The normal-light references of the ten images have AG 4.47, so both the
+  paper's outputs and ours are sharper than the scene. 31% of our output's gradient lies in the flatter
+  half of the scene (the half where the reference has least detail), against 12% for the reference:
+  the excess is amplified sensor noise, not recovered detail.
+- Where it comes from. HE of the dark input has AG 11.63. The main layer, WGIF of that image with
+  radius 16 and lambda 1/128, keeps 10.95; the compensation layer has 8.50; the output is about 0.7 of
+  the first plus 0.3 of the second. So the main layer's smoothing strength, which the paper does not
+  report, sets the output's AG.
+- What a stronger WGIF does. With lambda 1/4 at radius 4 and the AG weight refitted, fig. 7 is still
+  matched (rmse 0.22, maximum 42.20), SD and IE stay within 4.0% and 1.1%, and the AG error falls from
+  33% to 8.6%. But ABC then gives the main layer about half the weight instead of 0.7, and the outputs
+  move away from the printed fig. 10 (tone difference 11.0 against 5.9). Fig. 4 puts the paper's WGIF
+  between the two: its WGIF panel has 0.80 of the HE panel's AG, ours 0.93 at lambda 1/128, 0.84 at
+  1/32 and 0.70 at 1/8.
+- What the paper's printed outputs say. AG can be measured on the panels of fig. 10 and compared
+  between columns of the same row. Control: the SSR panels have 1.05 times the AG of the MSRCR panels,
+  and tables 3 to 5 say 1.06. The output panels have 2.26 times the AG of the MSRCR panels; our outputs,
+  reduced to the panels' size, have 2.16 times; table 5 over table 4 says 1.33. The outputs the paper
+  prints are as sharp as ours, and sharper than its table 5.
+
+So the higher AG is not a fault of the reproduction that we can find: the printed images agree with
+ours, and the tabulated AG disagrees with the printed images. Either table 5 was computed on other
+images than fig. 10 shows (another run, size or file format), or with stronger smoothing than the
+figures were made with; the paper gives no way to tell. No setting was changed. The earlier statement that the reproduction is "within 5, 1 and 12%" held for the
 ten-image means only; per image the baseline's AG is off by 29% on average.
 
 The paper's statistics, recomputed from its tables 3 to 5: Friedman chi-square 52.671 (IE) and 48.386
