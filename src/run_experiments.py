@@ -70,8 +70,10 @@ EXPERIMENTS = {
     "paper_pipeline": paper_pipeline.run,
     "paper_grid_extension": paper_pipeline.run_grid_extension,
     "reproduce_panels": paper_pipeline.run_panels,
+    "reproduce_sharpness": paper_pipeline.run_sharpness,
     "paper_sice2_baselines": paper_pipeline.run_sice2_baselines,
     "paper_extension_summary": paper_pipeline.run_extension_summary,
+    "paper_grid_edge": paper_pipeline.run_grid_edge,
 }
 
 
