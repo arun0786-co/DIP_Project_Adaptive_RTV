@@ -1,0 +1,9 @@
+source,wgif_over_he
+paper's fig. 4,0.7981480342125208
+"ours, radius 16, lambda 0.0078125",0.9270951240366994
+"ours, radius 16, lambda 0.03125",0.8365495239073355
+"ours, radius 16, lambda 0.125",0.6990236256360584
+"ours, radius 4, lambda 0.125",0.6952233905184125
+"ours, radius 4, lambda 0.25",0.6472071020481137
+"ours, radius 4, lambda 0.5",0.600349719473921
+"ours, radius 2, lambda 0.5",0.6411863788414902
