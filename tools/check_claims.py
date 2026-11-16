@@ -334,6 +334,16 @@ def repeat_claims():
     out.append(("report/sections/reproduction.tex", "extensions repeated, SICE Part 2 counts",
                 f"worse on {ext_tests[('sice2', 'E', 'tuned', 'SSIM')]['losses']} and "
                 f"{ext_tests[('sice2', 'N', 'tuned', 'SSIM')]['losses']} of 767 shots"))
+    # section 29: past the edge of the grids
+    edge = {r["method"]: r for r in read("grid_edge/means.csv")}
+    out.append(("docs/results.md", "grid edge, test means",
+                ", ".join(f"{label} {float(edge[m]['SSIM']):.4f} / {float(edge[m]['LPIPS']):.4f} / {float(edge[m]['LOE']):.0f}"
+                          for m, label in (("tuned", "tuned (0.05, 6)"), ("fixed*", "fixed 3.2"), ("E*", "E 3.2"),
+                                           ("N*", "N 3.2")))))
+    top = {(r["family"], float(r["lam"])): r for r in read("grid_edge/tune_summary.csv")}
+    out.append(("docs/results.md", "grid edge, tune row of lambda 3.2",
+                "| 3.2 | " + " | ".join(f"{float(top[(f, 3.2)]['SSIM']):.4f} / {float(top[(f, 3.2)]['LPIPS']):.4f}"
+                                         for f in ("fixed", "E", "N")) + " |"))
     # section 28: the sharpness of the figure-supported output
     def plain(path):
         with open(ROOT / "results" / "reproduce_sharpness" / path, newline="") as f:
