@@ -355,6 +355,22 @@ def repeat_claims():
     t = fus[("sice", "noise", "SSIM")]
     out.append(("docs/results.md", "noise-aware ratio against ABC on SICE Part 1",
                 f"{float(t['mean_diff']):+.4f} (SICE Part 1, {int(float(t['wins']))}/{int(float(t['losses']))})"))
+    s2 = {(r["method"], r["rule"]): r for r in read("sice2_fusion/means.csv")}
+    for rule in ("ABC", "fixed", "noise"):
+        r = s2[("tuned", rule)]
+        out.append(("docs/results.md", f"SICE Part 2 fusion, {rule} cell",
+                    f"{float(r['SSIM']):.4f} / {float(r['LPIPS']):.4f} |"))
+    r = s2[("tuned", "oracle")]
+    out.append(("docs/results.md", "SICE Part 2 fusion, oracle row",
+                f"| oracle t (per image) | | | | | | {float(r['SSIM']):.4f} / {float(r['LPIPS']):.4f} |"))
+    s2t = {(r["method"], r["rule"], r["metric"]): r for r in read("sice2_fusion/comparisons.csv")}
+    out.append(("docs/results.md", "SICE Part 2 fusion, noise-aware against ABC",
+                " / ".join(f"{float(s2t[(m, 'noise', 'SSIM')]['mean_diff']):+.4f} "
+                           f"({s2t[(m, 'noise', 'SSIM')]['wins']}/{s2t[(m, 'noise', 'SSIM')]['losses']})"
+                           for m in ("default", "tuned", "E", "N"))))
+    out.append(("docs/results.md", "SICE Part 2 fusion, oracle against ABC",
+                "oracle " + " / ".join(f"{float(s2t[(m, 'oracle', 'SSIM')]['mean_diff']):+.4f}"
+                                       for m in ("default", "tuned", "E", "N"))))
     # section 29: past the edge of the grids
     edge = {r["method"]: r for r in read("grid_edge/means.csv")}
     out.append(("docs/results.md", "grid edge, test means",
