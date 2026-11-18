@@ -1103,11 +1103,12 @@ Stage by stage with the tuned fixed RTV, SSIM / LPIPS:
 
 Fusion ratio for the tuned fixed RTV, SSIM / LPIPS (t is the main layer's share):
 
-| rule | eval15 | holdout | LOL-v2 real | LOL-v2 synthetic | SICE Part 1 |
-|---|---|---|---|---|---|
-| ABC | 0.4454 / 0.4388 | 0.4555 / 0.4999 | 0.4269 / 0.4645 | 0.7317 / 0.3335 | 0.6729 / 0.3660 |
-| fixed t = 0 (tune) | 0.6310 / 0.3620 | 0.6270 / 0.4118 | 0.5998 / 0.4012 | 0.6480 / 0.4342 | 0.6147 / 0.4446 |
-| noise-aware t | 0.6291 / 0.3494 | 0.6332 / 0.3981 | 0.5997 / 0.3933 | 0.7554 / 0.3043 | 0.6904 / 0.3395 |
+| rule | eval15 | holdout | LOL-v2 real | LOL-v2 synthetic | SICE Part 1 | SICE Part 2 |
+|---|---|---|---|---|---|---|
+| ABC | 0.4454 / 0.4388 | 0.4555 / 0.4999 | 0.4269 / 0.4645 | 0.7317 / 0.3335 | 0.6729 / 0.3660 | 0.5905 / 0.3246 |
+| fixed t = 0 (tune) | 0.6310 / 0.3620 | 0.6270 / 0.4118 | 0.5998 / 0.4012 | 0.6480 / 0.4342 | 0.6147 / 0.4446 | 0.5493 / 0.4204 |
+| noise-aware t | 0.6291 / 0.3494 | 0.6332 / 0.3981 | 0.5997 / 0.3933 | 0.7554 / 0.3043 | 0.6904 / 0.3395 | 0.6036 / 0.3200 |
+| oracle t (per image) | | | | | | 0.6154 / 0.3027 |
 
 - The tune set picks t = 0 for every method: on LOL-like images the best fixed blend drops the main
   layer. That gains 0.17 to 0.19 SSIM over ABC on LOL and LOL-v2 real and loses 0.084 and 0.058 on
@@ -1116,6 +1117,19 @@ Fusion ratio for the tuned fixed RTV, SSIM / LPIPS (t is the main layer's share)
   than ABC on every set: SSIM +0.1837 (eval15, 15/0), +0.1777 (holdout, 99/1), +0.1728 (LOL-v2 real,
   91/0), +0.0237 (LOL-v2 synthetic, 60/40, Holm p 0.012), +0.0174 (SICE Part 1, 80/35); LPIPS -0.089,
   -0.102, -0.071, -0.029 (p 0.089) and -0.027.
+- SICE Part 2 (767 shots, `results_paper/sice2_fusion/`, stage paper_sice2_fusion, rules reused from
+  the tune set, never fitted on Part 2). Against ABC, SSIM for the paper's RTV / tuned / E / N: fixed
+  t = 0 -0.0554 / -0.0412 / -0.0451 / -0.0540; noise-aware t +0.0340 (582/185) / +0.0130 (554/213) /
+  +0.0081 (493/273) / +0.0328 (592/175); oracle +0.0524 / +0.0249 / +0.0223 / +0.0479. All SSIM
+  Holm p below 1e-17. LPIPS with the noise-aware t: -0.056, -0.005 (p 0.24), +0.002 (p 0.54), -0.039.
+  So the rule beats the search on SSIM here too and gets 65, 52, 36 and 68% of the gain of the best
+  ratio per image; it helps most where ABC did worst (the paper's RTV and N). Mean t is 0.65, 0.51,
+  0.51 and 0.61. This reverses the baseline, where the rule with N lost to ABC on Part 2 (SSIM -0.009, LPIPS
+  +0.023, section 22): the rule was refitted on this pipeline's tune set and keeps more of the main
+  layer (median t with N 0.65 here, 0.30 there).
+- The best SICE Part 2 output of the pipeline (tuned, noise-aware t, 0.6036) is still below MSRCR with
+  N alone (0.6050), LIME (0.6203) and Zero-DCE (0.6399), as with the baseline pipeline (section 22).
+  The first stage with the tuned RTV gives 0.5961 and with E 0.5851 (fast phase, `results_paper/sice2/`).
 
 Reading. Two conclusions of the study carry over to the figure-supported pipeline: the later stages
 and the ABC fusion lose most of the quality on real low-light images, and a fusion ratio set from the
@@ -1124,5 +1138,9 @@ with RTV is no better than MSRCR without it.
 
 The sice stage run for section 27 stored MSRCR of the RTV output as its "MSRCR stage" rows; they were
 not used in any text, `experiments.sice` now follows the active setting, and `paper_first_stage`
-replaced them. The fast phase of sice2 scores the command's methods, which do not depend on the
-pipeline setting, so `results/sice2/` already holds it.
+replaced them. The fast phase of sice2 was rerun on the figure-supported setting
+(`results_paper/sice2/per_image_fast.csv`). Its rows for the command's own methods (msrcr-n, msrcr,
+HE, LIME, Zero-DCE, pipeline-n) equal those in `results/sice2/` to the last digit, as they should. The
+first-stage rows now use the shared illumination map, and the "msrcr-n, previous estimate" control
+uses the N setting tuned on this pipeline (lambda 0.2, gamma 1.0 against 0.003 and 2.0), so both
+differ from the baseline folder.
