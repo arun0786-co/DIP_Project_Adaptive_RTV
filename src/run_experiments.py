@@ -76,6 +76,7 @@ EXPERIMENTS = {
     "paper_grid_edge": paper_pipeline.run_grid_edge,
     "paper_first_stage": paper_pipeline.run_first_stage,
     "paper_first_stage_summary": paper_pipeline.run_first_stage_summary,
+    "paper_sice2_fusion": paper_pipeline.run_sice2_fusion,
 }
 
 

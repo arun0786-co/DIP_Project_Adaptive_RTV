@@ -405,6 +405,93 @@ def run_first_stage_summary(workers):
                            [[c["set"], f"{c['method']} - {c['reference']}", c["metric"], se.cell(c)] for c in tests]))
 
 
+SICE2_ABC = {"default": "sun2022", "tuned": "sun2022-tuned", "E": "pipeline E (ABC)", "N": "pipeline N (ABC)"}
+
+
+def _sice2_fusion_job(item):
+    """one SICE Part 2 shot: the SSIM(t) curve of each method's two layers, and every metric at the fixed,
+    the noise-aware and the oracle t."""
+    from experiments.fusion_analysis import T_GRID, blend
+    from lowlight.fusion import noise_aware_ratio
+    from lowlight.metrics.fullref import ssim
+    from lowlight.variants import structure
+    image_id, chosen, fixed, rules, s_ref, noise = item
+    low, high = load_pair(image_id)
+    main = main_layer(low, PAPER)
+    curves, rows = [], []
+    for m in SICE2_ABC:
+        comp = compensation_layer(low, structure(low, chosen[m]), PAPER)
+        outs = {t: blend(main, comp, t) for t in T_GRID}
+        curve = {t: ssim(high, o) for t, o in outs.items()}
+        curves += [{"image": image_id, "method": m, "t": t, "SSIM": v} for t, v in curve.items()]
+        ts = {"fixed": fixed[m], "noise": noise_aware_ratio(noise, rules[m]["a"], rules[m]["b"], s_ref),
+              "oracle": max(curve, key=curve.get)}
+        scored = {}
+        for rule, t in ts.items():
+            if t not in scored:
+                scored[t] = all_metrics(outs[t], low, high)
+            rows.append({"image": image_id, "split": "sice2", "method": m, "rule": rule, "t": t, "noise": noise,
+                         **scored[t]})
+    return curves, rows
+
+
+def run_sice2_fusion(workers):
+    """the fusion analysis of fusion_analysis and fusion_noise_rule on the 767 SICE Part 2 shots, for the four
+    methods with an ABC output there: the fixed t and the noise-aware rule chosen on the tune set (read, not
+    chosen again), the per-image oracle t, and the ABC outputs of sice2_abc. Same environment as
+    paper_grid_extension, after fusion_analysis, fusion_noise_rule and paper_sice2_baselines."""
+    from experiments import study
+    from experiments.exposure import selected_methods
+    from experiments.stats_tables import holm, paired
+    from experiments.stats_extension import MAIN
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("sice2_fusion")
+    with Tee(d / "log.txt"):
+        chosen = selected_methods()
+        fixed = json.loads((RESULTS / "fusion_analysis" / "selected.json").read_text())["fixed_t"]
+        rule = json.loads((RESULTS / "fusion_analysis" / "noise_rule.json").read_text())
+        abc = [r for r in read_csv(RESULTS / "sice2" / "per_image_abc.csv") if r["method"] in SICE2_ABC.values()]
+        noise = {r["image"]: r["noise"] for r in abc}
+        shots = sorted(noise)
+        print(f"sice2 fusion: {len(shots)} shots, methods {list(SICE2_ABC)}, fixed t "
+              + ", ".join(f"{m} {fixed[m]:.2f}" for m in SICE2_ABC) + f", {workers} workers")
+        res = parallel_map(_sice2_fusion_job, [(i, chosen, fixed, rule["rules"], rule["s_ref"], noise[i]) for i in shots],
+                           workers, "sice2 fusion")
+        curves = [r for c, _ in res for r in c]
+        rows = [r for _, x in res for r in x]
+        back = {v: k for k, v in SICE2_ABC.items()}
+        rows += [{"image": r["image"], "split": "sice2", "method": back[r["method"]], "rule": "ABC", "t": float("nan"),
+                  "noise": r["noise"], **{k: r[k] for k in METRICS}} for r in abc]
+        write_csv(d / "curves.csv", curves)
+        write_csv(d / "per_image.csv", rows)
+        data = {}
+        for r in rows:
+            data.setdefault((r["method"], r["rule"]), {})[r["image"]] = r
+        means = [{"method": m, "rule": rl, "n": len(shots),
+                  "t": float(np.mean([data[(m, rl)][i]["t"] for i in shots])) if rl != "ABC" else "",
+                  **{k: float(np.mean([data[(m, rl)][i][k] for i in shots])) for k in METRICS}}
+                 for m in SICE2_ABC for rl in ("ABC", "fixed", "noise", "oracle")]
+        write_csv(d / "means.csv", means)
+        cmp = []
+        for m in SICE2_ABC:  # as in stats_extension: Holm over the metrics of one rule against ABC
+            for rl in ("fixed", "noise", "oracle"):
+                block = [{"split": "sice2", "method": m, "rule": rl, "metric": k, "n": len(shots),
+                          **paired([data[(m, rl)][i][k] for i in shots], [data[(m, "ABC")][i][k] for i in shots],
+                                   HIGHER_IS_BETTER[k])} for k in MAIN]
+                for row, p in zip(block, holm([r["p"] for r in block])):
+                    row["p_holm"] = float(p)
+                cmp += block
+        write_csv(d / "comparisons.csv", cmp)
+        print(format_table(["method", "rule", "mean t", "PSNR", "SSIM", "LPIPS", "LOE"],
+                           [[r["method"], r["rule"], r["t"], r["PSNR"], r["SSIM"], r["LPIPS"], r["LOE"]] for r in means]))
+        print(format_table(["method", "comparison", "metric", "mean diff [95% CI], Holm p, wins/ties/losses"],
+                           [[c["method"], f"{c['rule']} - ABC", c["metric"],
+                             f"{c['mean_diff']:+.4f} [{c['ci_low']:+.4f}, {c['ci_high']:+.4f}] p={c['p_holm']:.2g} "
+                             f"{c['wins']}/{c['ties']}/{c['losses']}"]
+                            for c in cmp if c["metric"] in ("SSIM", "LPIPS", "LOE")]))
+
+
 SUMMARY_PAIRS = [("E", "tuned"), ("N", "tuned"), ("tuned", "default")]
 SUMMARY_METRICS = ("SSIM", "LPIPS", "LOE")
 
