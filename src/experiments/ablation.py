@@ -15,7 +15,7 @@ The fused outputs are in fusion_analysis, MSRCR and HE of the input in other_met
 
 import numpy as np
 
-from experiments.common import RESULTS, Tee, format_table, out_dir, parallel_map, read_csv, write_csv
+from experiments.common import RESULTS, ROOT, Tee, format_table, out_dir, parallel_map, read_csv, write_csv
 from experiments.exposure import selected_methods
 from experiments.other_methods import test_sets
 from experiments.study import CACHE, CFG, _main, _tag
@@ -23,7 +23,7 @@ from lowlight.color import to_uint8
 from lowlight.data import load_pair, read_rgb, splits
 from lowlight.enhance_ops import bilateral_filter, bilateral_gamma, equalize_rgb
 from lowlight.metrics.suite import METRICS, all_metrics
-from lowlight.pipeline import main_layer
+from lowlight.pipeline import first_stage, main_layer
 from lowlight.retinex import msrcr
 from lowlight.variants import structure
 
@@ -37,10 +37,13 @@ def _job(item):
     # LOL-v2 layers are cached by cross_dataset, which may still be writing them
     use_cache = not image_id.startswith("v2")
     path = CACHE / "structure" / method / f"{_tag(image_id)}.png"
-    s8 = read_rgb(path) if use_cache and path.exists() else to_uint8(255.0 * structure(low, spec))
-    images = {"MSRCR": msrcr(s8)}
+    if CFG.reading == "chain":
+        s8 = read_rgb(path) if use_cache and path.exists() else to_uint8(255.0 * structure(low, spec))
+        images = {"MSRCR": msrcr(s8)}
+    else:  # the other readings use the structure before it is rounded to 8 bits; the stage keeps its name
+        images = {"MSRCR": first_stage(low, structure(low, spec), CFG)}
     images["+HE"] = equalize_rgb(images["MSRCR"])
-    images["+gamma"] = bilateral_gamma(images["+HE"], CFG.gamma_sign)
+    images["+gamma"] = bilateral_gamma(images["+HE"], CFG.gamma_sign) if CFG.gamma_sign else images["+HE"]
     images["+BF"] = bilateral_filter(images["+gamma"], CFG.bf_d, CFG.bf_sigma_color, CFG.bf_sigma_space)
     cached = CACHE / "comp" / method / f"{_tag(image_id)}.png"
     if use_cache and cached.exists() and not np.array_equal(read_rgb(cached), images["+BF"]):
@@ -66,7 +69,8 @@ def run(workers):
         for r in rows:
             r["split"] = split_of[r["image"]]
         write_csv(d / "per_image.csv", rows)
-        others = read_csv(RESULTS / "other_methods" / "per_image.csv")
+        others = RESULTS / "other_methods" / "per_image.csv"  # pipeline-independent: the main study's when absent
+        others = read_csv(others if others.exists() else ROOT / "results" / "other_methods" / "per_image.csv")
         for name in sets:
             table = []
             for m in ("MSRCR", "HE"):

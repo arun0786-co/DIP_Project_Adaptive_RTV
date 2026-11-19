@@ -334,6 +334,76 @@ def repeat_claims():
     out.append(("report/sections/reproduction.tex", "extensions repeated, SICE Part 2 counts",
                 f"worse on {ext_tests[('sice2', 'E', 'tuned', 'SSIM')]['losses']} and "
                 f"{ext_tests[('sice2', 'N', 'tuned', 'SSIM')]['losses']} of 767 shots"))
+    # section 30: first stage, switch and fusion ratio
+    first = {(r["set"], r["method"]): r for r in read("first_stage/means.csv")}
+    out.append(("docs/results.md", "first stage, switch SSIM per set",
+                ", ".join(f"{label} {float(first[(k, 'switch')]['SSIM']):.4f}"
+                          for k, label in (("lol", "LOL"), ("v2real", "LOL-v2 real"), ("v2syn", "LOL-v2 synthetic"),
+                                           ("sice", "SICE Part 1"), ("sice2", "SICE Part 2")))))
+    ftest = {(r["set"], r["method"], r["reference"], r["metric"]): r for r in read("first_stage/comparisons.csv")}
+    t = ftest[("lol", "first stage, tuned", "pipeline, tuned", "SSIM")]
+    out.append(("docs/results.md", "first stage against the pipeline on LOL",
+                f"SSIM {float(t['mean_diff']):+.4f} on LOL ({t['wins']}/{t['losses']})"))
+    t = ftest[("v2syn", "first stage, tuned", "MSRCR", "SSIM")]
+    out.append(("docs/results.md", "first stage against MSRCR on LOL-v2 synthetic",
+                f"LOL-v2 synthetic {float(t['mean_diff']):+.4f} ({t['wins']}/{t['losses']})"))
+    fus = {(r["split"], r["rule"], r["metric"]): r for r in read("stats_extension/fusion_comparisons.csv")
+           if r["method"] == "tuned"}
+    t = fus[("holdout", "noise", "SSIM")]
+    out.append(("docs/results.md", "noise-aware ratio against ABC on the holdout",
+                f"{float(t['mean_diff']):+.4f} (holdout, {int(float(t['wins']))}/{int(float(t['losses']))})"))
+    t = fus[("sice", "noise", "SSIM")]
+    out.append(("docs/results.md", "noise-aware ratio against ABC on SICE Part 1",
+                f"{float(t['mean_diff']):+.4f} (SICE Part 1, {int(float(t['wins']))}/{int(float(t['losses']))})"))
+    s2 = {(r["method"], r["rule"]): r for r in read("sice2_fusion/means.csv")}
+    for rule in ("ABC", "fixed", "noise"):
+        r = s2[("tuned", rule)]
+        out.append(("docs/results.md", f"SICE Part 2 fusion, {rule} cell",
+                    f"{float(r['SSIM']):.4f} / {float(r['LPIPS']):.4f} |"))
+    r = s2[("tuned", "oracle")]
+    out.append(("docs/results.md", "SICE Part 2 fusion, oracle row",
+                f"| oracle t (per image) | | | | | | {float(r['SSIM']):.4f} / {float(r['LPIPS']):.4f} |"))
+    s2t = {(r["method"], r["rule"], r["metric"]): r for r in read("sice2_fusion/comparisons.csv")}
+    out.append(("docs/results.md", "SICE Part 2 fusion, noise-aware against ABC",
+                " / ".join(f"{float(s2t[(m, 'noise', 'SSIM')]['mean_diff']):+.4f} "
+                           f"({s2t[(m, 'noise', 'SSIM')]['wins']}/{s2t[(m, 'noise', 'SSIM')]['losses']})"
+                           for m in ("default", "tuned", "E", "N"))))
+    out.append(("docs/results.md", "SICE Part 2 fusion, oracle against ABC",
+                "oracle " + " / ".join(f"{float(s2t[(m, 'oracle', 'SSIM')]['mean_diff']):+.4f}"
+                                       for m in ("default", "tuned", "E", "N"))))
+    # section 29: past the edge of the grids
+    edge = {r["method"]: r for r in read("grid_edge/means.csv")}
+    out.append(("docs/results.md", "grid edge, test means",
+                ", ".join(f"{label} {float(edge[m]['SSIM']):.4f} / {float(edge[m]['LPIPS']):.4f} / {float(edge[m]['LOE']):.0f}"
+                          for m, label in (("tuned", "tuned (0.05, 6)"), ("fixed*", "fixed 3.2"), ("E*", "E 3.2"),
+                                           ("N*", "N 3.2")))))
+    top = {(r["family"], float(r["lam"])): r for r in read("grid_edge/tune_summary.csv")}
+    out.append(("docs/results.md", "grid edge, tune row of lambda 3.2",
+                "| 3.2 | " + " | ".join(f"{float(top[(f, 3.2)]['SSIM']):.4f} / {float(top[(f, 3.2)]['LPIPS']):.4f}"
+                                         for f in ("fixed", "E", "N")) + " |"))
+    # section 28: the sharpness of the figure-supported output
+    def plain(path):
+        with open(ROOT / "results" / "reproduce_sharpness" / path, newline="") as f:
+            return list(csv.DictReader(f))
+    ratio = {r["ratio to MSRCR"]: {"panels": r["paper's fig. 10 panels"], "ours": r["ours at panel size"],
+                                   "tables": r["paper's tables"]} for r in plain("panel_ratios.csv")}
+    out.append(("docs/results.md", "sharpness, output panels against MSRCR panels",
+                f"output panels {float(ratio['output']['panels']):.3f}, ours at panel size "
+                f"{float(ratio['output']['ours']):.3f}, table 5 over table 4 "
+                f"{float(ratio['output']['tables']):.3f}"))
+    out.append(("docs/results.md", "sharpness, SSR control",
+                f"SSR panels {float(ratio['SSR']['panels']):.3f}, ours at panel size "
+                f"{float(ratio['SSR']['ours']):.3f}, tables {float(ratio['SSR']['tables']):.3f}"))
+    sweep = {(r["wgif_radius"], round(1 / float(r["wgif_lambda"]))): r for r in plain("wgif_sweep.csv")}
+    for (radius, inv), label in ((("16", 128), "16, 1/128 (PAPER)"), (("4", 4), "4, 1/4")):
+        r = sweep[(radius, inv)]
+        out.append(("docs/results.md", f"sharpness, WGIF {label}",
+                    f"| {label} | {float(r['ag_weight']):.2f} | {float(r['fig7_rmse']):.2f} | {float(r['AG']):.2f} "
+                    f"({float(r['AG_err_pct']):.1f}%) | {float(r['SD_err_pct']):.1f}% | {float(r['t_mean']):.2f} | "
+                    f"{float(r['fig10_tone']):.1f} |"))
+    out.append(("report/sections/reproduction.tex", "sharpness, panel ratios",
+                f"the output column has {float(ratio['output']['panels']):.2f} times, our outputs at "
+                f"the same size {float(ratio['output']['ours']):.2f} times"))
     return out
 
 

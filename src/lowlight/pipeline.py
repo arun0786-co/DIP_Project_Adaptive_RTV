@@ -68,14 +68,18 @@ def main_layer(low, cfg=SunConfig()):
     return to_uint8(255.0 * wgif_rgb(he / 255.0, cfg.wgif_radius, cfg.wgif_lambda, cfg.wgif_smooth))
 
 
+def first_stage(low, structure, cfg=SunConfig()):
+    """the Retinex image the compensation layer starts from; structure: RTV output of low / 255 in [0, 1]."""
+    if cfg.reading == "chain":
+        return msrcr(to_uint8(255.0 * np.asarray(structure)))
+    if cfg.reading in ("surround", "shared"):
+        return msrcr_rtv(low, structure, shared=cfg.reading == "shared")
+    raise ValueError(f"unknown reading {cfg.reading!r}")
+
+
 def compensation_layer(low, structure, cfg=SunConfig()):
     """structure: RTV output of low / 255, h x w x 3 in [0, 1]."""
-    if cfg.reading == "chain":
-        reflectance = msrcr(to_uint8(255.0 * np.asarray(structure)))
-    elif cfg.reading in ("surround", "shared"):
-        reflectance = msrcr_rtv(low, structure, shared=cfg.reading == "shared")
-    else:
-        raise ValueError(f"unknown reading {cfg.reading!r}")
+    reflectance = first_stage(low, structure, cfg)
     corrected = equalize_rgb(reflectance)
     if cfg.gamma_sign:
         corrected = bilateral_gamma(corrected, cfg.gamma_sign)

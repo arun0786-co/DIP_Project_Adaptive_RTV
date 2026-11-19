@@ -28,7 +28,7 @@ from lowlight.color import max_channel, to_uint8
 from lowlight.data import load_pair, sice2_images, write_rgb
 from lowlight.fusion import fuse
 from lowlight.metrics.suite import METRICS, all_metrics
-from lowlight.pipeline import SunConfig, compensation_layer, main_layer, optimise_weights
+from lowlight.pipeline import SunConfig, compensation_layer, first_stage, main_layer, optimise_weights
 from lowlight.retinex import msrcr
 from lowlight.variants import normalised_noise_std, structure
 
@@ -67,8 +67,8 @@ def _job(item):
             outputs = _pipelines(low, chosen, BASELINES + ADAPTIVE)
     else:
         outputs = {m: api.enhance(low, m) for m in COMMAND if m not in ABC_OUTPUTS}
-        outputs["first stage tuned"] = msrcr(to_uint8(255.0 * structure(low, chosen["tuned"])))
-        outputs["first stage E"] = msrcr(to_uint8(255.0 * structure(low, chosen["E"])))
+        outputs["first stage tuned"] = first_stage(low, structure(low, chosen["tuned"]), CFG)
+        outputs["first stage E"] = first_stage(low, structure(low, chosen["E"]), CFG)
         previous = dict(chosen["N"], exclude_clipped=False)
         outputs["msrcr-n, previous estimate"] = msrcr(to_uint8(255.0 * structure(low, previous)))
     sequence, shot = image_id.split("/")[1:]

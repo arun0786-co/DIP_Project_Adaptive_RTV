@@ -30,7 +30,8 @@ figures support is `lowlight.pipeline.PAPER`; `docs/reproduction_decisions.md` h
 images. The RTV-variant results below were measured on the study's baseline. Repeated on the
 figure-supported pipeline (`results_paper/`, `docs/results.md` sections 26 and 27), no variant beats
 the tuned fixed RTV on LOL, LOL-v2 real or SICE; C0 and E gain 0.010 to 0.020 SSIM on LOL-v2
-synthetic only.
+synthetic only. That pipeline's output is sharper (AG) than the paper's table 5 says; the paper's own
+printed outputs are as sharp as ours (`docs/results.md` section 28).
 
 ## Using the `lowlight` command
 

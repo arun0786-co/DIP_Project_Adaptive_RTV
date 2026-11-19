@@ -936,8 +936,7 @@ with the fusion re-optimised, adaptive RTV variants do not beat a tuned fixed se
 Past the grid's edge (`results_paper/grid_extension/summary.csv`, stage `paper_grid_extension`, tune
 set, frozen weights): the tune SSIM keeps rising slowly with lambda, 0.4622 at 0.05, 0.4670 at 0.1,
 0.4702 at 0.2 and 0.4721 at 0.4 (sigma 6; sigma 9 differs by 0.0002 at most), while LPIPS stays at
-0.479 to 0.481. The study above was not repeated at a larger lambda; the gain available there is about
-0.01 SSIM.
+0.479 to 0.481. Section 29 follows the grid further and tests its end point.
 
 
 ## 27. the extensions repeated on the figure-supported pipeline (audit)
@@ -1007,3 +1006,141 @@ input, a smoother map is better on every set (sections 26 and 27), and a variant
 somewhere loses. The one gain that carries over is on LOL-v2 synthetic, where C0, E and EC0 beat the
 tuned fixed RTV by 0.010 to 0.020 SSIM. The conclusions of sections 12 to 22 therefore hold for the
 study's baseline only; on the figure-supported pipeline the tuned fixed RTV is the setting to use.
+
+## 28. why the figure-supported output is sharper than table 5 (audit)
+
+`results/reproduce_sharpness/` (stage `reproduce_sharpness`, the paper's ten images; needs the figures
+extracted by `tools/extract_paper_figures.py`). Full account in `docs/reproduction_decisions.md`.
+
+- Mean AG: normal-light reference 4.47, paper's table 5 7.52, our output 10.12; main layer 10.95,
+  compensation layer 8.50, HE of the input 11.63. Share of the gradient in the flatter half of the
+  scene: output 0.306, reference 0.122.
+- Main-layer smoothing with the AG weight refitted to fig. 7 and weights from the fitness grid:
+
+| WGIF radius, lambda | AG weight | fig. 7 rmse | AG (err) | SD err | share of main layer | fig. 10 tone |
+|---|---|---|---|---|---|---|
+| 16, 1/128 (PAPER) | 4.27 | 0.19 | 9.98 (32.5%) | 3.2% | 0.72 | 5.9 |
+| 16, 1/32 | 4.65 | 0.33 | 9.34 (23.9%) | 3.0% | 0.59 | 8.7 |
+| 16, 1/8 | 5.06 | 0.17 | 8.59 (13.9%) | 5.7% | 0.51 | 11.1 |
+| 4, 1/4 | 4.10 | 0.22 | 7.93 (8.6%) | 4.0% | 0.51 | 11.0 |
+| 4, 1/2 | 4.00 | 0.21 | 7.61 (7.2%) | 5.4% | 0.43 | 13.2 |
+
+- Fig. 4, AG of the WGIF panel over the HE panel: paper 0.798; ours 0.927 (16, 1/128), 0.837 (16, 1/32),
+  0.699 (16, 1/8).
+- Fig. 10, AG relative to the MSRCR column (mean of ten rows): SSR panels 1.053, ours at panel size
+  1.061, tables 1.058; output panels 2.262, ours at panel size 2.162, table 5 over table 4 1.331.
+
+The paper's printed outputs are as sharp as ours; its table 5 is not consistent with them. A stronger
+WGIF would match the table and fig. 7 but not fig. 10, so PAPER is unchanged.
+
+## 29. past the edge of the lambda grids on the figure-supported pipeline (audit)
+
+`results_paper/grid_edge/` (stage `paper_grid_edge`). Post hoc. In sections 26 and 27 the tune set chose
+the largest lambda of the grid for the fixed RTV (0.05), E (0.2) and N (0.2). Here each grid is
+continued to lambda 3.2 with its sigma kept (tune set, frozen weights), and the best setting of each
+family is run on the 115 LOL test images with ABC (seed 0).
+
+Tune SSIM / LPIPS by lambda:
+
+| lambda | fixed (sigma 6) | E (sigma 3) | N (sigma 3) |
+|---|---|---|---|
+| 0.05 | 0.4622 / 0.4799 | | |
+| 0.2 | 0.4702 / 0.4798 | 0.4568 / 0.4876 | 0.4531 / 0.4888 |
+| 0.4 | 0.4721 / 0.4809 | 0.4649 / 0.4842 | 0.4607 / 0.4867 |
+| 0.8 | 0.4732 / 0.4818 | 0.4699 / 0.4831 | 0.4665 / 0.4865 |
+| 1.6 | 0.4737 / 0.4828 | 0.4726 / 0.4826 | 0.4699 / 0.4862 |
+| 3.2 | 0.4740 / 0.4835 | 0.4739 / 0.4828 | 0.4723 / 0.4850 |
+
+All three families level off near SSIM 0.474, and the rule (largest tune SSIM) picks 3.2 for each. On
+the test images with ABC re-run, SSIM / LPIPS / LOE: tuned (0.05, 6) 0.4542 / 0.4919 / 256, fixed 3.2
+0.4512 / 0.5060 / 198, E 3.2 0.4511 / 0.5055 / 200, N 3.2 0.4502 / 0.5073 / 210. Against the tuned
+setting the fixed RTV at 3.2 is lower in SSIM by 0.0030 (worse on 91 of 115), higher in LPIPS by 0.0141
+(worse on 108) and lower in LOE by 58 (better on 112). E and N at 3.2 do not differ from the fixed RTV
+at 3.2 in SSIM (Holm p 0.47 and 0.8) and differ by 0.0013 or less in LPIPS.
+
+So nothing is gained past the edge: the tune-set gain with frozen weights (0.012 SSIM) does not survive
+the ABC re-run, and at a large lambda the three families give the same output. The tuned fixed RTV of
+section 26 stays the setting to use on this pipeline.
+
+## 30. stages, fusion ratio and the switch on the figure-supported pipeline (audit)
+
+`results_paper/stage_ablation/`, `fusion_analysis/`, `first_stage/` and `stats_extension/` (stages
+stage_ablation_tune, stage_ablation, fusion_analysis, fusion_noise_rule, paper_first_stage,
+paper_first_stage_summary, stats_extension with the two environment switches). These repeat sections
+15, 16, 19 and 24 on the figure-supported pipeline. Post hoc. The first stage is here MSRCR of the
+input with RTV's shared illumination map (`lowlight.pipeline.first_stage`); the compensation layer is
+its HE followed by the bilateral filter (there is no gamma step).
+
+Stage by stage with the tuned fixed RTV, SSIM / LPIPS:
+
+| image | eval15 | holdout | LOL-v2 real | LOL-v2 synthetic |
+|---|---|---|---|---|
+| MSRCR of the input | 0.5951 / 0.4047 | 0.5653 / 0.4696 | 0.5771 / 0.3799 | 0.7992 / 0.2426 |
+| first stage | 0.5954 / 0.3982 | 0.5672 / 0.4685 | 0.5767 / 0.3766 | 0.7572 / 0.2800 |
+| + HE | 0.2855 / 0.5646 | 0.2796 / 0.6570 | 0.2837 / 0.5840 | 0.5512 / 0.3998 |
+| + bilateral filter (compensation layer) | 0.6310 / 0.3620 | 0.6270 / 0.4118 | 0.5998 / 0.4012 | 0.6480 / 0.4342 |
+| main layer | 0.4024 / 0.4949 | 0.4133 / 0.5540 | 0.3843 / 0.5223 | 0.7566 / 0.2799 |
+| pipeline, ABC | 0.4454 / 0.4388 | 0.4555 / 0.4999 | 0.4269 / 0.4645 | 0.7317 / 0.3335 |
+
+- On the noisy real sets the compensation layer alone is the best image of the pipeline (SSIM 0.60 to
+  0.63) and the main layer the worst (0.38 to 0.41); ABC gives the main layer about 0.8 of the weight,
+  so the output lands near 0.45. On the clean synthetic set it is the other way round.
+- The first stage does not differ from plain MSRCR on LOL (SSIM +0.0017, Holm p 0.055) or LOL-v2 real
+  (-0.0004, p 0.87) and is worse on the clean sets: LOL-v2 synthetic -0.0419 (6/94), SICE Part 1
+  -0.0252 (15/100), SICE Part 2 -0.0086 (185/582). Its LOE is 340 to 470 higher everywhere. In the
+  baseline the first stage with N was the best classical output on the noisy sets (section 15); here
+  RTV as an illumination map adds nothing to MSRCR. Among the RTV settings the tuned fixed one has the
+  largest first-stage SSIM on the tune set (0.5891; paper's 0.5720, E 0.5697, N 0.5686).
+- First stage against the whole pipeline (tuned, ABC): SSIM +0.1167 on LOL (99/16), +0.1498 on LOL-v2
+  real (88/3), +0.0365 on SICE Part 1 (75/40), +0.0255 on LOL-v2 synthetic (p 0.075), +0.0055 on SICE
+  Part 2 (311/456).
+- The switch (first stage, or MSRCR when the noise estimate is below the study's threshold 0.0154,
+  reused): sends 6 of 115 LOL, 4 of 91 LOL-v2 real, 85 of 100 LOL-v2 synthetic, 105 of 115 SICE Part 1
+  and 609 of 767 SICE Part 2 images to MSRCR. SSIM: LOL 0.5717, LOL-v2 real 0.5775, LOL-v2 synthetic
+  0.7929, SICE Part 1 0.7337, SICE Part 2 0.6027; against MSRCR alone +0.0026, +0.0005, -0.0062,
+  -0.0009 and -0.0020. A switch has nothing to choose between here. The command's default, which uses
+  the baseline's first stage with N, scores 0.751 on LOL (section 24).
+
+Fusion ratio for the tuned fixed RTV, SSIM / LPIPS (t is the main layer's share):
+
+| rule | eval15 | holdout | LOL-v2 real | LOL-v2 synthetic | SICE Part 1 | SICE Part 2 |
+|---|---|---|---|---|---|---|
+| ABC | 0.4454 / 0.4388 | 0.4555 / 0.4999 | 0.4269 / 0.4645 | 0.7317 / 0.3335 | 0.6729 / 0.3660 | 0.5905 / 0.3246 |
+| fixed t = 0 (tune) | 0.6310 / 0.3620 | 0.6270 / 0.4118 | 0.5998 / 0.4012 | 0.6480 / 0.4342 | 0.6147 / 0.4446 | 0.5493 / 0.4204 |
+| noise-aware t | 0.6291 / 0.3494 | 0.6332 / 0.3981 | 0.5997 / 0.3933 | 0.7554 / 0.3043 | 0.6904 / 0.3395 | 0.6036 / 0.3200 |
+| oracle t (per image) | | | | | | 0.6154 / 0.3027 |
+
+- The tune set picks t = 0 for every method: on LOL-like images the best fixed blend drops the main
+  layer. That gains 0.17 to 0.19 SSIM over ABC on LOL and LOL-v2 real and loses 0.084 and 0.058 on
+  LOL-v2 synthetic and SICE Part 1.
+- The noise-aware ratio fitted on the tune set, t = clip(-0.40 ln(noise / 0.0308), 0, 1), is better
+  than ABC on every set: SSIM +0.1837 (eval15, 15/0), +0.1777 (holdout, 99/1), +0.1728 (LOL-v2 real,
+  91/0), +0.0237 (LOL-v2 synthetic, 60/40, Holm p 0.012), +0.0174 (SICE Part 1, 80/35); LPIPS -0.089,
+  -0.102, -0.071, -0.029 (p 0.089) and -0.027.
+- SICE Part 2 (767 shots, `results_paper/sice2_fusion/`, stage paper_sice2_fusion, rules reused from
+  the tune set, never fitted on Part 2). Against ABC, SSIM for the paper's RTV / tuned / E / N: fixed
+  t = 0 -0.0554 / -0.0412 / -0.0451 / -0.0540; noise-aware t +0.0340 (582/185) / +0.0130 (554/213) /
+  +0.0081 (493/273) / +0.0328 (592/175); oracle +0.0524 / +0.0249 / +0.0223 / +0.0479. All SSIM
+  Holm p below 1e-17. LPIPS with the noise-aware t: -0.056, -0.005 (p 0.24), +0.002 (p 0.54), -0.039.
+  So the rule beats the search on SSIM here too and gets 65, 52, 36 and 68% of the gain of the best
+  ratio per image; it helps most where ABC did worst (the paper's RTV and N). Mean t is 0.65, 0.51,
+  0.51 and 0.61. This reverses the baseline, where the rule with N lost to ABC on Part 2 (SSIM -0.009, LPIPS
+  +0.023, section 22): the rule was refitted on this pipeline's tune set and keeps more of the main
+  layer (median t with N 0.65 here, 0.30 there).
+- The best SICE Part 2 output of the pipeline (tuned, noise-aware t, 0.6036) is still below MSRCR with
+  N alone (0.6050), LIME (0.6203) and Zero-DCE (0.6399), as with the baseline pipeline (section 22).
+  The first stage with the tuned RTV gives 0.5961 and with E 0.5851 (fast phase, `results_paper/sice2/`).
+
+Reading. Two conclusions of the study carry over to the figure-supported pipeline: the later stages
+and the ABC fusion lose most of the quality on real low-light images, and a fusion ratio set from the
+noise estimate replaces the search with a better result on every set. One does not: the first stage
+with RTV is no better than MSRCR without it.
+
+The sice stage run for section 27 stored MSRCR of the RTV output as its "MSRCR stage" rows; they were
+not used in any text, `experiments.sice` now follows the active setting, and `paper_first_stage`
+replaced them. The fast phase of sice2 was rerun on the figure-supported setting
+(`results_paper/sice2/per_image_fast.csv`). Its rows for the command's own methods (msrcr-n, msrcr,
+HE, LIME, Zero-DCE, pipeline-n) equal those in `results/sice2/` to the last digit, as they should. The
+first-stage rows now use the shared illumination map, and the "msrcr-n, previous estimate" control
+uses the N setting tuned on this pipeline (lambda 0.2, gamma 1.0 against 0.003 and 2.0), so both
+differ from the baseline folder.

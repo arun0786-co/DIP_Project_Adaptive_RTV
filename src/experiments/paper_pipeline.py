@@ -234,6 +234,264 @@ def run_sice2_baselines(workers):
                             for m in sice2.ABC_OUTPUTS]))
 
 
+EDGE_LAMBDAS = {"fixed": (0.8, 1.6, 3.2), "E": (0.4, 0.8, 1.6, 3.2), "N": (0.4, 0.8, 1.6, 3.2)}
+
+
+def run_grid_edge(workers):
+    """the repeated study's tune-set grids continued past their largest lambda for the fixed RTV, E and N
+    (each family's sigma kept), then the best setting of each family on the 115 LOL test images with ABC
+    re-run (seed 0), against the tuned fixed RTV of the study. Post hoc. Same environment as
+    paper_grid_extension, after it and after tune_exposure, tune_noise and evaluate."""
+    from experiments import stats_extension as se, study
+    from experiments.exposure import selected_methods
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("grid_edge")
+    with Tee(d / "log.txt"):
+        chosen = selected_methods()
+        frozen = study._frozen_weights()
+        s = splits()
+        base = {"fixed": chosen["tuned"], "E": chosen["E"], "N": chosen["N"]}
+        specs = [{**base[f], "lam": lam, "name": f"{f}_{lam:g}"} for f, lams in EDGE_LAMBDAS.items() for lam in lams]
+        rows = [r for res in parallel_map(study._eval_job, [(i, sp, frozen[i], None) for sp in specs for i in s["tune"]],
+                                          workers, "edge, tune") for r in res]
+        write_csv(d / "tune_per_image.csv", rows)
+        tune = [{"family": sp["name"].split("_")[0], "lam": sp["lam"], "sigma": sp["sigma"],
+                 **{m: float(np.mean([r[m] for r in rows if r["method"] == sp["name"]])) for m in METRICS}}
+                for sp in specs]
+        # the settings already measured on the tune set
+        tune += [{"family": "fixed", "lam": r["lam"], "sigma": r["sigma"], **{m: r[m] for m in METRICS}}
+                 for r in read_csv(RESULTS / "grid_extension" / "summary.csv") if r["sigma"] == base["fixed"]["sigma"]]
+        for f, stage, name in (("E", "tune_exposure", f"E_{base['E']['lam']:g}_{base['E']['sigma']:g}"),
+                               ("N", "tune_noise", "N_1")):
+            sel = [r for r in read_csv(RESULTS / stage / "per_image.csv") if r["method"] == name]
+            tune.append({"family": f, "lam": base[f]["lam"], "sigma": base[f]["sigma"],
+                         **{m: float(np.mean([r[m] for r in sel])) for m in METRICS}})
+        tune.sort(key=lambda r: (r["family"], r["lam"]))
+        write_csv(d / "tune_summary.csv", tune)
+        print(format_table(["family", "lambda", "sigma", "SSIM", "LPIPS", "LOE"],
+                           [[r["family"], r["lam"], r["sigma"], r["SSIM"], r["LPIPS"], r["LOE"]] for r in tune]))
+        best = {f: max((r for r in tune if r["family"] == f), key=lambda r: r["SSIM"]) for f in EDGE_LAMBDAS}
+        picked = {f"{f}*": {**base[f], "lam": best[f]["lam"]} for f in EDGE_LAMBDAS}
+        (d / "selected.json").write_text(json.dumps(picked, indent=2) + "\n")
+        print("selected (max mean SSIM on tune):", {k: v["lam"] for k, v in picked.items()})
+
+        test = s["eval15"] + s["holdout"]
+        jobs = [(i, {**sp, "name": k}, frozen[i], {k: f"edge_{k[:-1]}"}) for k, sp in picked.items() for i in test]
+        parallel_map(study._eval_job, jobs, workers, "edge, test layers")
+        rerun = parallel_map(study._rerun_job, [(i, f"edge_{k[:-1]}", 0) for k in picked for i in test], workers,
+                             "edge, test ABC")
+        for r in rerun:
+            r["method"] = r["method"].replace("edge_", "") + "*"
+        write_csv(d / "rerun_per_image.csv", rerun)
+        data = se.per_image(rerun)
+        data["tuned"] = se.per_image([r for sp in ("eval15", "holdout")
+                                      for r in read_csv(RESULTS / "evaluate" / f"rerun_{sp}.csv")
+                                      if r["method"] == "tuned" and r["seed"] == 0])["tuned"]
+        means = [{"method": m, "n": len(test), **{k: float(np.mean([data[m][i][k] for i in test])) for k in METRICS}}
+                 for m in ("tuned", *picked)]
+        write_csv(d / "means.csv", means)
+        cmp = se.compare(data, test, [("fixed*", "tuned"), ("E*", "fixed*"), ("N*", "fixed*")],
+                         ("SSIM", "LPIPS", "LOE"))
+        write_csv(d / "comparisons.csv", cmp)
+        print(format_table(["method", "n"] + list(METRICS), [[r["method"], r["n"]] + [r[k] for k in METRICS] for r in means]))
+        print(format_table(["comparison", "metric", "mean diff [95% CI], Holm p, wins/ties/losses"],
+                           [[f"{c['method']} - {c['reference']}", c["metric"], se.cell(c)] for c in cmp]))
+
+
+FIRST_METHODS = ("default", "tuned", "E", "N")
+
+
+def _first_stage_job(item):
+    from lowlight.pipeline import first_stage
+    from lowlight.variants import normalised_noise_std, structure
+    image_id, chosen = item
+    low, high = load_pair(image_id)
+    noise = normalised_noise_std(low / 255.0)
+    return [{"image": image_id, "set": image_id.split("/")[0], "method": m, "noise": noise,
+             **all_metrics(first_stage(low, structure(low, chosen[m]), PAPER), low, high)} for m in FIRST_METHODS]
+
+
+def run_first_stage(workers):
+    """the first stage of the figure-supported pipeline (MSRCR of the input with RTV's shared illumination
+    map) on the SICE shots, for the paper's, the tuned, E's and N's RTV; stage_ablation has the LOL sets. The
+    sice stage run before experiments.sice followed the active setting stored MSRCR of the RTV output under
+    "MSRCR stage"; those rows of results_paper/sice/per_image.csv are replaced."""
+    from experiments import study
+    from experiments.exposure import selected_methods
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("first_stage")
+    with Tee(d / "log.txt"):
+        chosen = selected_methods()
+        shots = json.loads((RESULTS / "sice" / "shots.json").read_text()) + \
+            json.loads((RESULTS / "sice2" / "shots.json").read_text())
+        rows = [r for res in parallel_map(_first_stage_job, [(i, chosen) for i in shots], workers, "first stage")
+                for r in res]
+        write_csv(d / "per_image.csv", rows)
+        new = {(r["image"], r["method"]): r for r in rows}
+        part1 = read_csv(RESULTS / "sice" / "per_image.csv")
+        for r in part1:
+            if r["output"] == "MSRCR stage":
+                r.update({k: new[(r["image"], r["method"])][k] for k in METRICS})
+            for k in ("rank", "shots_in_scene"):
+                r[k] = int(r[k])
+        write_csv(RESULTS / "sice" / "per_image.csv", part1)
+        print(format_table(["set", "method"] + list(METRICS),
+                           [[s, m] + [float(np.mean([r[k] for r in rows if r["set"] == s and r["method"] == m]))
+                                      for k in METRICS] for s in ("sice", "sice2") for m in FIRST_METHODS]))
+
+
+def run_first_stage_summary(workers):
+    """the first stage of the figure-supported pipeline against plain MSRCR and against the whole pipeline on
+    every test collection, and the fifth amendment's switch applied to it: the first stage with the RTV setting
+    that has the largest tune SSIM, or MSRCR of the input when the noise estimate is below the study's
+    threshold (reused, not chosen again). After stage_ablation, stage_ablation_tune and paper_first_stage."""
+    from experiments import stats_extension as se, study
+    from lowlight.variants import skips_rtv
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    main = Path(__file__).resolve().parents[2] / "results"  # pipeline-independent rows of the main study
+    d = out_dir("first_stage")
+    with Tee(d / "log_summary.txt"):
+        tune = [r for r in read_csv(RESULTS / "stage_ablation" / "tune_per_image.csv") if r["stage"] == "MSRCR"]
+        tune_ssim = {m: float(np.mean([r["SSIM"] for r in tune if r["method"] == m])) for m in FIRST_METHODS}
+        best = max(tune_ssim, key=tune_ssim.get)
+        tau = json.loads((main / "switch" / "selected.json").read_text())["tau"]
+        print("first stage, tune SSIM: " + ", ".join(f"{m} {v:.4f}" for m, v in tune_ssim.items()) + f"; best: {best}")
+        noise = {r["image"]: r["noise"] for r in read_csv(main / "switch" / "per_image.csv")}
+        data = {}
+
+        def add(name, rows):
+            for r in rows:
+                data.setdefault(name, {})[r["image"]] = r
+        stages = [r for r in read_csv(RESULTS / "stage_ablation" / "per_image.csv") if r["stage"] == "MSRCR"]
+        stages += read_csv(d / "per_image.csv")
+        for m in FIRST_METHODS:
+            add(f"first stage, {m}", [r for r in stages if r["method"] == m])
+        add("MSRCR", [r for r in read_csv(main / "other_methods" / "per_image.csv") if r["method"] == "MSRCR"])
+        add("MSRCR", [r for r in read_csv(main / "sice" / "per_image.csv")
+                      if r["output"] == "reference" and r["method"] == "MSRCR"])
+        add("MSRCR", [r for r in read_csv(main / "sice2" / "per_image.csv") if r["method"] == "msrcr"])
+        add("pipeline, tuned", [r for sp in ("eval15", "holdout") for r in read_csv(RESULTS / "evaluate" / f"rerun_{sp}.csv")
+                                if r["method"] == "tuned" and r["seed"] == 0])
+        add("pipeline, tuned", [r for r in read_csv(RESULTS / "cross_dataset" / "rerun_per_image.csv") if r["method"] == "tuned"])
+        add("pipeline, tuned", [r for r in read_csv(RESULTS / "sice" / "per_image.csv")
+                                if r["output"] == "pipeline" and r["method"] == "tuned"])
+        add("pipeline, tuned", [r for r in read_csv(RESULTS / "sice2" / "per_image_abc.csv") if r["method"] == "sun2022-tuned"])
+        first = f"first stage, {best}"
+        data["switch"] = {i: data["MSRCR"][i] if skips_rtv(noise[i], tau) else r for i, r in data[first].items()}
+        sets = {"lol": ("eval15", "our485"), "v2real": ("v2real",), "v2syn": ("v2syn",), "sice": ("sice",),
+                "sice2": ("sice2",)}
+        names = [f"first stage, {m}" for m in FIRST_METHODS] + ["MSRCR", "switch", "pipeline, tuned"]
+        means, tests = [], []
+        for key, prefixes in sets.items():
+            images = sorted(i for i in data[first] if i.split("/")[0] in prefixes)
+            if any(set(images) - set(data[n]) for n in names):
+                raise RuntimeError(f"{key}: methods were scored on different images")
+            skipped = sum(skips_rtv(noise[i], tau) for i in images)
+            means += [{"set": key, "method": n, "n": len(images), "to_MSRCR": skipped if n == "switch" else "",
+                       **{k: float(np.mean([data[n][i][k] for i in images])) for k in METRICS}} for n in names]
+            pairs = [(first, "pipeline, tuned"), (first, "MSRCR"), ("switch", first), ("switch", "MSRCR")]
+            tests += [{"set": key, "n": len(images), **c} for c in se.compare(data, images, pairs, SUMMARY_METRICS)]
+        write_csv(d / "means.csv", means)
+        write_csv(d / "comparisons.csv", tests)
+        (d / "selected.json").write_text(json.dumps({"first_stage": best, "tune_SSIM": tune_ssim, "tau": tau,
+                                                     "tau_from": "results/switch/selected.json"}, indent=2) + "\n")
+        print(format_table(["set", "method", "n", "to MSRCR", "PSNR", "SSIM", "LPIPS", "LOE"],
+                           [[r["set"], r["method"], r["n"], r["to_MSRCR"], r["PSNR"], r["SSIM"], r["LPIPS"], r["LOE"]]
+                            for r in means]))
+        print(format_table(["set", "comparison", "metric", "mean diff [95% CI], Holm p, wins/ties/losses"],
+                           [[c["set"], f"{c['method']} - {c['reference']}", c["metric"], se.cell(c)] for c in tests]))
+
+
+SICE2_ABC = {"default": "sun2022", "tuned": "sun2022-tuned", "E": "pipeline E (ABC)", "N": "pipeline N (ABC)"}
+
+
+def _sice2_fusion_job(item):
+    """one SICE Part 2 shot: the SSIM(t) curve of each method's two layers, and every metric at the fixed,
+    the noise-aware and the oracle t."""
+    from experiments.fusion_analysis import T_GRID, blend
+    from lowlight.fusion import noise_aware_ratio
+    from lowlight.metrics.fullref import ssim
+    from lowlight.variants import structure
+    image_id, chosen, fixed, rules, s_ref, noise = item
+    low, high = load_pair(image_id)
+    main = main_layer(low, PAPER)
+    curves, rows = [], []
+    for m in SICE2_ABC:
+        comp = compensation_layer(low, structure(low, chosen[m]), PAPER)
+        outs = {t: blend(main, comp, t) for t in T_GRID}
+        curve = {t: ssim(high, o) for t, o in outs.items()}
+        curves += [{"image": image_id, "method": m, "t": t, "SSIM": v} for t, v in curve.items()]
+        ts = {"fixed": fixed[m], "noise": noise_aware_ratio(noise, rules[m]["a"], rules[m]["b"], s_ref),
+              "oracle": max(curve, key=curve.get)}
+        scored = {}
+        for rule, t in ts.items():
+            if t not in scored:
+                scored[t] = all_metrics(outs[t], low, high)
+            rows.append({"image": image_id, "split": "sice2", "method": m, "rule": rule, "t": t, "noise": noise,
+                         **scored[t]})
+    return curves, rows
+
+
+def run_sice2_fusion(workers):
+    """the fusion analysis of fusion_analysis and fusion_noise_rule on the 767 SICE Part 2 shots, for the four
+    methods with an ABC output there: the fixed t and the noise-aware rule chosen on the tune set (read, not
+    chosen again), the per-image oracle t, and the ABC outputs of sice2_abc. Same environment as
+    paper_grid_extension, after fusion_analysis, fusion_noise_rule and paper_sice2_baselines."""
+    from experiments import study
+    from experiments.exposure import selected_methods
+    from experiments.stats_tables import holm, paired
+    from experiments.stats_extension import MAIN
+    if study.CFG != PAPER:
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+    d = out_dir("sice2_fusion")
+    with Tee(d / "log.txt"):
+        chosen = selected_methods()
+        fixed = json.loads((RESULTS / "fusion_analysis" / "selected.json").read_text())["fixed_t"]
+        rule = json.loads((RESULTS / "fusion_analysis" / "noise_rule.json").read_text())
+        abc = [r for r in read_csv(RESULTS / "sice2" / "per_image_abc.csv") if r["method"] in SICE2_ABC.values()]
+        noise = {r["image"]: r["noise"] for r in abc}
+        shots = sorted(noise)
+        print(f"sice2 fusion: {len(shots)} shots, methods {list(SICE2_ABC)}, fixed t "
+              + ", ".join(f"{m} {fixed[m]:.2f}" for m in SICE2_ABC) + f", {workers} workers")
+        res = parallel_map(_sice2_fusion_job, [(i, chosen, fixed, rule["rules"], rule["s_ref"], noise[i]) for i in shots],
+                           workers, "sice2 fusion")
+        curves = [r for c, _ in res for r in c]
+        rows = [r for _, x in res for r in x]
+        back = {v: k for k, v in SICE2_ABC.items()}
+        rows += [{"image": r["image"], "split": "sice2", "method": back[r["method"]], "rule": "ABC", "t": float("nan"),
+                  "noise": r["noise"], **{k: r[k] for k in METRICS}} for r in abc]
+        write_csv(d / "curves.csv", curves)
+        write_csv(d / "per_image.csv", rows)
+        data = {}
+        for r in rows:
+            data.setdefault((r["method"], r["rule"]), {})[r["image"]] = r
+        means = [{"method": m, "rule": rl, "n": len(shots),
+                  "t": float(np.mean([data[(m, rl)][i]["t"] for i in shots])) if rl != "ABC" else "",
+                  **{k: float(np.mean([data[(m, rl)][i][k] for i in shots])) for k in METRICS}}
+                 for m in SICE2_ABC for rl in ("ABC", "fixed", "noise", "oracle")]
+        write_csv(d / "means.csv", means)
+        cmp = []
+        for m in SICE2_ABC:  # as in stats_extension: Holm over the metrics of one rule against ABC
+            for rl in ("fixed", "noise", "oracle"):
+                block = [{"split": "sice2", "method": m, "rule": rl, "metric": k, "n": len(shots),
+                          **paired([data[(m, rl)][i][k] for i in shots], [data[(m, "ABC")][i][k] for i in shots],
+                                   HIGHER_IS_BETTER[k])} for k in MAIN]
+                for row, p in zip(block, holm([r["p"] for r in block])):
+                    row["p_holm"] = float(p)
+                cmp += block
+        write_csv(d / "comparisons.csv", cmp)
+        print(format_table(["method", "rule", "mean t", "PSNR", "SSIM", "LPIPS", "LOE"],
+                           [[r["method"], r["rule"], r["t"], r["PSNR"], r["SSIM"], r["LPIPS"], r["LOE"]] for r in means]))
+        print(format_table(["method", "comparison", "metric", "mean diff [95% CI], Holm p, wins/ties/losses"],
+                           [[c["method"], f"{c['rule']} - ABC", c["metric"],
+                             f"{c['mean_diff']:+.4f} [{c['ci_low']:+.4f}, {c['ci_high']:+.4f}] p={c['p_holm']:.2g} "
+                             f"{c['wins']}/{c['ties']}/{c['losses']}"]
+                            for c in cmp if c["metric"] in ("SSIM", "LPIPS", "LOE")]))
+
+
 SUMMARY_PAIRS = [("E", "tuned"), ("N", "tuned"), ("tuned", "default")]
 SUMMARY_METRICS = ("SSIM", "LPIPS", "LOE")
 
@@ -402,3 +660,152 @@ def run_panels(workers):
         print(format_table(["figure", "candidate", "tone difference"], [[r["figure"], r["candidate"], r["tone"]] for r in rows],
                            floatfmt="{:.2f}"))
 
+
+
+# ---------------------------------------------------------------- why our AG is above table 5
+
+# main-layer smoothing (WGIF radius, lambda) tried against table 5's AG; the first is PAPER's
+WGIF_SETTINGS = ((16, 1 / 128), (16, 1 / 32), (16, 1 / 8), (4, 1 / 8), (4, 1 / 4), (4, 1 / 2), (2, 1 / 2))
+
+
+def _gradient(img):
+    """the per-pixel term of AG, mean over the channels."""
+    x = np.asarray(img, dtype=np.float64)
+    gy, gx = np.gradient(x, axis=(0, 1))
+    return np.sqrt((gx * gx + gy * gy) / 2.0).mean(axis=2)
+
+
+def _panel_ag(fig, box, margin=8):
+    x0, y0, w, h = box
+    return paper_metrics(fig[y0 + margin:y0 + h - margin, x0 + margin:x0 + w - margin])["AG"]
+
+
+def _our_ag(img, box, margin=8):
+    return paper_metrics(_resized(img, box[2], box[3])[margin:-margin, margin:-margin])["AG"]
+
+
+def _sharpness_job(image_id):
+    """one of the paper's ten images: where the gradient of PAPER's output sits, the main-layer smoothing
+    sweep (fitness landscapes without and with AG, so that the AG weight can be refitted to fig. 7), and
+    AG of the printed fig. 10 panels against ours at the panels' size."""
+    from lowlight.enhance_ops import equalize_rgb
+    from lowlight.filters import gaussian_blur
+    from lowlight.color import to_uint8
+    from lowlight.guided import wgif_rgb
+    from lowlight.retinex import msrcr, ssr_log
+    from experiments.reproduce import _stretch
+    k = PAPER_IMAGES.index(image_id)
+    low, high = load_pair(image_id)
+    he = equalize_rgb(low)
+    main = main_layer(low, PAPER)
+    comp = compensation_layer(low, default_structure(low, PAPER), PAPER)
+    w, _, _ = optimise_weights(main, comp, PAPER, seed=0)
+    out = fuse(main, comp, w, PAPER.correction)
+    ref = _gradient(high)
+    flat = gaussian_blur(ref, 1.0) < np.median(gaussian_blur(ref, 1.0))  # the half of the scene with least detail
+    g = _gradient(out)
+    row = {"image": image_id, "AG_table5": TABLES["AG"]["paper"][k], "AG_output": paper_metrics(out)["AG"],
+           "AG_main": paper_metrics(main)["AG"], "AG_comp": paper_metrics(comp)["AG"],
+           "AG_he": paper_metrics(he)["AG"], "AG_reference": paper_metrics(high)["AG"],
+           "t": float(w[0] / (w[0] + w[1])), "flat_share_output": float(g[flat].sum() / g.sum()),
+           "flat_share_reference": float(ref[flat].sum() / ref.sum())}
+    sweep = []
+    for radius, lam in WGIF_SETTINGS:
+        m = to_uint8(255.0 * wgif_rgb(he / 255.0, radius, lam, PAPER.wgif_smooth))
+        f0, f1 = FusionObjective(m, comp, 0.0), FusionObjective(m, comp, 1.0)
+        base = np.array([[f0((a, b)) for b in GRID] for a in GRID])  # [w main, w compensation]
+        sweep.append((m, base, np.array([[f1((a, b)) for b in GRID] for a in GRID]) - base))
+    fig10 = _figure("fig10")
+    cols, tops = [73, 339, 603, 868, 1133, 1398, 1663], [43, 255, 466, 678, 889, 1101, 1313, 1525, 1735, 1948]
+    a = _register(fig10, low, cols[0], tops[k], range(256, 266))
+    ms = msrcr(low)
+    dbox = _register(fig10, ms, cols[3], tops[k], range(a[2], a[2] + 1))
+    step = dbox[0] - a[0]
+    boxes = {"input": a, "SSR": (int(round(a[0] + step / 3)), a[1], a[2], a[3]), "MSRCR": dbox,
+             "output": (int(round(a[0] + 2 * step)), int(round((a[1] + dbox[1]) / 2)), a[2], a[3])}
+    ours = {"input": low, "SSR": _stretch(ssr_log(low.astype(np.float64) + 1.0, 100), False), "MSRCR": ms}
+    row.update({f"panel_{n}": _panel_ag(fig10, b) for n, b in boxes.items()})
+    row.update({f"ours_{n}": _our_ag(img, boxes[n]) for n, img in ours.items()})
+    return row, sweep, comp, boxes["output"]
+
+
+def run_sharpness(workers):
+    """why AG of the figure-supported output is above the paper's table 5: where the gradient comes from,
+    which setting lowers it, and how sharp the paper's own printed panels are."""
+    from lowlight.color import to_uint8
+    from lowlight.enhance_ops import equalize_rgb
+    from lowlight.guided import wgif_rgb
+    if not (FIGURE_DIR / "fig10.png").exists():
+        raise SystemExit(f"{FIGURE_DIR} is missing; run python tools/extract_paper_figures.py")
+    d = out_dir("reproduce_sharpness")
+    with Tee(d / "log.txt"):
+        res = parallel_map(_sharpness_job, PAPER_IMAGES, workers, "sharpness")
+        rows = [r[0] for r in res]
+        fig10 = _figure("fig10")
+        target = {m: np.array(TABLES[m]["paper"]) for m in ("SD", "IE", "AG")}
+        table = []
+        for n, (radius, lam) in enumerate(WGIF_SETTINGS):
+            fits = []
+            for k, r in enumerate(res):  # AG weight by least squares against fig. 7 (W1 = compensation layer)
+                base, slope = r[1][n][1].T, r[1][n][2].T
+                weight = float(((FIG7 - base) * slope).sum() / (slope * slope).sum())
+                fits.append((float(np.sqrt(np.mean((base + weight * slope - FIG7) ** 2))), weight, k))
+            rmse, weight, k = min(fits)
+            got = {m: [] for m in ("SD", "IE", "AG")}
+            tone, share, panel = [], [], []
+            for j, r in enumerate(res):
+                m, base, slope = r[1][n]
+                land = base + weight * slope
+                a, b = np.unravel_index(land.argmax(), land.shape)
+                out = fuse(m, r[2], (GRID[a], GRID[b]), PAPER.correction)
+                for key, v in paper_metrics(out).items():
+                    got[key].append(v)
+                share.append(GRID[a] / (GRID[a] + GRID[b]))
+                tone.append(_tone(fig10, r[3], out))
+                panel.append(_our_ag(out, r[3]) / rows[j]["ours_MSRCR"])
+                if n == 0:
+                    rows[j]["ours_output"] = _our_ag(out, r[3])
+            err = {key: float(100 * np.mean(np.abs(np.array(v) - target[key]) / target[key])) for key, v in got.items()}
+            fitted = res[k][1][n]
+            table.append({"wgif_radius": radius, "wgif_lambda": lam, "ag_weight": weight, "fig7_rmse": rmse,
+                          "fig7_image": PAPER_IMAGES[k], "fitness_max": float((fitted[1] + weight * fitted[2]).max()),
+                          "AG": float(np.mean(got["AG"])), "AG_err_pct": err["AG"], "SD_err_pct": err["SD"],
+                          "IE_err_pct": err["IE"], "t_mean": float(np.mean(share)), "fig10_tone": float(np.mean(tone)),
+                          "fig10_output_over_msrcr": float(np.mean(panel))})
+        write_csv(d / "per_image.csv", rows)
+        write_csv(d / "wgif_sweep.csv", table)
+
+        low, _ = load_pair(VASE)  # fig. 4: input, HE, WGIF
+        he = equalize_rgb(low)
+        fig4 = _figure("fig4")
+        a = _register(fig4, low, 2, 46, range(532, 540))
+        b = _register(fig4, he, 597, 46, range(a[2], a[2] + 1))
+        c = (b[0] + (b[0] - a[0]), b[1], b[2], b[3])
+        fig4_rows = [{"source": "paper's fig. 4", "wgif_over_he": _panel_ag(fig4, c) / _panel_ag(fig4, b)}]
+        for radius, lam in WGIF_SETTINGS:
+            m = to_uint8(255.0 * wgif_rgb(he / 255.0, radius, lam, PAPER.wgif_smooth))
+            fig4_rows.append({"source": f"ours, radius {radius}, lambda {lam:g}", "wgif_over_he": _our_ag(m, c) / _our_ag(he, b)})
+        write_csv(d / "fig4_wgif.csv", fig4_rows)
+
+        mean = {key: float(np.mean([r[key] for r in rows])) for key in rows[0] if key != "image"}
+        tab = {m: float(np.mean(TABLES["AG"][m])) for m in ("original", "SSR", "MSRCR", "paper")}
+        ratios = [{"ratio to MSRCR": n, "paper's tables": tab[t] / tab["MSRCR"],
+                   "paper's fig. 10 panels": float(np.mean([r[f"panel_{n}"] / r["panel_MSRCR"] for r in rows])),
+                   "ours at panel size": float(np.mean([r[f"ours_{n}"] / r["ours_MSRCR"] for r in rows])),
+                   "ours at full size": full / mean_full_msrcr}
+                  for mean_full_msrcr in [tab["MSRCR"]]
+                  for n, t, full in (("input", "original", tab["original"]), ("SSR", "SSR", tab["SSR"]),
+                                     ("output", "paper", mean["AG_output"]))]
+        write_csv(d / "panel_ratios.csv", ratios)
+        print("mean AG over the ten images (full size)")
+        print(format_table(["reference", "table 5", "our output", "main layer", "compensation", "HE of the input"],
+                           [[mean["AG_reference"], mean["AG_table5"], mean["AG_output"], mean["AG_main"],
+                             mean["AG_comp"], mean["AG_he"]]], floatfmt="{:.2f}"))
+        print(f"share of the gradient in the flatter half of the scene: output {mean['flat_share_output']:.3f}, "
+              f"reference {mean['flat_share_reference']:.3f}")
+        print("\nmain-layer smoothing, AG weight refitted to fig. 7, weights from the fitness grid")
+        print(format_table(list(table[0]), [list(r.values()) for r in table], floatfmt="{:.3f}"))
+        print("\nfig. 4, AG of the WGIF panel over AG of the HE panel")
+        print(format_table(["source", "ratio"], [[r["source"], r["wgif_over_he"]] for r in fig4_rows], floatfmt="{:.3f}"))
+        print("\nAG relative to MSRCR, mean over the ten images")
+        print(format_table(list(ratios[0]), [list(r.values()) for r in ratios], floatfmt="{:.3f}"))
