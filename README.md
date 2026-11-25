@@ -44,7 +44,7 @@ sh tools/download_zero_dce.sh                               # optional: the Zero
 ```
 
 ```text
-.venv/bin/lowlight enhance photo.jpg -o photo_out.png            # the default method, msrcr-auto
+.venv/bin/lowlight enhance photo.jpg -o photo_out.png            # the default method, msrcr-blend
 .venv/bin/lowlight enhance photos/ -o out/ --method pipeline-n   # every image in a folder
 .venv/bin/lowlight methods                                       # list the methods
 .venv/bin/lowlight metrics out.png --reference normal.png --input photo.jpg
@@ -66,7 +66,8 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 
 | method | what it runs | s / image | LOL SSIM | LOL LPIPS | SICE Part 2 SSIM | SICE Part 2 LPIPS |
 |---|---|---|---|---|---|---|
-| `msrcr-auto` (default) | `msrcr-n`, or MSRCR of the input when its noise is below a threshold | 2.1 / 0.3 | 0.751 | 0.325 | 0.605 | 0.326 |
+| `msrcr-blend` (default) | MSRCR of the input and `msrcr-n` blended by the noise level, fuller contrast range (added later, see below) | about 2.3 (see below) | 0.742 | 0.306 | 0.643 | 0.285 |
+| `msrcr-auto` (default until 2026-11) | `msrcr-n`, or MSRCR of the input when its noise is below a threshold | 2.1 / 0.3 | 0.751 | 0.325 | 0.605 | 0.326 |
 | `msrcr-n` | noise-aware RTV (N), then MSRCR: the pipeline's first stage | 2.2 | 0.753 | 0.324 | 0.605 | 0.339 |
 | `pipeline-n` | the full pipeline with N; fusion ratio from the noise level, no ABC | 2.5 | 0.643 | 0.389 | 0.569 | 0.360 |
 | `sun2022` | Sun et al. (2022), the study's baseline: RTV (0.01, 3), ABC | 25.9 | 0.495 | 0.497 | 0.550 | 0.387 |
@@ -77,8 +78,20 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 | `lime` | LIME (Guo et al. 2017), without its denoising step | 0.4 | 0.402 | 0.490 | 0.620 | 0.194 |
 | `zero-dce` | Zero-DCE (Guo et al. 2020), the authors' weights | 0.4 | 0.508 | 0.418 | 0.640 | 0.189 |
 
-- The default skips RTV when the input's noise, measured after exposure normalisation, is below
-  0.0154, and otherwise runs `msrcr-n` (time: 2.1 s with RTV, 0.3 s without). The threshold and the
+- The default since 2026-11 is `msrcr-blend` (`docs/improvements_protocol.md`, results in
+  `results_improve/`). It changes two things in `msrcr-auto`: MSRCR's last step clips only the darkest
+  0.5% of each channel and stretches the rest back to the full range (MSRCR left the output pale), and
+  the switch becomes a blend of MSRCR of the input and `msrcr-n` that moves smoothly with the noise
+  level. Both were chosen on the same 80 tune images by mean SSIM minus mean LPIPS. Against `msrcr-auto`
+  it lowers LPIPS on all five test sets (by 0.016 to 0.050), raises SSIM on four (on LOL-v1 it is 0.009
+  lower), and lowers LOE on the real captures; on SICE Part 2 SSIM rises by 0.038 and LPIPS falls by
+  0.041 (better on 698 and 711 of 767 shots). Every test set had been seen before, so this is a check
+  on known data. Zero-DCE and LIME still have a far lower LPIPS and LOE on SICE Part 2. Its time was
+  measured on another machine (AMD Ryzen AI 9 HX 370 laptop, one process): 3.80 s against 3.57 s for `msrcr-auto`
+  on eval15/22, which needs both branches; the table scales that to the M4 Pro. When the noise puts the
+  weight at 0 or 1, only one branch runs and it costs the same as `msrcr-auto`.
+- `msrcr-auto`, the default before that, skips RTV when the input's noise, measured after exposure
+  normalisation, is below 0.0154, and otherwise runs `msrcr-n` (time: 2.1 s with RTV, 0.3 s without). The threshold and the
   choice of default were made on 80 tune images, the 40 LOL tune images and 40 clean LOL-v2 synthetic
   training pairs, by a rule fixed beforehand (fifth amendment in `docs/variants_and_protocol.md`).
   The idea came from test results, so on these test sets it is a post-hoc check.
@@ -97,7 +110,8 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
   images of LOL, LOL-v2 and SICE Part 1, and every other method on a sample of each set
   (`results/final/agreement.csv`). SICE Part 2 was run through the package to begin with,
   and `msrcr-auto` on all 1,188 test images; each of its outputs equals the stored output of `msrcr-n`
-  or `msrcr` (`results/switch/per_image.csv`).
+  or `msrcr` (`results/switch/per_image.csv`). `msrcr-blend` run through the package gives the
+  evaluated scores on all 1,188 test images (`tests/test_finishing.py` checks three of them).
 
 ## Reproducing the study
 
@@ -155,6 +169,10 @@ All commands run from the repository root, in this order. Each writes tables and
 .venv/bin/python src/run_experiments.py --experiment runtime                 # ~5 min, run on an idle machine
 .venv/bin/python src/run_experiments.py --experiment switch_runtime          # <1 min, idle machine
 .venv/bin/python src/run_experiments.py --experiment stats_extension
+# added in 2026-11: the new default, msrcr-blend (docs/improvements_protocol.md), into results_improve/
+.venv/bin/python src/run_experiments.py --experiment improve_tune_finish     # ~11 min, MSRCR's last step
+.venv/bin/python src/run_experiments.py --experiment improve_tune_ramp       # ~5 min, the smooth switch
+.venv/bin/python src/run_experiments.py --experiment improve_test            # ~16 min, five test sets
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
 .venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper and this README

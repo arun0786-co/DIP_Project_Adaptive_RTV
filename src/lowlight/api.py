@@ -2,7 +2,7 @@
 line (lowlight.cli).
 
     from lowlight.api import enhance
-    out = enhance(low)                     # h x w x 3 uint8 RGB in and out (msrcr-auto)
+    out = enhance(low)                     # h x w x 3 uint8 RGB in and out (msrcr-blend)
     out = enhance(low, method="sun2022")   # the paper's pipeline as reproduced
 
 The settings are in lowlight.presets. They were selected on 600 x 400 LOL
@@ -16,6 +16,7 @@ import numpy as np
 from lowlight import presets
 from lowlight.color import to_uint8
 from lowlight.enhance_ops import equalize_rgb
+from lowlight.finishing import blend, finish, msrcr_raw, ramp_weight
 from lowlight.fusion import fuse, noise_aware_ratio, ratio_weights
 from lowlight.lime import lime
 from lowlight.pipeline import PAPER, SunConfig, compensation_layer, main_layer, optimise_weights
@@ -51,6 +52,16 @@ def _switch(low, seed):
     return _first_stage(low, seed)
 
 
+def _blend(low, seed):
+    """msrcr-blend: both MSRCR branches with the new last step, mixed by the noise level; a branch whose
+    weight is zero is not computed."""
+    w = ramp_weight(normalised_noise_std(low / 255.0), presets.BLEND_TAU_LO, presets.BLEND_TAU_HI)
+    plain = finish(msrcr_raw(low), **presets.BLEND_FINISH) if w > 0.0 else None
+    smoothed = (finish(msrcr_raw(to_uint8(255.0 * structure(low, presets.N_RTV))), **presets.BLEND_FINISH)
+                if w < 1.0 else None)
+    return blend(plain, smoothed, w)
+
+
 def _zero_dce(low, seed):
     from lowlight.zero_dce import zero_dce  # needs torch and the authors' weights
     return zero_dce(low)
@@ -58,6 +69,8 @@ def _zero_dce(low, seed):
 
 # name: (function of (low, seed), description)
 METHODS = {
+    "msrcr-blend": (_blend, "MSRCR of the input and msrcr-n blended by the noise level, with a fuller "
+                            "contrast range (docs/improvements_protocol.md)"),
     "msrcr-auto": (_switch, "MSRCR of the input when it is clean (noise below the tuned threshold), "
                             "otherwise msrcr-n"),
     "msrcr-n": (_first_stage, "MSRCR of the noise-aware RTV structure image (the pipeline's first stage)"),

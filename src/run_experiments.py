@@ -15,7 +15,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECL
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from experiments import (ablation, exposure, figures, final, fusion_analysis, noise, other_methods,  # noqa: E402
+from experiments import (ablation, exposure, figures, final, fusion_analysis, improve, noise, other_methods,  # noqa: E402
                          paper_pipeline, report_figures, report_tables, reproduce, sice, sice2, stats_extension, stats_tables, study,
                          switch)
 
@@ -77,6 +77,10 @@ EXPERIMENTS = {
     "paper_first_stage": paper_pipeline.run_first_stage,
     "paper_first_stage_summary": paper_pipeline.run_first_stage_summary,
     "paper_sice2_fusion": paper_pipeline.run_sice2_fusion,
+    # improvements to the command's default (docs/improvements_protocol.md); results in results_improve/
+    "improve_tune_finish": improve.run_tune_finish,
+    "improve_tune_ramp": improve.run_tune_ramp,
+    "improve_test": improve.run_test,
 }
 
 

@@ -35,3 +35,6 @@ report/figures/photos/first_eval15_1_*.jpg
 # run logs and text summaries the stages write; the numbers are in the .csv and .json files
 *.txt
 !requirements.txt
+
+# output images of the improvement runs (docs/improvements_protocol.md); tables are kept
+results_improve/*/images/
