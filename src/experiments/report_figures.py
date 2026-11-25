@@ -114,11 +114,14 @@ def photos_pipeline_stages(image_id="our485/59"):
     low, high = load_pair(image_id)
     s8 = to_uint8(255.0 * structure(low, {"kind": "fixed", "lam": 0.01, "sigma": 3.0}))
     m = msrcr(s8)
-    comp = bilateral_filter(bilateral_gamma(equalize_rgb(m)))
+    he = equalize_rgb(m)
+    gam = bilateral_gamma(he)
+    comp = bilateral_filter(gam)
     main = main_layer(low, cfg)
     w, _, _ = optimise_weights(main, comp, cfg, seed=0)
     out = fuse(main, comp, w, cfg.correction)
-    panels = {"input": low, "rtv": s8, "msrcr": m, "comp": comp, "main": main, "output": out, "reference": high,
+    panels = {"input": low, "rtv": s8, "msrcr": m, "comp_he": he, "comp_gamma": gam, "comp": comp,
+              "main_he": equalize_rgb(low), "main": main, "output": out, "reference": high,
               "input_x4": to_uint8(4.0 * low), "rtv_x4": to_uint8(4.0 * s8)}
     for name, img in panels.items():
         _photo(img, f"stages_{name}.jpg")
