@@ -12,9 +12,9 @@ __pycache__/
 results/cache/
 results/*/images/
 results/*/images_frozen/
-results_paper/cache/
-results_paper/*/images/
-results_paper/*/images_frozen/
+results/results_paper/cache/
+results/results_paper/*/images/
+results/results_paper/*/images_frozen/
 
 # latex build logs
 report/*.log
@@ -36,5 +36,5 @@ report/figures/photos/first_eval15_1_*.jpg
 *.txt
 !requirements.txt
 
-# output images of the improvement runs (docs/improvements_protocol.md); tables are kept
-results_improve/*/images/
+# output images of the improvement runs; tables are kept
+results/results_improve/*/images/

@@ -1,4 +1,4 @@
-"""Whether to smooth at all (fifth amendment of docs/variants_and_protocol.md).
+"""Whether to smooth at all (the noise switch; dip_report.pdf, Section 4.6).
 
 msrcr-auto runs MSRCR of the input when the noise of the exposure-normalised
 input is below tau, and msrcr-n (MSRCR of N's RTV output) otherwise.

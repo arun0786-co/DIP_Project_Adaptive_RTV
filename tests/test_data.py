@@ -44,7 +44,7 @@ class LOLv2Tests(unittest.TestCase):
 
 
 @unittest.skipUnless(LOL_DIR.exists() and (LOLV2_DIR / LOLV2_TUNE[1]).exists(),
-                     "clean tune pairs not downloaded (tools/download_lolv2_test.py --tune)")
+                     "clean tune pairs not downloaded (see Data in README.md)")
 class CleanTuneTests(unittest.TestCase):
     def test_mixed_tune_set(self):
         clean = lolv2_tune()
@@ -61,7 +61,7 @@ class CleanTuneTests(unittest.TestCase):
             self.assertLess(max(float((t * u).mean()) for u in test), 0.95, image_id)
 
 
-@unittest.skipUnless(SICE_DIR.exists(), "SICE not downloaded (tools/download_sice_test.py)")
+@unittest.skipUnless(SICE_DIR.exists(), "SICE not downloaded (see Data in README.md)")
 class SICETests(unittest.TestCase):
     def test_shots(self):
         ids = sice_images()
@@ -74,7 +74,7 @@ class SICETests(unittest.TestCase):
         self.assertEqual(low.shape, ref.shape)
 
 
-@unittest.skipUnless(SICE2_DIR.exists(), "SICE Part 2 not downloaded (tools/download_sice_part2.py)")
+@unittest.skipUnless(SICE2_DIR.exists(), "SICE Part 2 not downloaded (see Data in README.md)")
 class SICE2Tests(unittest.TestCase):
     def test_zero_dce_test_shots(self):
         ids = sice2_images()

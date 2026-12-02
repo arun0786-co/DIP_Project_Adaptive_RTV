@@ -5,7 +5,7 @@ DCE-Net: seven 3 x 3 convolutions with 32 channels, ReLU, symmetric skip
 concatenations (3+4, 2+5, 1+6) and a tanh output of 24 maps, i.e. eight
 pixel-wise curve parameters r per colour channel. Each iteration applies the
 quadratic light-enhancement curve x <- x + r (x^2 - x). The layer names follow
-the authors' release so their weights (Epoch99.pth, tools/download_zero_dce.sh)
+the authors' release so their weights (Epoch99.pth; see Data in README.md)
 load directly; the output is rounded as torchvision.utils.save_image does."""
 
 from pathlib import Path
@@ -53,7 +53,7 @@ def _net():
     global _NET
     if _NET is None:
         if not WEIGHTS.exists():
-            raise FileNotFoundError(f"{WEIGHTS} is missing; run sh tools/download_zero_dce.sh")
+            raise FileNotFoundError(f"{WEIGHTS} is missing; download Epoch99.pth as described under Data in README.md")
         _NET = DCENet()
         _NET.load_state_dict(torch.load(WEIGHTS, map_location="cpu", weights_only=True))
         _NET.eval()

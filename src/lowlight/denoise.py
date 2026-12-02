@@ -1,4 +1,4 @@
-"""Classical denoisers in the place of RTV (docs/denoiser_protocol.md): non-local means and BM3D,
+"""Classical denoisers in the place of RTV (results in results/results_denoise/): non-local means and BM3D,
 with their strength set from the project's noise estimate. Both come from libraries
 (scikit-image, the bm3d package), unlike the rest of the project."""
 

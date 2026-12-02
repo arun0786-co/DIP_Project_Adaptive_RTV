@@ -14,7 +14,7 @@ the paper evaluate RTV's output itself as the "irradiation component".
 
 The RTV output is passed in, so any RTV variant can be plugged in without
 touching the rest. Values the paper leaves open are in SunConfig and are
-explained in docs/reproduction_decisions.md."""
+explained in dip_report.pdf, Section 2."""
 
 from dataclasses import dataclass
 
@@ -51,7 +51,7 @@ class SunConfig:
 
 
 # The study's experiments use SunConfig() as it stands (the chain reading). PAPER is the setting the
-# paper's own figures support (experiments.reproduce_figures, docs/reproduction_decisions.md): RTV as one
+# paper's own figures support (experiments.reproduce_figures, dip_report.pdf, Section 2.1): RTV as one
 # shared illumination map inside MSRCR of the input, no visible gamma step, a stronger bilateral filter,
 # and a fitness whose AG is the gradient magnitude summed over the channels (3 sqrt(2) times the tables' AG).
 PAPER = SunConfig(reading="shared", gamma_sign=0.0, bf_sigma_color=200.0, bf_sigma_space=200.0,

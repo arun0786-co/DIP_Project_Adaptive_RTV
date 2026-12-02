@@ -70,7 +70,7 @@ def _zero_dce(low, seed):
 # name: (function of (low, seed), description)
 METHODS = {
     "msrcr-blend": (_blend, "MSRCR of the input and msrcr-n blended by the noise level, with a fuller "
-                            "contrast range (docs/improvements_protocol.md)"),
+                            "contrast range (dip_report.pdf, Section 4.6)"),
     "msrcr-auto": (_switch, "MSRCR of the input when it is clean (noise below the tuned threshold), "
                             "otherwise msrcr-n"),
     "msrcr-n": (_first_stage, "MSRCR of the noise-aware RTV structure image (the pipeline's first stage)"),

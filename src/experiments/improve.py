@@ -1,4 +1,4 @@
-"""Improvements to the command's default, msrcr-auto (docs/improvements_protocol.md).
+"""Improvements to the command's default, msrcr-auto (dip_report.pdf, Section 4.6).
 
 improve_tune_finish  step A: MSRCR's last step (clipping, re-stretch, colour strength) on the
                      80 mixed tune images, applied to the current hard switch's output
@@ -7,7 +7,7 @@ improve_tune_ramp    step B: a smooth switch between MSRCR of the input and msrc
 improve_test         the current default and the three changed versions on the four test sets
                      on this machine, paired tests against the current default
 
-Results go to results_improve/ and the MSRCR images before their last step are cached in
+Results go to results/results_improve/ and the MSRCR images before their last step are cached in
 data/cache_improve/; the study's results/ folder is only read."""
 
 import json
@@ -24,7 +24,7 @@ from lowlight.metrics.fullref import ssim
 from lowlight.metrics.suite import HIGHER_IS_BETTER, all_metrics
 from lowlight.variants import normalised_noise_std, structure
 
-OUT = ROOT / "results_improve"
+OUT = ROOT / "results" / "results_improve"
 CACHE = ROOT / "data" / "cache_improve"
 TAU = presets.SWITCH_TAU
 S_REF = presets.N_RTV["sigma_ref"]

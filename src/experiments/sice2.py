@@ -1,7 +1,7 @@
 """A held-out multi-exposure test: SICE Part 2 (Cai, Gu, Zhang 2018), the part
 Zero-DCE's authors tested on (Zero-DCE was trained on Part 1, from which our
 SICE Part 1 shots come). Planned in the fourth amendment of
-docs/variants_and_protocol.md before the data were downloaded.
+the protocol before the data were downloaded.
 
 Shots: Zero-DCE's own test rule (Guo et al. 2020), the first three images of a
 sequence of seven and the first four of a sequence of nine, each with its

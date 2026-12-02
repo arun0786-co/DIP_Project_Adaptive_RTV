@@ -77,11 +77,11 @@ EXPERIMENTS = {
     "paper_first_stage": paper_pipeline.run_first_stage,
     "paper_first_stage_summary": paper_pipeline.run_first_stage_summary,
     "paper_sice2_fusion": paper_pipeline.run_sice2_fusion,
-    # improvements to the command's default (docs/improvements_protocol.md); results in results_improve/
+    # improvements to the command's default (dip_report.pdf, Section 4.6); results in results/results_improve/
     "improve_tune_finish": improve.run_tune_finish,
     "improve_tune_ramp": improve.run_tune_ramp,
     "improve_test": improve.run_test,
-    # a real denoiser in place of RTV (docs/denoiser_protocol.md); results in results_denoise/
+    # a real denoiser in place of RTV; results in results/results_denoise/
     "denoise_tune": denoise.run_tune,
     "denoise_test": denoise.run_test,
 }

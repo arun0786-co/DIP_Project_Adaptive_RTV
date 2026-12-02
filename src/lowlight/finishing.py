@@ -1,5 +1,5 @@
 """The last step of MSRCR made tunable, and a smooth version of msrcr-auto's switch
-(docs/improvements_protocol.md).
+(dip_report.pdf, Section 4.6).
 
 MSRCR (lowlight.retinex) stretches each channel to [0, 255] and then clips it to
 its 1% and 99% levels without stretching again, so its output uses only part of

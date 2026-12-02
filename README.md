@@ -1,8 +1,8 @@
 # Adaptive RTV for low-light enhancement (DIP project)
 
 Reproduction of Sun et al. (2022), "Low-Illumination Image Enhancement Algorithm Based on
-Improved Multi-Scale Retinex and ABC Algorithm Optimization", and the study in our proposal
-(`dip_modified_proposal.pdf`): the pipeline's RTV step uses one global (lambda, sigma), and we
+Improved Multi-Scale Retinex and ABC Algorithm Optimization", and the study in our project proposal:
+the pipeline's RTV step uses one global (lambda, sigma), and we
 replace it with illumination-adaptive, texture-adaptive, multi-scale and combined variants,
 evaluated on LOL against the paper's setting and a grid-tuned fixed setting.
 
@@ -11,8 +11,8 @@ RTV), a noise-aware RTV (variant N) and a fusion ratio set from the same noise e
 cross-dataset test on LOL-v2, a test on real exposures of the same scenes (SICE), an input-exposure
 sweep, reference methods (HE, MSRCR, LIME, Zero-DCE), a stage-by-stage ablation and a test of whether
 the ABC search is needed. The code is packaged as a command, `lowlight`, that runs every method on
-your own images. The full write-up is `report/report.pdf`; `report/paper.pdf` is an 8-page version of the main results, not yet in any
-venue's template.
+your own images. The write-up is `dip_report.pdf` and the presentation `DIP_presentaiton.pdf`, both in
+the repository root.
 
 Every algorithm is implemented here with NumPy: RTV, histogram equalization, the bilateral
 filter, the guided and weighted guided filters, SSR/MSR/MSRCR, the bilateral gamma correction,
@@ -24,14 +24,14 @@ learned metric that needs the authors' `lpips` package and weights.
 
 Audit note. A check of our intermediate images against the paper's own figures showed that the
 study's baseline reads one step differently from the paper (how RTV feeds MSRCR). The setting the
-figures support is `lowlight.pipeline.PAPER`; `docs/reproduction_decisions.md` has the evidence and
-`docs/results.md` section 25 the comparison. On the 115 LOL test images that pipeline scores SSIM
+figures support is `lowlight.pipeline.PAPER`; `dip_report.pdf` (Sections 2.1 and 4) has the evidence and
+the comparison. On the 115 LOL test images that pipeline scores SSIM
 0.447 and LPIPS 0.495, the command's default (`msrcr-auto`) 0.751 and 0.325, better on 110 and 97
 images. The RTV-variant results below were measured on the study's baseline. Repeated on the
-figure-supported pipeline (`results_paper/`, `docs/results.md` sections 26 and 27), no variant beats
+figure-supported pipeline (`results/results_paper/`), no variant beats
 the tuned fixed RTV on LOL, LOL-v2 real or SICE; C0 and E gain 0.010 to 0.020 SSIM on LOL-v2
 synthetic only. That pipeline's output is sharper (AG) than the paper's table 5 says; the paper's own
-printed outputs are as sharp as ours (`docs/results.md` section 28).
+printed outputs are as sharp as ours (`results/reproduce_sharpness/`).
 
 ## Using the `lowlight` command
 
@@ -40,7 +40,7 @@ git clone https://github.com/arun0786-co/DIP_Project_Adaptive_RTV.git && cd DIP_
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -e .              # numpy, scipy, pillow
 uv pip install --python .venv/bin/python -e ".[learned]"   # optional: torch, for zero-dce and LPIPS
-sh tools/download_zero_dce.sh                               # optional: the Zero-DCE weights
+# optional: the Zero-DCE weights into data/weights/ (see Data below)
 ```
 
 ```text
@@ -62,7 +62,7 @@ out = enhance(load("photo.jpg"), method="sun2022")
 
 The methods, with their time for one 600 x 400 image (one process, M4 Pro) and their mean scores on
 the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was tuned or trained on
-(Table 16 of `report/report.pdf` has all five test sets):
+(Table 12 of `dip_report.pdf` has all five test sets for `msrcr-auto` and `msrcr-blend`):
 
 | method | what it runs | s / image | LOL SSIM | LOL LPIPS | SICE Part 2 SSIM | SICE Part 2 LPIPS |
 |---|---|---|---|---|---|---|
@@ -78,8 +78,8 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 | `lime` | LIME (Guo et al. 2017), without its denoising step | 0.4 | 0.402 | 0.490 | 0.620 | 0.194 |
 | `zero-dce` | Zero-DCE (Guo et al. 2020), the authors' weights | 0.4 | 0.508 | 0.418 | 0.640 | 0.189 |
 
-- The default since 2026-11 is `msrcr-blend` (`docs/improvements_protocol.md`, results in
-  `results_improve/`). It changes two things in `msrcr-auto`: MSRCR's last step clips only the darkest
+- The default since 2026-11 is `msrcr-blend` (`dip_report.pdf`, Section 4.6; results in
+  `results/results_improve/`). It changes two things in `msrcr-auto`: MSRCR's last step clips only the darkest
   0.5% of each channel and stretches the rest back to the full range (MSRCR left the output pale), and
   the switch becomes a blend of MSRCR of the input and `msrcr-n` that moves smoothly with the noise
   level. Both were chosen on the same 80 tune images by mean SSIM minus mean LPIPS. Against `msrcr-auto`
@@ -93,7 +93,7 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 - `msrcr-auto`, the default before that, skips RTV when the input's noise, measured after exposure
   normalisation, is below 0.0154, and otherwise runs `msrcr-n` (time: 2.1 s with RTV, 0.3 s without). The threshold and the
   choice of default were made on 80 tune images, the 40 LOL tune images and 40 clean LOL-v2 synthetic
-  training pairs, by a rule fixed beforehand (fifth amendment in `docs/variants_and_protocol.md`).
+  training pairs, by a rule fixed beforehand.
   The idea came from test results, so on these test sets it is a post-hoc check.
 - On real low-light captures (LOL, LOL-v2 real) the default keeps RTV for almost every image; only
   `msrcr-n` has a higher SSIM there (by 0.002 to 0.005). On clean inputs it skips RTV for 79 to 91%
@@ -119,13 +119,22 @@ the 115 LOL test images and on the 767 shots of SICE Part 2, which no method was
 uv venv --python 3.11 .venv            # or python -m venv .venv
 uv pip install --python .venv/bin/python -r requirements.txt     # pinned versions
 uv pip install --python .venv/bin/python -e .
-sh tools/download_lol.sh               # LOL (347 MB) into data/lol_dataset, sha256 checked
-.venv/bin/python tools/download_lolv2_test.py   # LOL-v2 test folders only (117 MB) into data/lolv2
-.venv/bin/python tools/download_lolv2_test.py --tune   # 40 LOL-v2 synthetic training pairs (17 MB), the clean tune images
-.venv/bin/python tools/download_sice_test.py    # SICE Part 1 test scenes (244 MB) into data/sice, pinned, sha256 checked
-.venv/bin/python tools/download_sice_part2.py   # SICE Part 2 (4.9 GB archive; 767 shots, 229 references) into data/sice2, sha256 checked
-sh tools/download_zero_dce.sh          # Zero-DCE weights (320 kB) into data/weights, sha256 checked
 ```
+
+### Data
+
+The datasets and weights are not in git. Put them under `data/` as follows (the download scripts
+that did this were removed from the repository; they are still in its history, commit `d34fa57`,
+folder `tools/`):
+
+| what | source | place it in |
+|---|---|---|
+| LOL (347 MB) | `https://huggingface.co/datasets/geekyrakshit/LoL-Dataset/resolve/main/lol_dataset.zip` (SHA-256 `419fddc4...a89de9a`) | unzip to `data/lol_dataset/` (`our485/`, `eval15/`) |
+| LOL-v2 test sets | the LOL-v2 archive linked from the Retinexformer repository (Google Drive id `1Ou9EljYZW8o5dbDCf9R34FS8Pd8kEp2U`): `LOLv2/Real_captured/Test/` and `LOLv2/Synthetic/Test/` | `data/lolv2/real/` and `data/lolv2/synthetic/` (each with `low/` and `normal/`) |
+| LOL-v2 clean tune pairs | the first 40 of the sorted `LOLv2/Synthetic/Train/Low` names permuted with `numpy.random.default_rng(2026)` | `data/lolv2/synthetic_train/` |
+| SICE Part 1 test scenes (244 MB) | Hugging Face dataset `okhater/SICE`, folder `test/samples/` | `data/sice/` (`sample_<n>/low<k>.jpg`, `label.jpg`) |
+| SICE Part 2 (4.9 GB RAR) | Google Drive id `16VoHNPAZ5Js19zspjFOsKiGRrfkDgHoN` (SHA-256 `107bc7a8...e729`); keep the first floor((n - 1) / 2) shots of each sequence of n, and `Label/` | `data/sice2/<sequence>/<k>.JPG`, `data/sice2/Label/` |
+| Zero-DCE weights (320 kB) | `https://raw.githubusercontent.com/Li-Chongyi/Zero-DCE/master/Zero-DCE_code/snapshots/Epoch99.pth` (SHA-256 `a4395acb...74c3612`) | `data/weights/zero_dce_epoch99.pth` |
 
 The first LPIPS call downloads AlexNet weights (233 MB) into `data/torch_cache/`.
 
@@ -133,7 +142,7 @@ All commands run from the repository root, in this order. Each writes tables and
 `results/<experiment>/`, and a log (`log*.txt`, not kept in git); times are for a 12-core M4 Pro.
 
 ```text
-.venv/bin/python -m unittest discover -s tests -v                           # 89 tests
+.venv/bin/python -m unittest discover -s tests -v                           # 105 tests
 .venv/bin/python src/run_experiments.py --experiment reproduce_paper10       # ~6 min
 .venv/bin/python src/run_experiments.py --experiment baseline                # ~33 min
 .venv/bin/python src/run_experiments.py --experiment grid                    # ~50 min, lambda x sigma
@@ -169,20 +178,24 @@ All commands run from the repository root, in this order. Each writes tables and
 .venv/bin/python src/run_experiments.py --experiment runtime                 # ~5 min, run on an idle machine
 .venv/bin/python src/run_experiments.py --experiment switch_runtime          # <1 min, idle machine
 .venv/bin/python src/run_experiments.py --experiment stats_extension
-# added in 2026-11: the new default, msrcr-blend (docs/improvements_protocol.md), into results_improve/
+# added in 2026-11: the new default, msrcr-blend, into results/results_improve/
 .venv/bin/python src/run_experiments.py --experiment improve_tune_finish     # ~11 min, MSRCR's last step
 .venv/bin/python src/run_experiments.py --experiment improve_tune_ramp       # ~5 min, the smooth switch
 .venv/bin/python src/run_experiments.py --experiment improve_test            # ~16 min, five test sets
+# added in 2026-11: NLM and BM3D in place of RTV inside msrcr-blend, into results/results_denoise/
+.venv/bin/python src/run_experiments.py --experiment denoise_tune            # ~10 min, strength k on the tune set
+.venv/bin/python src/run_experiments.py --experiment denoise_test            # ~70 min, five test sets (BM3D is slow)
+# tables and figures for a write-up (written to report/, which is created)
 .venv/bin/python src/run_experiments.py --experiment report_figures          # ~3 min
 .venv/bin/python src/run_experiments.py --experiment report_tables
-.venv/bin/python tools/check_claims.py       # the numbers in the abstracts, the paper and this README
-.venv/bin/python tools/check_prose.py        # stock phrases, dashes and filler in every write-up
-cd report && tectonic report.tex && tectonic paper.tex   # the two PDFs (the LaTeX sources are not in git)
 ```
 
+The figure-supported repeat of the study runs the same stages with
+`LOWLIGHT_PIPELINE=paper LOWLIGHT_RESULTS=results/results_paper`. The denoiser experiment needs the
+extra package `bm3d`.
+
 `--workers N` sets the number of processes (default: cores - 2). The stage ablation, exposure sweep
-and fusion analysis reuse the rows of an earlier run and compute only what is missing; the appendix of
-the report lists the time of every run as we made it.
+and fusion analysis reuse the rows of an earlier run and compute only what is missing.
 
 ## Layout
 
@@ -196,26 +209,26 @@ src/experiments/         reproduce (paper's ten images), study (baseline, grid, 
                          evaluate, runtime), stats_tables, figures
 src/experiments/         (added) exposure (variant E, LOL-v2, sweeps), noise (variant N), sice,
                          other_methods, ablation, fusion_analysis, final, switch, stats_extension,
-                         report_figures, report_tables
+                         report_figures, report_tables, improve (msrcr-blend), denoise (NLM, BM3D)
 src/run_experiments.py   entry point
 pyproject.toml           package metadata and the lowlight script
 tests/                   unittest checks against analytic cases, brute force and library references
-notes/                   reading notes on the papers
-docs/                    reproduction decisions, variant design and protocol, results
-report/                  PDFs of the report and the paper, with their figures (LaTeX sources not in git)
-papers/                  downloaded PDFs (not in git)
-results/                 tables (.csv, .json) and figures; the stages' logs (.txt) stay out of git
-tools/                   dataset and weight downloads, check_claims.py, check_prose.py
+dip_report.pdf           the project report
+DIP_presentaiton.pdf     the presentation
+results/                 tables (.csv, .json) and figures; the stages' logs (.txt) stay out of git;
+                         results/results_paper/ (figure-supported repeat), results/results_improve/
+                         (msrcr-blend), results/results_denoise/ (NLM, BM3D)
+data/                    datasets, weights and caches (not in git; see Data)
 ```
 
 ## Results
 
-Full write-up with tables and figures: `docs/results.md`. The main results:
+Full write-up with tables and figures: `dip_report.pdf`; every number is in a .csv or .json file
+under `results/`. The main results:
 
 - The reproduction recovers the paper's metric conventions and test images exactly and its
   SSR/MSR/MSRCR columns in 85 of 90 entries (the rest are table typos and one unexplained entry);
-  end-to-end SD/IE/AG are within 5, 1 and 12% of the paper on its own ten images
-  (`docs/reproduction_decisions.md`).
+  end-to-end SD/IE/AG are within 5, 1 and 12% of the paper on its own ten images.
 - RTV's lambda is not scale invariant, so the paper's lambda = 0.01 over-smooths dark LOL images.
   A fixed lambda = 0.001 improves LPIPS on 96-100% of 115 held-out images (-0.03 to -0.05) and,
   with ABC re-run, SSIM by +0.016 to +0.021. Removing RTV entirely is worse (SSIM -0.033 to -0.036
@@ -225,7 +238,7 @@ Full write-up with tables and figures: `docs/results.md`. The main results:
   at three times the RTV cost. Illumination- and texture-adaptive lambda maps (A, B), the
   confidence-weighted fusion (C) and their combination (D) do not beat the tuned fixed lambda.
 
-Added after the proposal's study (`docs/results.md` sections 11 to 17):
+Added after the proposal's study:
 
 - RTV obeys `rtv(c I, c^2 lam, c eps, c eps_s) = c rtv(I, lam, eps, eps_s)` (tested), which explains
   the over-smoothing. Exposure-normalised RTV (E) runs RTV on the input scaled to mean
@@ -248,7 +261,7 @@ Added after the proposal's study (`docs/results.md` sections 11 to 17):
   real); it looks washed out and has a high LOE, and on the synthetic LOL-v2 images RTV smoothing
   hurts.
 
-Added after the LOL-v2 results (`docs/results.md` sections 18 to 20):
+Added after the LOL-v2 results:
 
 - Variant N scales E's lambda by (noise / typical noise)^2, the noise measured robustly (Immerkaer
   kernel, median absolute deviation) on the exposure-normalised input. On LOL it matches E (LPIPS
@@ -264,7 +277,7 @@ Added after the LOL-v2 results (`docs/results.md` sections 18 to 20):
   low-light images (+0.09 to +0.13) and comes within 0.015 SSIM of ABC on the clean sets, without the
   search.
 
-Added in the fourth amendment (`docs/results.md` sections 21 to 23):
+Added in the fourth amendment:
 
 - The noise estimate failed on mostly black images (two SICE Part 1 shots read zero noise, so N did
   not smooth them). Fully black or white 3 x 3 windows are now left out. That repairs those shots
@@ -277,7 +290,7 @@ Added in the fourth amendment (`docs/results.md` sections 21 to 23):
   every pipeline is far behind Zero-DCE. The first stage keeps its SSIM lead over the full pipeline
   there (0.605 against 0.578) but not its LPIPS lead (0.339 against 0.337).
 
-Added in the fifth amendment (`docs/results.md` section 24):
+Added in the fifth amendment:
 
 - Plain MSRCR had a lower LPIPS than `msrcr-n` on every clean test set, so we tested a switch that skips RTV when the
   noise estimate is below a threshold, chosen on the LOL tune images plus 40 clean LOL-v2 synthetic
@@ -286,3 +299,11 @@ Added in the fifth amendment (`docs/results.md` section 24):
   it lowers LPIPS by 0.013 to 0.021. That is 39 to 68% of the gap to plain MSRCR: some clean images
   measure as noisy as LOL captures and would still be better unsmoothed. The switch is now the
   command's default.
+
+Added in 2026-11 (`results/results_improve/`, `results/results_denoise/`):
+
+- `msrcr-blend`, the current default (above), lowers LPIPS against `msrcr-auto` on all five test sets.
+- Replacing RTV inside `msrcr-blend` with a classical denoiser whose strength is set from the noise
+  estimate: BM3D lowers LPIPS on all five test sets (by 0.067 on LOL and 0.086 on LOL-v2 real) and
+  raises SSIM on four; NLM gains less but is about 12 times faster than RTV. Both come from libraries
+  (`scikit-image`, `bm3d`). The test sets had been seen before, and the default still uses RTV.

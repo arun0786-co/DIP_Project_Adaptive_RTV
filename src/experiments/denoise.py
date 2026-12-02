@@ -1,10 +1,10 @@
-"""A real denoiser in place of RTV inside msrcr-blend (docs/denoiser_protocol.md).
+"""A real denoiser in place of RTV inside msrcr-blend (results in results/results_denoise/).
 
 denoise_tune  k (strength as a multiple of the measured noise) for NLM and BM3D on the 80 mixed
               tune images, by mean SSIM - mean LPIPS; msrcr-blend scored on the same images
 denoise_test  the selected NLM and BM3D on the five test sets against msrcr-blend's stored rows
 
-Results go to results_denoise/; the MSRCR of the input is reused from data/cache_improve/."""
+Results go to results/results_denoise/; the MSRCR of the input is reused from data/cache_improve/."""
 
 import json
 import time
@@ -21,7 +21,7 @@ from lowlight.finishing import blend, finish, msrcr_raw, ramp_weight
 from lowlight.metrics.fullref import ssim
 from lowlight.metrics.suite import HIGHER_IS_BETTER, all_metrics
 
-OUT = ROOT / "results_denoise"
+OUT = ROOT / "results" / "results_denoise"
 K_GRID = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0)
 TESTED = ("PSNR", "SSIM", "LPIPS", "NIQE", "LOE")
 
@@ -114,7 +114,7 @@ def run_test(workers):
         by = {}
         for r in rows:
             by.setdefault(r["method"], {})[r["image"]] = r
-        by["msrcr-blend"] = {r["image"]: r for r in read_csv(ROOT / "results_improve" / "test" / "per_image.csv")
+        by["msrcr-blend"] = {r["image"]: r for r in read_csv(ROOT / "results" / "results_improve" / "test" / "per_image.csv")
                              if r["method"] == "+ both"}
         names = ["msrcr-blend", *DENOISERS]
         means = [{"set": k, "method": m, "n": len(v), **{x: float(np.mean([by[m][i][x] for i in v])) for x in TESTED}}

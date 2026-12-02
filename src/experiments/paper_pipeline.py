@@ -15,7 +15,7 @@ paper_pipeline     PAPER with ABC (seed 0) on the LOL test images, all metrics,
                    and paired tests of the command's methods against it
 
 The proposal's study and its extensions repeated on PAPER use the ordinary
-stages with LOWLIGHT_PIPELINE=paper LOWLIGHT_RESULTS=results_paper. Three
+stages with LOWLIGHT_PIPELINE=paper LOWLIGHT_RESULTS=results/results_paper. Three
 stages here belong to that repeat: paper_grid_extension, paper_sice2_baselines
 and paper_extension_summary."""
 
@@ -178,10 +178,10 @@ EXTRA_SIGMAS = (6.0, 9.0)
 
 def run_grid_extension(workers):
     """the tune-set grid of the repeated study continued past its edge (lambda 0.05, sigma 6); run with
-    LOWLIGHT_PIPELINE=paper LOWLIGHT_RESULTS=results_paper, after the baseline stage of that study."""
+    LOWLIGHT_PIPELINE=paper LOWLIGHT_RESULTS=results/results_paper, after the baseline stage of that study."""
     from experiments import study
     if study.CFG != PAPER:
-        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results/results_paper")
     d = out_dir("grid_extension")
     with Tee(d / "log.txt"):
         frozen = study._frozen_weights()
@@ -214,7 +214,7 @@ def run_sice2_baselines(workers):
     from experiments import sice2, study
     from experiments.exposure import selected_methods
     if study.CFG != PAPER:
-        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results/results_paper")
     d = out_dir("sice2")
     with Tee(d / "log_baselines.txt"):
         chosen = selected_methods()
@@ -245,7 +245,7 @@ def run_grid_edge(workers):
     from experiments import stats_extension as se, study
     from experiments.exposure import selected_methods
     if study.CFG != PAPER:
-        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results/results_paper")
     d = out_dir("grid_edge")
     with Tee(d / "log.txt"):
         chosen = selected_methods()
@@ -316,11 +316,11 @@ def run_first_stage(workers):
     """the first stage of the figure-supported pipeline (MSRCR of the input with RTV's shared illumination
     map) on the SICE shots, for the paper's, the tuned, E's and N's RTV; stage_ablation has the LOL sets. The
     sice stage run before experiments.sice followed the active setting stored MSRCR of the RTV output under
-    "MSRCR stage"; those rows of results_paper/sice/per_image.csv are replaced."""
+    "MSRCR stage"; those rows of results/results_paper/sice/per_image.csv are replaced."""
     from experiments import study
     from experiments.exposure import selected_methods
     if study.CFG != PAPER:
-        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results/results_paper")
     d = out_dir("first_stage")
     with Tee(d / "log.txt"):
         chosen = selected_methods()
@@ -350,7 +350,7 @@ def run_first_stage_summary(workers):
     from experiments import stats_extension as se, study
     from lowlight.variants import skips_rtv
     if study.CFG != PAPER:
-        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results/results_paper")
     main = Path(__file__).resolve().parents[2] / "results"  # pipeline-independent rows of the main study
     d = out_dir("first_stage")
     with Tee(d / "log_summary.txt"):
@@ -445,7 +445,7 @@ def run_sice2_fusion(workers):
     from experiments.stats_tables import holm, paired
     from experiments.stats_extension import MAIN
     if study.CFG != PAPER:
-        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results/results_paper")
     d = out_dir("sice2_fusion")
     with Tee(d / "log.txt"):
         chosen = selected_methods()
@@ -502,7 +502,7 @@ def run_extension_summary(workers):
     copied from stats_extension; the two SICE parts are tested here (Holm over SUMMARY_PAIRS, per metric)."""
     from experiments import sice2, stats_extension as se, study
     if study.CFG != PAPER:
-        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results_paper")
+        raise SystemExit("set LOWLIGHT_PIPELINE=paper and LOWLIGHT_RESULTS=results/results_paper")
     d = out_dir("extension_summary")
     with Tee(d / "log.txt"):
         means = [{"set": r["split"], "method": r["method"], "n": int(r["n"]), **{k: r[k] for k in SUMMARY_METRICS}}
@@ -586,7 +586,7 @@ def run_panels(workers):
     from lowlight.color import to_uint8
     from lowlight.retinex import msrcr, msrcr_rtv
     if not (FIGURE_DIR / "fig10.png").exists():
-        raise SystemExit(f"{FIGURE_DIR} is missing; run python tools/extract_paper_figures.py")
+        raise SystemExit(f"{FIGURE_DIR} is missing: extract figs. 4, 5, 6, 7 and 10 of Sun et al. (2022) there as fig4.png ... fig10.png")
     d = out_dir("reproduce_panels")
     with Tee(d / "log.txt"):
         rows = []
@@ -736,7 +736,7 @@ def run_sharpness(workers):
     from lowlight.enhance_ops import equalize_rgb
     from lowlight.guided import wgif_rgb
     if not (FIGURE_DIR / "fig10.png").exists():
-        raise SystemExit(f"{FIGURE_DIR} is missing; run python tools/extract_paper_figures.py")
+        raise SystemExit(f"{FIGURE_DIR} is missing: extract figs. 4, 5, 6, 7 and 10 of Sun et al. (2022) there as fig4.png ... fig10.png")
     d = out_dir("reproduce_sharpness")
     with Tee(d / "log.txt"):
         res = parallel_map(_sharpness_job, PAPER_IMAGES, workers, "sharpness")

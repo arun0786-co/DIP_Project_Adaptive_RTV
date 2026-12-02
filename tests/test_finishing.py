@@ -50,10 +50,10 @@ class FinishingTests(unittest.TestCase):
         np.testing.assert_array_equal(blend(a, b, 0.0), b)
 
 
-@unittest.skipUnless(LOL_DIR.exists(), "LOL not downloaded (tools/download_lol.sh)")
+@unittest.skipUnless(LOL_DIR.exists(), "LOL not downloaded (see Data in README.md)")
 class AgreementTests(unittest.TestCase):
     def test_command_reproduces_the_evaluated_rows(self):
-        path = ROOT / "results_improve" / "test" / "per_image.csv"
+        path = ROOT / "results" / "results_improve" / "test" / "per_image.csv"
         with open(path, newline="") as f:
             rows = {r["image"]: float(r["SSIM"]) for r in csv.DictReader(f) if r["method"] == "+ both"}
         for image_id in ("eval15/1", "eval15/22", "v2syn/r1915909et"):

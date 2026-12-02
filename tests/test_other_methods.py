@@ -27,7 +27,7 @@ class LIMETests(unittest.TestCase):
         self.assertGreater(t[:, 36:60].mean() - t[:, 4:28].mean(), 0.3)
 
 
-@unittest.skipUnless(WEIGHTS.exists(), "Zero-DCE weights not downloaded (tools/download_zero_dce.sh)")
+@unittest.skipUnless(WEIGHTS.exists(), "Zero-DCE weights not downloaded (see Data in README.md)")
 class ZeroDCETests(unittest.TestCase):
     def test_brightens_a_dark_image(self):
         rng = np.random.default_rng(1)

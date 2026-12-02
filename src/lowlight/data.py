@@ -9,14 +9,14 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 LOL_DIR = ROOT / "data" / "lol_dataset"
-LOLV2_DIR = ROOT / "data" / "lolv2"   # tools/download_lolv2_test.py
+LOLV2_DIR = ROOT / "data" / "lolv2"   # LOL-v2 test folders (see Data in README.md)
 LOLV2_SETS = {"v2real": "real", "v2syn": "synthetic"}
 # fifth amendment: 40 LOL-v2 synthetic training pairs, the clean half of the mixed tune set
-# (tools/download_lolv2_test.py --tune)
+# (see Data in README.md)
 LOLV2_TUNE = ("v2syntrain", "synthetic_train")
-SICE_DIR = ROOT / "data" / "sice"     # tools/download_sice_test.py
+SICE_DIR = ROOT / "data" / "sice"     # SICE Part 1 test scenes (see Data in README.md)
 SICE_LONG_SIDE = 600                  # SICE shots are up to 4000 x 3000; area-downscaled like LOL's size
-SICE2_DIR = ROOT / "data" / "sice2"   # tools/download_sice_part2.py: SICE Part 2, Zero-DCE's test shots
+SICE2_DIR = ROOT / "data" / "sice2"   # SICE Part 2, Zero-DCE's test shots (see Data in README.md)
 # SICE Part 2 references stored rotated by 90 degrees relative to their shots, and the turn that aligns
 # them (each unambiguous; tests/test_data.py checks the alignment)
 SICE2_LABEL_TURN = {"127": Image.Transpose.ROTATE_90, "169": Image.Transpose.ROTATE_90,

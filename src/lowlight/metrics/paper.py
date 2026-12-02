@@ -2,7 +2,7 @@
 
 The equations in the paper are the textbook ones, but its numbers come from
 these conventions (recovered by matching all ten "Original Image" rows of
-tables 3 to 5 to LOL our485 images to 4 decimals, see notes/03_evaluation.md):
+tables 3 to 5 to LOL our485 images to 4 decimals; tests/test_paper_metrics.py checks it):
 SD over all RGB values pooled (N-1), IE on rgb2gray, AG per channel with
 central differences divided by (H-1)(W-1)."""
 

@@ -67,7 +67,7 @@ def msrcr_rtv(img, illumination, shared=False, **kwargs):
     every Gaussian scale, so the scale average is a single term. shared=True
     uses one map for the three channels, the channel mean of the structure
     image, so the reflectance keeps the colour of the input; this is what the
-    figures of Sun et al. show (docs/reproduction_decisions.md)."""
+    figures of Sun et al. show (dip_report.pdf, Section 2.1)."""
     img_f = np.asarray(img, dtype=np.float64) + 1.0
     illumination = np.asarray(illumination, dtype=np.float64)
     if shared:
