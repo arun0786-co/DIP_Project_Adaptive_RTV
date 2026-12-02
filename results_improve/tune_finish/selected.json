@@ -1,0 +1,25 @@
+{
+  "finish": {
+    "p_lo": 0.005,
+    "p_hi": 1.0,
+    "restretch": true,
+    "sat": 1.0
+  },
+  "criterion": "max mean SSIM - mean LPIPS on the 80 mixed tune images",
+  "selected": {
+    "SSIM": 0.8033490376338932,
+    "LPIPS": 0.2568163136020303,
+    "score": 0.5465327240318628
+  },
+  "current": {
+    "SSIM": 0.7910557491112034,
+    "LPIPS": 0.27006817879155276,
+    "score": 0.5209875703196506
+  },
+  "ssim_only_choice": {
+    "setting": "lo0.005_hi1_rs_sat1",
+    "SSIM": 0.8033490376338932,
+    "LPIPS": 0.2568163136020303,
+    "score": 0.5465327240318628
+  }
+}

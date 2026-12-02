@@ -17,6 +17,14 @@ N_RATIO = {"a": 0.1, "b": -0.15, "s_ref": 0.030815204552064518}
 # chosen on the mixed tune set of the fifth amendment (results/switch/selected.json)
 SWITCH_TAU = 0.015407602276032259
 
-# the highest mean SSIM on the mixed tune set among msrcr-n, pipeline-n and msrcr-auto
-# (results/switch/selected.json; before the fifth amendment msrcr-n, results/final/selected.json)
-DEFAULT_METHOD = "msrcr-auto"
+# msrcr-blend (docs/improvements_protocol.md, results_improve/tune_ramp/selected.json): MSRCR's last step with
+# less clipping and a re-stretch, and a smooth blend of MSRCR of the input and msrcr-n by the noise level,
+# chosen by mean SSIM - mean LPIPS on the mixed tune set
+BLEND_FINISH = {"p_lo": 0.005, "p_hi": 1.0, "restretch": True, "sat": 1.0}
+BLEND_TAU_LO = 0.00229035378147371
+BLEND_TAU_HI = 0.061630409104129036
+
+# the default of the command: msrcr-blend since the improvements of 2026-11 (docs/improvements_protocol.md).
+# Before that msrcr-auto, the highest mean SSIM on the mixed tune set among msrcr-n, pipeline-n and msrcr-auto
+# (results/switch/selected.json), and before the fifth amendment msrcr-n (results/final/selected.json)
+DEFAULT_METHOD = "msrcr-blend"
